@@ -100,3 +100,11 @@ if( MPI_C_FOUND )
     parsec_addtest_cmd(dsl/ptg/tlr_bench:${mode}:mp ${MPI_TEST_CMD_LIST} 2 dsl/ptg/tlr_bench -m=${mode} -n=8 -k=4 -w=1 -b=64 -r=2-16 -t=2)
   endforeach()
 endif( MPI_C_FOUND )
+
+if( MPI_C_FOUND )
+  # Two flows of one task broadcast to different sets of ranks, under the star,
+  # the chain and the binomial tree
+  parsec_addtest_cmd(dsl/ptg/multiflow_bcast:mp:star     ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -- --mca runtime_comm_coll_bcast 0)
+  parsec_addtest_cmd(dsl/ptg/multiflow_bcast:mp:chain    ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -- --mca runtime_comm_coll_bcast 1)
+  parsec_addtest_cmd(dsl/ptg/multiflow_bcast:mp:binomial ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -- --mca runtime_comm_coll_bcast 2)
+endif( MPI_C_FOUND )
