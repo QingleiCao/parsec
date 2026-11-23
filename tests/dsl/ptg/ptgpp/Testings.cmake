@@ -110,6 +110,7 @@ parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_zero_size ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_zero_size)
 set_tests_properties(dsl/ptg/ptgpp/new_zero_size PROPERTIES
                      PASS_REGULAR_EXPRESSION "Flow N of task class CREATOR is a NEW of no byte")
+parsec_addtest_cmd(dsl/ptg/ptgpp/named_ranges ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/named_ranges)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/ptgpp/forward_RW_NULL:mp   ${MPI_TEST_CMD_LIST} 2 dsl/ptg/ptgpp/jdf_forward_RW_NULL)
@@ -122,6 +123,7 @@ if( MPI_C_FOUND )
   )
   parsec_addtest_cmd(dsl/ptg/ptgpp/write_check:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/write_check)
   parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/new_copy)
+  parsec_addtest_cmd(dsl/ptg/ptgpp/named_ranges:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/named_ranges)
 endif( MPI_C_FOUND )
 
 #
