@@ -278,7 +278,8 @@ int  parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy);
  * Same, for a reader that wants the value rather than this particular copy of
  * it. A device only ever reclaims a copy that agrees with the host mirror, so
  * when the copy asked for cannot be read the mirror says the same thing and is
- * pinned instead.
+ * pinned instead. So is it when the copy asked for is on a device whose type
+ * the communication engine may not be handed (parsec_comm_buffer_device_types).
  *
  * Returns the copy that was pinned, which the caller must read from and later
  * hand back to parsec_device_data_copy_unpin_reader(), or NULL if the value is
