@@ -301,6 +301,7 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
             int get_out = 0, tmp_desc_flow_index, release_parent = 0, count_reader = 0;
             int behind_reader = 0;  /* the successor at hand was reached through a reader */
             parsec_dtd_task_t *nextinline = current_desc;
+            int message_reader = 0;  /* a reader counted for the message, until it counts itself */
             /* The successors are activated one after the other, and the first ones
              * can run, complete and let go of their references on the data while the
              * next ones are still being handed it. This task keeps no reference on
@@ -316,24 +317,6 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 PARSEC_DATA_COPY_RETAIN(forwarded_copy);
             }
 
-#if defined(DISTRIBUTED)
-            /* A successor on another rank is not known to be one until it is reached below,
-             * and the message that sends the value to it pins the copy only once all of
-             * the successors have been walked, in parsec_remote_dep_activate(). Meanwhile a
-             * local reader reached first can be released, run, and complete on another
-             * thread, and the writer that follows it can then start: the only readers it
-             * sees are the ones that pinned the copy, and it overwrites what is yet to be
-             * sent. Be a reader of the copy until the message holds its own pin. The copies
-             * of a device are not counted this way, and are the business of their device. */
-            parsec_data_copy_t *pinned_copy = NULL;
-            if( (action_mask & PARSEC_ACTION_COMPLETE_LOCAL_TASK) && (NULL != data.data) &&
-                (es->virtual_process->parsec_context->nb_nodes > 1) &&
-                parsec_dtd_task_is_local(current_task) && (0 == data.data->device_index) &&
-                parsec_device_host_copy_take_reader(data.data) ) {
-                pinned_copy = data.data;
-            }
-#endif  /* defined(DISTRIBUTED) */
-
             do {
                 tmp_desc_flow_index = desc_flow_index;
                 current_desc = nextinline;
@@ -345,6 +328,23 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                        current_desc->super.data[desc_flow_index].data_in = output;
                         /* We retain local, remote data for each successor */
                         parsec_dtd_retain_data_copy(output);
+                    } else if( !message_reader && parsec_dtd_task_is_local(current_task) &&
+                               !(PARSEC_OUTPUT == desc_op_type || PARSEC_INOUT == desc_op_type) ) {
+                        /* A reader on another rank reads the data through the message
+                         * that carries it there, and the message counts itself among the
+                         * readers of the copy it sends only once it is activated, after
+                         * this walk. Before that a writer can start: the one the walk
+                         * releases when it reaches it behind this reader, once the local
+                         * readers are done, or, if this reader is the last user of the
+                         * tile, one that is inserted now and released by its own insertion.
+                         * Count one for the message until it counts itself, on the tile:
+                         * a writer checks the tile first, whichever copy it is handed, and
+                         * a late one is handed the latest copy of the data, not necessarily
+                         * this one (the host copy, when this one is on a device that pushed
+                         * the same version out).
+                         */
+                        parsec_dtd_tile_reader_retain(tile);
+                        message_reader = 1;
                     }
                 }
 
@@ -462,10 +462,12 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 parsec_remote_dep_activate(es, (parsec_task_t *)current_task, arg->remote_deps, arg->remote_deps->outgoing_mask);
                 arg->remote_deps = NULL;
             }
-            if( NULL != pinned_copy ) {
-                parsec_device_data_copy_unpin_reader(pinned_copy);
-            }
 #endif
+            if( message_reader ) {
+                /* The message now counts itself, or no message was needed: the
+                 * rank of the reader already has the data from an earlier one. */
+                parsec_dtd_tile_reader_release(tile);
+            }
         }
     }
 }
