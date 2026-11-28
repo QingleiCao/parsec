@@ -11,7 +11,9 @@ PKG_CONFIG_PATH += ":${PARSEC_PKGCONFIG}"
 CC = gcc
 
 CFLAGS  = $(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --cflags parsec)
-LDFLAGS = $(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --libs parsec)
+# Record where libparsec lives, so the programs run without LD_LIBRARY_PATH
+LDFLAGS = $(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --libs parsec) \
+          -Wl,-rpath,$(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --variable=libdir parsec)
 
 PTGPP = ${PARSECDIR}/bin/parsec-ptgpp
 PTGFLAGS =
@@ -26,11 +28,13 @@ all:${TESTS}
 %.o: %.c
 	${CC} ${CFLAGS} -o $@ -c $<
 
+# The libraries come after the objects that need them, or linkers that
+# default to --as-needed drop them.
 write_check: write_check.o
-	${CC} -o $@ ${LDFLAGS} $<
+	${CC} -o $@ $^ ${LDFLAGS}
 
 dtd_test_allreduce: dtd_test_allreduce.o
-	${CC} -o $@ ${LDFLAGS} $^
+	${CC} -o $@ $^ ${LDFLAGS}
 
 clean:
 	rm -f *.o ${TESTS} write_check.c write_check.h
