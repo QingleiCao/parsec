@@ -3784,6 +3784,181 @@ Once per circuit (9 circuits a run): reading the text 0.09 ms, building the kern
 - **CUDA-Q 0.17.0 only.** It warns on import that `sample` will change in a later release.
 - **A quantum device through CUDA-Q**: not in M11a (section 10.5).
 
+## 9.11 E13: the application on QPUs that are GPU simulators (2026-11-28)
+
+Approved with "Approve, start E13", the day its plan was written (section 10.7). Simulators only, CUDA-Q's on GPUs and, in one part, on CPUs: no provider was contacted, and no adapter was started with a target that is not a simulator. **No source file changed**: the harness, and this section.
+
+- **Where.** guyot, eight A100-SXM4-80GB, 96 hardware threads. A Release build of `956a73e67` from `git archive`, without CUDA in PaRSEC; CUDA-Q 0.17.0; gcc 11.5, Open MPI 5.0.5.
+- **How much.** Six Slurm jobs (68342 to 68347), one at a time, 94 minutes in all. 329 runs in 100 settings. None failed, every adapter ended with 0, and no process was left on a GPU.
+- **Where it is.** Tables: `exp_qpu/tables/e13.md`. Driver and analysis: `exp_qpu/run_e13.py`, `exp_qpu/analysis/`. Job script, status files and the predictions as they were written: `exp_qpu/checks/e13/`.
+- **What a QPU is here**: one adapter for CUDA-Q with a GPU of its own and one place. Everything below is about GPU-simulated QPUs. Nothing of it is about a quantum device.
+- **Every run of a setting does the same work.** The counts depend on the seed and the key alone, so the same instance ends in the same cut after the same updates, on any number of QPUs and with any binding: 108 of 108 runs of part B at 28 qubits end at 688.625 with 32 of 64 updates accepted, and so do the 100 runs of part C, which mix the simulator on GPUs with the one on CPUs. Only the time differs.
+
+### What it found
+
+1. **When the circuits are compiled, the time of a run is the schedule's.** At 28 qubits (a job of 40 ms) the application is 2.00, 3.97 and 7.46 times as fast on 2, 4 and 8 QPUs as on one, and within 2.4% of what the model said beforehand up to 6 QPUs.
+2. **A run has a new circuit at almost every update**, 29 to 39 of them in 64 updates, because a block's circuit carries its boundary fields as numbers. Each costs a first job of 0.09 to 0.18 s on every QPU that meets it. The mock could not show this, and the plan had guessed one circuit a block.
+3. **So the binding rule of section 10.3 pays for not knowing where a circuit is compiled.** A task bound to any free QPU makes 285 to 293 first jobs on 8 QPUs, where blocks that name their QPU make 39. At 28 qubits the first run against fresh adapters takes 13.5 s with the one and 13.3 s with the other, though the later runs take 5.8 s against 10.8 s. At 24 qubits naming a QPU makes that first run 2.3 to 2.4 times as fast on 4 and 8 QPUs.
+4. **Naming QPUs in turn loses what the model said it would** once the circuits are compiled: 1 to 2% at 2 and 4 QPUs, 24% at 3, 41% at 6 and 86% at 8, by the accident of numbering alone.
+5. **A barrier between colours costs nothing measurable**, as expected where job times do not vary: 2% at most at 28 qubits, once the circuits are compiled.
+6. **A slower QPU in the pool never paid.** One that is 4.5 times slower changed the time by -3 to +6%. Slower by 10.7 times: from nothing to almost twice as long.
+7. **QPUs on several ranks give the same time, and a faster first run**: a block's tasks then meet the QPUs of one rank only. 8 QPUs as 4 ranks of 2 take 8.1 s in the first run, where 8 on one rank take 14.0 s.
+8. **A job costs 0.9 to 1.5 ms beyond its simulation, not the 0.17 ms of E10c.** Most of it is the adapter turning 256 different strings into counts, one character at a time.
+
+### How it was run
+
+- **The instance** is the plan's: `-g grid:16:N:N/2:2`, one layer, 256 shots, the task graph, every task its own job, no reference. 1,024 jobs are T 8, R 4; 256 jobs are T 4, R 2.
+- **Cold and warm.** A setting starts its adapters and runs the application several times against them. Run 0 is cold. The later ones are called warm, though with tasks bound to any free QPU they still meet a few circuits on QPUs that have not compiled them: the tables give the first jobs of every run.
+- **Who ran where.** The application on 16 cores with 4 workers, the adapters together on 32. In part C: the application on 8 cores, the adapters for GPUs together on 8, and each adapter for the CPU simulator on cores of its own, 8 for 16 threads and 2 for 4 (two hardware threads a core). Part D has 2 workers a rank.
+- **What was recorded** is what the plan lists. The adapters were started through `exp_qpu/cudaq_timed_adapter.py`, which now writes one line per sample: its end, first or later, its time, and a digest of its circuit.
+
+### Part A: a job, as it is
+
+One QPU. Milliseconds are medians of the warm runs.
+
+| Qubits | Jobs | Circuits | A sample | The job at its adapter | The QPU idle before the next | A first job adds | Cold run | Warm run | Part of the warm run that is samples | Memory on the GPU | Its utilisation, mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 12 | 1,024 | 29 | 2.16 ms | 2.74 ms | 0.29 ms | 93 ms | 6.05 s | 3.15 s | 0.71 | 489 MiB | 2% |
+| 20 | 1,024 | 30 | 3.21 ms | 4.20 ms | 0.28 ms | 124 ms | 8.68 s | 4.60 s | 0.73 | 495 MiB | 3% |
+| 24 | 1,024 | 38 | 4.54 ms | 5.60 ms | 0.29 ms | 141 ms | 11.92 s | 6.05 s | 0.77 | 615 MiB | 26% |
+| 26 | 256 | 31 | 11.0 ms | 12.2 ms | 0.30 ms | 150 ms | 8.36 s | 3.21 s | 0.88 | 999 MiB | 35% |
+| 28 | 256 | 29 | 40.5 ms | 41.7 ms | 0.29 ms | 157 ms | 15.92 s | 10.87 s | 0.97 | 2,535 MiB | 71% |
+| 28, 4,096 shots | 256 | 26 | 44.3 ms | 56.4 ms | 2.53 ms | 157 ms | 19.84 s | 15.24 s | 0.75 | 2,535 MiB | 54% |
+| 28, two layers | 256 | 21 | 76.3 ms | 77.3 ms | 0.30 ms | 259 ms | 25.96 s | 19.88 s | 0.98 | 2,535 MiB | 81% |
+| 30 | 256 | 30 | 175 ms | 176 ms | 0.30 ms | 164 ms | 49.62 s | 44.06 s | 0.99 | 8,679 MiB | 91% |
+| 32 | 256 | 29 | 697 ms | 699 ms | 0.31 ms | 180 ms | 189.58 s | 183.76 s | 1.00 | 33,287 MiB | 98% |
+
+- **The samples are those measured for the plan**, a little shorter where the application's circuit has fewer gates than the stand-in (40.5 ms against 45.0 at 28 qubits, 697 against 780 at 32). Their coefficient of variation in a run is 0.025 to 0.044.
+- **What a job costs beyond its sample**: 0.6 ms in the adapter at 12 qubits and 1.0 to 1.2 ms from 20 qubits on, and 0.3 ms in which the QPU waits for the next job (the result is fetched, the task is handed on, the next is submitted). With 4,096 shots: 12 ms and 2.5 ms.
+- **Why.** The adapter turns each string of a result into a number one character at a time, in Python (`tools/qpu/parsec_qpu_adapter_cudaq.py:410`): 256 strings of 28 characters, or 4,096. E10c had 100 shots of narrow circuits, and its 0.17 ms a job is right for those. Section 10.7 took it for these jobs, and was wrong by a millisecond.
+- **So the samples are 97% of a warm run at 28 qubits and all but 0.2% at 32**, and 71 to 77% up to 24 qubits.
+- **The circuits.** `qaoa_circuit_build()` writes the field of a boundary qubit into the circuit as a number (`tests/apps/qaoa/qaoa_core.c:205`). When a neighbour's assignment changes a field, the block's next update has another circuit. E11 counted 11 circuits for 8 blocks with few edges between them. On the grid it is 29 to 39 in 64 updates, and 21 to 31 in 32.
+- **A first job** adds 93 to 180 ms with one layer, the more the wider, and 259 ms with two. At 28 qubits that is 4 jobs, at 24 qubits 25, at 12 qubits 34.
+- **The application's own CPU time** in a warm run is 0.4 to 3.8 s, and 15.6 s of the 184 s at 32 qubits: its workers sleep while the jobs run.
+
+### Part B: QPUs alike
+
+**28 qubits, 1,024 jobs.** Two starts of the adapters for every setting. Cold: the mean of the two. Warm: the median of the four.
+
+| QPUs | any: cold | warm | turn: cold | warm | sync: cold | warm | First jobs of a cold run, any | turn |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 50.19 s | 43.40 s | 50.27 s | 43.41 s | 50.30 s | 43.37 s | 39 | 39 |
+| 2 | 28.68 s | 21.65 s | 25.85 s | 22.01 s | 28.78 s | 21.73 s | 78 | 39 |
+| 3 | 21.60 s | 14.45 s | 23.16 s | 17.92 s | 21.75 s | 14.61 s | 117 | 39 |
+| 4 | 17.82 s | 10.92 s | 13.42 s | 11.03 s | 18.10 s | 10.99 s | 145 and 154 | 39 |
+| 6 | 14.61 s | 7.32 s | 13.34 s | 10.30 s | 15.34 s | 7.48 s | 228 and 232 | 39 |
+| 8 | 13.49 s | 5.82 s | 13.27 s | 10.83 s | 14.70 s | 5.88 s | 285 and 293 | 39 |
+
+Against what was written down before these runs existed (`exp_qpu/checks/e13/predictions_B_n28.md`):
+
+| QPUs | any, warm: one QPU's time over this | measured / model | turn / any, warm | model | turn / any, cold | model | sync / any, warm | model |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1.00 | 1.017 | 1.000 | 1.000 | 1.001 | 1.000 | 0.999 | 1.000 |
+| 2 | 2.00 | 1.015 | 1.017 | 1.000 | 0.902 | 0.899 | 1.003 | 1.000 |
+| 3 | 3.00 | 1.014 | 1.240 | 1.316 | 1.072 | 1.035 | 1.011 | 1.006 |
+| 4 | 3.97 | 1.024 | 1.010 | 1.000 | 0.753 | 0.812 | 1.006 | 1.000 |
+| 6 | 5.93 | 1.021 | 1.407 | 1.512 | 0.913 | 0.971 | 1.022 | 1.023 |
+| 8 | 7.46 | 1.091 | 1.861 | 1.953 | 0.983 | 1.281 | 1.010 | 1.022 |
+
+- **Warm, a task bound to any free QPU:** the time is the jobs divided by the QPUs, and the model has it within 2.4% up to 6 QPUs. The samples are 96 to 97% of the QPUs' time.
+- **At 8 QPUs it is 9% over the model**, and the reason is in the runs: the three of each start took 13.64, 6.10 and 5.54 s with 293, 15 and 2 first jobs, and 13.34, 6.17 and 5.54 s with 285, 23 and 3. A second run still meets circuits on QPUs that have not compiled them. The third is 7.83 times as fast as one QPU.
+- **Naming QPUs in turn, warm:** the model's pattern, a little milder than it said. The QPUs stand idle as it predicted: the samples are 48% of their time at 8 QPUs, 68% at 6 and 78% at 3.
+- **Cold, the order turns over.** `turn` makes 39 first jobs whatever the number of QPUs, one per circuit. `any` makes 39 per QPU up to 3 QPUs and 285 to 293 at 8, which is 50 s of the QPUs' time. So `turn` is 10% faster at 2 QPUs, 25% at 4 and 9% at 6, and the two tie at 8, where `turn` leaves half the QPUs idle.
+- **The model had the first jobs of `turn` exactly, and too few for `any` from 4 QPUs on** (126 for 145 to 154, 218 for 285 to 293). It asks free QPUs in a fixed order, so a block's tasks keep landing on the same few. The runtime spreads them.
+- **The barrier per colour:** within 2.2% of the task graph when warm, as the model said. Cold it is 5% slower at 6 QPUs and 9% at 8, with about as many first jobs.
+
+**24 qubits (1,024 jobs) and 30 qubits (256 jobs).** One start each.
+
+| Qubits | QPUs | any: cold | warm runs | turn: cold | warm | First jobs of the cold run, any | turn |
+|---|---|---|---|---|---|---|---|
+| 24 | 1 | 12.00 s | 6.05 s | 11.97 s | 6.04 s | 38 | 38 |
+| 24 | 2 | 9.09 s | 3.07 s | 6.41 s | 3.03 s | 76 | 38 |
+| 24 | 4 | 8.11 s | 1.50 s | 3.53 s | 1.53 s | 152 | 38 |
+| 24 | 8 | 8.82 s | 1.89 s, then 0.83 s | 3.63 s | 1.48 s | 280 | 38 |
+| 30 | 1 | 49.64 s | 44.06 s | 49.64 s | 44.07 s | 30 | 30 |
+| 30 | 2 | 27.84 s | 22.06 s | 25.19 s | 22.14 s | 60 | 30 |
+| 30 | 4 | 16.74 s | 11.19 s | 12.90 s | 11.32 s | 117 | 30 |
+| 30 | 8 | 9.97 s | 6.64 s, then 6.08 s | 12.67 s | 11.07 s | 174 | 30 |
+
+- **At 24 qubits a first job is worth 25 jobs, and the cold run of `any` does not get faster with QPUs at all**: 12.0, 9.1, 8.1 and 8.8 s on 1, 2, 4 and 8. `turn` takes 3.5 s on 4 QPUs, less than half.
+- **Warm, 24 qubits scale like 28 up to 4 QPUs** (1.97 and 4.03 times one QPU, within 2% of the model). On 8 QPUs the two warm runs took 1.89 s with 23 first jobs and 0.83 s with one: 7.3 times one QPU, and 11% over the model, where a job is 6 ms.
+- **At 30 qubits a first job is worth one job.** Warm: 2.00, 3.94 and 6.92 times one QPU, or 7.25 in the run with fewer first jobs. Cold, `any` is ahead at 8 QPUs (9.97 s against 12.67) and behind at 2 and 4.
+- **The barrier at 8 QPUs** (not in the table): 1.85 and 1.07 s warm at 24 qubits, 7.25 and 6.38 s at 30, with 17 and 2, and 50 and 12, first jobs. Two runs each, and the first jobs decide them: no difference from the task graph can be read from these.
+- **The model at 30 qubits is 2% over the measured times.** It takes one time for every job, the median, and the jobs of different blocks differ by a few percent. A GPU's median sample also differs from another's by up to 6% there.
+
+### Part C: a slower QPU in the pool
+
+12 qubits, 1,024 jobs, warm runs (four per setting). A fast QPU is an A100, taken 3.1 ms by a job. A slow one is the CPU simulator with 16 threads (14.2 ms, 4.5 times slower) or with 4 (33.7 ms, 10.7 times).
+
+| Slower by | Fast + slow | The fast ones alone | any | any / alone | Jobs on the slow ones, of 1,024 | turn | turn / alone |
+|---|---|---|---|---|---|---|---|
+| 4.5 | 2 + 1 | 1.49 s | 1.49 s | 1.00 | 94 to 106 | 5.41 s | 3.6 |
+| 4.5 | 4 + 1 | 0.85 s | 0.86 s | 1.01 | 53 to 60 | 3.75 s | 4.4 |
+| 4.5 | 7 + 1 | 0.62 s | 0.66 s | 1.06 | 38 to 50 | 2.08 s | 3.4 |
+| 4.5 | 4 + 4 | 0.85 s | 0.83 s | 0.97 | 205 to 226 | 3.45 s | 4.0 |
+| 10.7 | 2 + 1 | 1.49 s | 1.47 s | 0.99 | 35 to 43 | 12.92 s | 8.7 |
+| 10.7 | 4 + 1 | 0.85 s | 0.92 s | 1.09 | 21 to 26 | 8.69 s | 10.2 |
+| 10.7 | 7 + 1 | 0.62 s | 0.78 s | 1.27 | 19 to 23 | 4.53 s | 7.3 |
+| 10.7 | 4 + 4 | 0.85 s | 1.65 s | 1.93 | 142 to 170 | 7.23 s | 8.5 |
+
+- **In no setting did the slower QPU make the run clearly faster.** The best is 3% (four slow ones beside four fast ones, 4.5 times slower), and that is inside the spread of the runs. The rule gives it a job whenever it is free and a task waits, and the task then waits for it.
+- **Four QPUs that are 10.7 times slower, beside four fast ones, almost double the time.** The model's band for it was 0.79 to 1.31 s, by the order in which free QPUs are asked. The runs took 1.33 to 1.75 s: at the end where the slow ones are asked first, and beyond it. The jobs on the slow ones say the same (142 to 170, where the model has 144 and 90).
+- **Naming QPUs in turn with a slow one among them** takes 3.4 to 4.4 times as long, and 7.3 to 10.2 times. The model had these within 1% in five of the eight settings, and within 12% in all.
+- **The fast ones alone do not scale to 7 at this width**: 3.20, 1.49 and 0.85 s on 1, 2 and 4 QPUs, and 0.60 s on 7 in the runs without a first job (the table has the median of the four, 0.62 s), where the model has 0.46 s for 7. A job at its adapter takes 3.55 ms there and 2.79 ms on one QPU: in this part the seven adapters share 8 cores. The comparisons of the table are within that layout.
+
+### Part D: QPUs on several ranks
+
+28 qubits, 1,024 jobs, a task bound to any free QPU of its rank.
+
+| QPUs | Ranks x QPUs each | Cold run | Its first jobs | Warm runs | model |
+|---|---|---|---|---|---|
+| 8 | 1 x 8 | 13.99 s | 296 | 5.88 s, 5.48 s | 5.34 s |
+| 8 | 2 x 4 | 9.99 s | 147 | 5.93 s, 5.59 s | 5.34 s |
+| 8 | 4 x 2 | 8.10 s | 78 | 5.58 s, 5.56 s | 5.34 s |
+| 8 | 8 x 1 | 13.48 s | 39 | 10.79 s, 10.93 s | 10.42 s |
+| 4 | 1 x 4 | 17.97 s | 154 | 11.01 s, 10.86 s | 10.67 s |
+| 4 | 2 x 2 | 15.01 s | 78 | 11.02 s, 11.00 s | 10.67 s |
+| 4 | 4 x 1 | 13.52 s | 39 | 11.06 s, 11.05 s | 10.67 s |
+
+- **Warm, the ranks change nothing**, as predicted: 3 to 8% over the model in every shape. A rank with one QPU of 8 is `turn` by another name, and takes twice as long.
+- **Cold, more ranks are faster**, and this was not predicted. The tasks of a block wait on the QPUs of one rank, so its circuits meet 8, 4, 2 or 1 QPUs: 296, 147, 78 and 39 first jobs.
+- **8 QPUs as 4 ranks of 2 is the best first run of the whole experiment**, 8.1 s, and as fast as any shape afterwards. Each block has two QPUs to go to: enough to keep all eight busy, and few enough to compile a circuit twice and not eight times.
+
+### Against the plan's predictions
+
+- **Held:** the scaling of `any`; the pattern of `turn` (nothing at 2 and 4 QPUs, most at 8); the null result of the barrier; that ranks change nothing once warm; that a slower QPU gains little; `turn` with a slow QPU, to the percent.
+- **Too mild:** the plan's guess for first jobs took one circuit a block. With 29 to 39, the first run of `any` is hit much harder than its "5 to 13%": at 24 qubits `turn` is 2.4 times as fast.
+- **Wrong:** "hundreds of times the 0.17 ms the adapter adds". It adds a millisecond at these results.
+- **Not predicted:** that small pools of QPUs get both a short first run and the full speed afterwards (part D); that a slower QPU can cost more than the model's worse order (part C).
+
+### Departures from the plan
+
+1. **Part A ran 1,024 jobs at 12, 20 and 24 qubits**, not 256: the pilot's runs of 256 took under a second or little more. The plan allowed for it.
+2. **The pilot also ran one QPU of each kind at 12 qubits**, where part C runs them: the predictions for C are from those.
+3. **When the predictions were written.** For 28 qubits and for parts C and D, after the pilot. For 24 and 30 qubits, after part A, which their inputs come from. Each before any run of its part existed; the files have their times. The file for part C was written twice, a minute apart: two labels in its sentences were swapped, and no number changed.
+4. **The time the model gives a QPU per job** is the job at its adapter plus the idle time before the next, from a warm run on one QPU. A warm run of the model has no first job.
+5. **"The time a QPU was free while a task waited"** was not derived. The tables have the part of the QPUs' time that is samples.
+6. **Seven jobs were submitted and six ran.** The first (68341) stopped before the build on a mistake in the job script, a variable used after it was unset. It held the eight GPUs for under a minute and ran nothing on them.
+7. **The harness** as the plan lists it, and `cudaq_timed_adapter.py` writes every sample, not the first ones only.
+
+### What it does not show
+
+- Anything about quantum devices: these QPUs have no queue and no noise, and their job times do not vary.
+- More than one node. Part D's ranks are on one machine.
+- The hand-written MPI baseline, which opens the mock by name.
+- What variation of job times does with real jobs: there was none to speak of, so E3 stands on the mock alone.
+- First jobs on another simulator or another release of CUDA-Q: 0.09 to 0.18 s is this one's compiling.
+
+### What it points at
+
+None of these is built. Each would be a proposal of its own.
+
+- **The application could give a block one circuit.** A field as a parameter, with its product with gamma computed by the application, would leave 16 circuits where there are 29 to 39, and no first job after the first round.
+- **Binding that knows where a circuit is compiled**, or pools of two or three QPUs per block, which part D shows to be enough here.
+- **Binding that knows how fast a QPU is.** The rule of section 10.3 does not, and part C is what that costs.
+- **The adapter's results.** One conversion per string and not per character would take most of the millisecond off a job.
+- **Compiling when the text is given**, in the background: M11a compiles at the first job so that a `prepare` never waits.
+
 ---
 
 # 10. Design revision: several QPUs, NVQLink, Qiskit (2026-11-26)
@@ -4158,7 +4333,7 @@ Not planned. It is A4's backend, and it is worth building when one of two things
 
 **Not in M11: a quantum device through CUDA-Q.** The adapter has no target but simulators, so A4's open point stays open: that a kernel built at run time is sampled on a physical QPU as on a simulator. A device would be a step of its own, with `device_qpu_allow_hardware` and an explicit go-ahead, as M4b is for IBM.
 
-**What M11a makes possible.** An experiment in which the time of a job is a simulation on a GPU, where every experiment so far has a delay that was made up, or a simulation of 8 or 10 qubits on a CPU: the application on 1 to 8 QPUs that are the A100 of one node, with blocks wide enough that a job takes milliseconds to seconds. It is not part of the milestone.
+**What M11a makes possible.** An experiment in which the time of a job is a simulation on a GPU, where every experiment so far has a delay that was made up, or a simulation of 8 or 10 qubits on a CPU: the application on 1 to 8 QPUs that are the A100 of one node, with blocks wide enough that a job takes milliseconds to seconds. It is not part of the milestone. Its plan is section 10.7.
 
 ## 10.6 What this means for the plan
 
@@ -4173,6 +4348,159 @@ Not planned. It is A4's backend, and it is worth building when one of two things
   - QRMI with its Slurm plugin, beside it;
   - Q-IRIS on several QPUs [R3], the closest prior runtime with more than one QPU. Read since (section 9.8): the paper names no rule for choosing among them.
 - **Found in passing:** the defect of the PTG `device=` property (section 10.3, alternatives). It is in ICLDisco/parsec at the base commit and is worth reporting there.
+
+## 10.7 E13: the application on QPUs that are GPU simulators (plan)
+
+Written on 2026-11-28, on "Write the plan". **Nothing of it is run or built.** It starts on a go-ahead of its own ("Approve, start E13"). Source references are to `956a73e67`.
+
+**Run the same day: section 9.11**, with what it found and its departures from this plan. The text below is the plan as it was approved.
+
+**What it is for.** Every experiment so far has job times that were drawn (the mock's delays), or the simulation of 8 to 10 qubits on a CPU. With the adapter of M11a a job can be the simulation of a state vector on a GPU. Its time is computed, not drawn. It grows with the width of a block. And the QPU keeps something between jobs: the circuits it has compiled. E13 asks what E9 and E3 asked, where nothing about a job is made up, and one thing the mock could not show: what the first job of a circuit on a QPU does to a schedule.
+
+**What it is not.** A statement about quantum devices. A "QPU" below is an adapter process with a GPU of its own. It has no queue, no calibration and no noise, and its job times hardly vary, where a device's do. Any text about E13 says "GPU-simulated QPUs". No provider is contacted, and no adapter is started with a target that is not a simulator.
+
+### Measured for this plan
+
+CUDA-Q 0.17.0 by itself, without the adapter and without PaRSEC. The circuit has the shape of the application's for a block of *N* vertices: a ring of *N* edges and *N*/2 chords, one rzz each, and a layer of rx; one layer; built as the adapter builds it. 256 shots, other angles and a seed before each sample. Scripts and logs: `exp_qpu/checks/e13_plan/`.
+
+On one A100 of guyot (Slurm job 68340):
+
+| Qubits | A sample after the first, median | The first sample | Memory on the GPU |
+|---|---|---|---|
+| 16 | 2.33 ms | 0.16 s | 480 MiB |
+| 20 | 2.80 ms | 0.12 s | 486 MiB |
+| 24 | 4.32 ms | 0.14 s | 606 MiB |
+| 26 | 11.3 ms | 0.15 s | 990 MiB |
+| 28 | 45.0 ms | 0.20 s | 2,526 MiB |
+| 30 | 175 ms | 0.34 s | 8,670 MiB |
+| 31 | 371 ms | 0.54 s | 16,862 MiB |
+| 32 | 780 ms | 0.98 s | 33,278 MiB |
+| 33 | 1,554 ms | 2.65 s | 66,078 MiB |
+
+- **Two layers:** 4.56 ms at 20 qubits, 7.18 ms at 24, 84.2 ms at 28, 348 ms at 30.
+- **4,096 shots:** 8.11 ms at 24 qubits, 48.5 ms at 28, 180 ms at 30. The 3,840 more shots cost 3.5 to 4.5 ms.
+- **Job times hardly vary.** The coefficient of variation of 30 samples is 0.053 or less in 15 of the 16 measurements above. The other is 26 qubits with one layer, 0.235: one sample of 26.7 ms among 30 of 11 ms.
+- **The first sample of a circuit takes 0.12 to 0.20 s more than a later one** up to 32 qubits, whatever the width; 1.1 s more at 33.
+- **Up to 24 qubits a job is 2 to 4 ms whatever its width.** From 26 qubits on it doubles with each qubit.
+
+The CPU simulator (`qpp-cpu`), the same circuits, on methane, a machine in use:
+
+| Qubits | 1 thread | 4 threads | 16 threads |
+|---|---|---|---|
+| 10 | 18.9 ms | 6.8 ms | 3.3 ms |
+| 12 | 102 ms | 30 ms | 10.6 ms |
+| 14 | 554 ms | 151 ms | 46 ms |
+| 16 | 2,835 ms | 774 ms | 231 ms |
+
+On guyot with 16 threads, in the same job as the A100: 262 ms at 16 qubits, 6.3 s at 20 and 29.7 s at 22. A QPU on the CPU simulator is of use at 14 qubits or fewer.
+
+So at 12 qubits a QPU on the CPU simulator is about 5 times slower than one on an A100 with 16 threads, and about 13 times with 4. The A100 was not measured at 12 qubits; its 2.3 ms at 16 are taken for it.
+
+guyot has eight A100-SXM4-80GB (compute capability 8.0) and 256 hardware threads.
+
+### What follows for the experiment
+
+- **The gain of E3 is not expected here.** Dataflow beats a barrier per colour when job times vary, and these do not. The comparison stays in, as a null result to confirm.
+- **The widths worth running are 28 to 32 qubits.** A job is 45 ms to 0.8 s there: hundreds of times, or more, the 0.17 ms the adapter adds (E10c) and the classical work of a task (0.2 to 0.3 ms at 20 qubits and 1,024 shots, section 3.4). At 24 qubits a job is 4 ms and those costs show. Both ends are in the plan.
+- **A first job is not small.** 0.12 to 0.20 s is 3 to 4 jobs of 28 qubits, and 30 or more of 24. A rule that gives a block's tasks to any free QPU pays it up to once per circuit and QPU. Naming a QPU pays it once per circuit.
+- **Simulators differ in speed for real**, by 5 to 13 times at 12 qubits. A QPU that is slower than the others can be had without a made-up delay.
+
+### The setting
+
+- **Instance:** `-g grid:16:N:N/2:2`: 16 blocks of *N* vertices on a 4 by 4 grid, two colours of 8 blocks. It is the instance of E3 and E9 with wider blocks. One layer, 256 shots, the task graph (C), every task its own job.
+- **No reference** (`-c 0`): a simulator of its own does not give the sampler's counts, and no exact reference exists at these widths.
+- **A QPU** is one adapter for CUDA-Q with `--target nvidia --qubits N`, one GPU (`CUDA_VISIBLE_DEVICES`), and one place (`device_qpu_max_outstanding` 1). A CUDA-Q QPU runs one job at a time, so with one place a task waits in PaRSEC's pool, where the binding is decided, and not inside the adapter.
+- **Timers:** the adapters are started through `exp_qpu/cudaq_timed_adapter.py`, as in E10c.
+- **Cold and warm runs.** An adapter keeps a compiled circuit for as long as it runs, for every client (`tools/qpu/parsec_qpu_adapter_protocol.py:124`). So a setting starts its adapters once and runs the application several times against them. The first run is cold. The later ones find what the earlier ones left. The two are reported apart.
+- **One rank, 4 workers**, except in part D.
+- **Machine and build:** guyot. A Release build from `git archive` of the head, without CUDA in PaRSEC: no GPU code of PaRSEC's runs here (M11a ran the application with a CUDA device up).
+
+### The parts
+
+| Part | Question | What varies | Runs per setting |
+|---|---|---|---|
+| A | What is a job, through the adapter and the runtime? | One QPU. 12, 20, 24, 26, 28, 30 and 32 qubits; 256 jobs (T 4, R 2). At 28 qubits also two layers, and 4,096 shots | 1 cold and 2 warm; 1 and 1 at 32 qubits and for the two extras |
+| B | Does the time fall with the number of QPUs as the schedule says? What does naming a QPU cost, or save? | 28 qubits, 1,024 jobs (T 8, R 4): 1, 2, 3, 4, 6 and 8 QPUs; a task bound when a place is free (any), every block naming its QPU in turn (turn, `-Q`), and the colour-synchronous control (sync, `-y`) | Two starts of the adapters, each 1 cold and 2 warm |
+| | | 24 qubits (1,024 jobs) and 30 qubits (256 jobs): 1, 2, 4 and 8 QPUs; any and turn; sync at 8 | 1 cold and 2 warm |
+| C | Does a slower QPU in the pool pay? | 12 qubits, 1,024 jobs. Fast QPUs on A100s, slow ones on the CPU simulator with 16 threads, and with 4. Fast + slow: 2 + 1, 4 + 1, 7 + 1, 4 + 4; any and turn; and the fast ones alone | 1 cold and 4 warm |
+| D | Do QPUs on several ranks change it? | 28 qubits, 1,024 jobs, any. 8 QPUs as 1, 2, 4 and 8 ranks; 4 QPUs as 1, 2 and 4 ranks | 1 cold and 2 warm |
+
+Part A gives, per job: the time in the simulator, what a first job adds, how many different circuits a run has (E11 counted 11 for 8 blocks), the wait for the adapter's thread, and the rest.
+
+### Predictions, written before any run
+
+From the model of the schedule for several QPUs (`exp_qpu/model_multi.py`) with every job taking the same time. Times are in jobs. `exp_qpu/checks/e13_plan/predict.py` and its outputs there.
+
+**Part B, QPUs alike.**
+
+| QPUs | any, 1,024 jobs | turn / any | sync / any | any, 256 jobs | turn / any | sync / any |
+|---|---|---|---|---|---|---|
+| 1 | 1,024 | 1.000 | 1.000 | 256 | 1.000 | 1.000 |
+| 2 | 512 | 1.000 | 1.000 | 128 | 1.000 | 1.000 |
+| 3 | 342 | 1.316 | 1.006 | 86 | 1.186 | 1.023 |
+| 4 | 256 | 1.000 | 1.000 | 64 | 1.000 | 1.000 |
+| 6 | 171 | 1.520 | 1.029 | 43 | 1.395 | 1.023 |
+| 8 | 128 | 1.953 | 1.000 | 32 | 1.938 | 1.000 |
+
+- **any:** the time is the jobs divided by the QPUs, up to 8. The 8 blocks of a colour have 16 evaluations in flight, two a step, so 8 QPUs of one place stay busy.
+- **turn:** the same at 2 and 4 QPUs; 19 to 32% longer at 3, 40 to 52% at 6, and almost twice as long at 8. No variation of job times is needed for it. Block *b* names QPU *b* mod *Q*. The blocks of one colour are 0, 2, 5, 7, 8, 10, 13 and 15, and with 8 QPUs they name four of them. E9 ran 2 and 4 QPUs and saw nothing of this.
+- **sync:** 3% longer at most. A null result is expected.
+- **First jobs are not in the model yet.** Roughly, with 0.15 s a first job and one circuit a block: `any` pays up to 16 first jobs per QPU, 2.4 s of a run whatever the number of QPUs, and `turn` pays 16 in all. At 28 qubits a warm run takes 46 s divided by the QPUs. So in a cold run `turn` would be about 5% faster than `any` at 2 QPUs (24.2 s against 25.4) and about 13% faster at 4 (12.1 against 13.9), where the warm runs tie; at 8 QPUs `any` stays about 30% faster (8.2 against 11.6). For `any` this is an upper bound: it has every circuit meet every QPU.
+
+**Part C, QPUs of two speeds**, 1,024 jobs, in jobs of a fast QPU. When several QPUs have a free place the model has to ask them in some order; the two extremes are given.
+
+| Slower by | Fast + slow | The fast ones alone | any, the slow asked first | asked last | turn | Jobs on the slow ones, any: first / last |
+|---|---|---|---|---|---|---|
+| 5 | 2 + 1 | 512 | 470 | 466 | 1,920 | 94 / 93 |
+| 5 | 4 + 1 | 256 | 250 | 246 | 1,314 | 50 / 49 |
+| 5 | 7 + 1 | 147 | 265 | 145 | 762 | 53 / 29 |
+| 5 | 4 + 4 | 256 | 225 | 217 | 1,210 | 176 / 172 |
+| 14 | 2 + 1 | 512 | 518 | 505 | 5,376 | 37 / 36 |
+| 14 | 4 + 1 | 256 | 252 | 258 | 3,600 | 18 / 18 |
+| 14 | 7 + 1 | 147 | 672 | 158 | 1,914 | 48 / 11 |
+| 14 | 4 + 4 | 256 | 252 | 252 | 3,388 | 72 / 72 |
+
+- **A slower QPU in the pool gains little.** At 5 times slower: 2 to 9% with 2 or 4 fast ones, and 12 to 15% when half the QPUs are slow. At 14 times slower: nothing, within 2%.
+- **With 7 fast QPUs the result hangs on the order in which free QPUs are asked**: from no change to 1.8 times as long (5 times slower), and from 7% longer to 4.6 times as long (14 times slower). The runtime does not fix that order: it is the order in which the progress threads wake (E9 gave the model's two extremes for the same reason). E13 measures where in that band a run falls, and how far it moves from run to run.
+- **turn** with a slow QPU among those named takes 4 to 14 times as long as the fast ones alone.
+- The table is for 1,024 jobs. With 256 the model gives other numbers of the same kind (4 + 1 at 5 times slower is 3 to 9% longer than the fast ones alone, not shorter).
+
+**Part D, several ranks.** 8 QPUs as 1, 2 or 4 ranks: 128, as on one rank. As 8 ranks of one QPU: 250, the time of `turn`, because the tasks of a block wait on the QPUs of one rank. 4 QPUs: 256 in the three shapes.
+
+**Before part B runs**, the model is given a job time per QPU and a first job per circuit and QPU, with the numbers of part A, and run again. Those predictions are written down before the measurements of B are looked at.
+
+### What is recorded, and compared with what
+
+- **Per run:** the runner's row and its provenance record; the times of every job (`-L`: the hook, the submission, the start and the end of the job as the adapter saw them, the retrieval); the jobs each QPU ran (`device_show_statistics`); from each adapter, its sums and every first sample with its time; the memory and utilisation of each GPU, five times a second.
+- **Derived:** the time of the run; the QPU-bound fraction (the time of all jobs over QPUs times the time of the run); the time a QPU was free while a task waited; the first jobs of the run and their time; measured over model.
+- **The rules of section 6.6 apply.** A model's number is labelled as one. Null results stay in. Cold and warm runs never share a column.
+- **If job times vary after all** (a coefficient of variation above 0.1 at a width), the model replays the measured time of each job there, not a constant.
+
+### What it changes
+
+- **In the tree, nothing but this document.** No source file, no test, no dependency. The record of the runs becomes a subsection of section 9, uncommitted until asked.
+- **In the harness**, outside version control: `run_e13.py`; `cudaq_timed_adapter.py` writes every first sample with its time; `model_multi.py` takes a job time per QPU and charges a first job per circuit and QPU; the analysis gains E13's tables.
+- **Baseline B is not in E13.** `qaoa_mpi.c` opens the mock by name (`tests/apps/qaoa/qaoa_mpi.c:612`), so B through an adapter would be a source change. E13 compares C with C-sync, both on the runtime.
+
+### Machine time, and the order
+
+guyot, with all eight GPUs and 96 of its hardware threads per job: six Slurm jobs of at most 30 minutes, one at a time. About 1.5 hours in all.
+
+| Job | What | Estimate |
+|---|---|---|
+| 1 | The build. A pilot: part A at 12, 24 and 28 qubits with one cold and one warm run, and `any` and `turn` on 2 QPUs. Then stop and look | 15 min |
+| 2 | Part A | 12 min |
+| 3 and 4 | Part B at 28 qubits | 20 min each |
+| 5 | Part B at 24 and 30 qubits | 15 min |
+| 6 | Parts C and D | 15 min |
+
+After the pilot, a width or a number of jobs is changed if a run would take more than 4 minutes or less than a second, and the record says so.
+
+### What E13 could say, and what it could not
+
+- **Could:** on eight GPU-simulated QPUs the application's time is the schedule's, to a measured margin, when a job is tens of milliseconds or more; where that stops holding as jobs get short; what the numbering of QPUs costs a rule that names them; what first jobs cost a rule that does not; whether a slower QPU in the pool pays.
+- **Could not:** anything about devices, about more than one node, or about another application. Job times here are constant, so nothing is added to what E3 says about variation.
+- **It may point at two things the binding rule does not know**: where a circuit is already compiled, and how fast a QPU is. Neither is built here; each would be a proposal of its own.
 
 ## Sources for section 10
 
