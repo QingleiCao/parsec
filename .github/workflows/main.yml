@@ -57,6 +57,26 @@ jobs:
            source $SETUP
            cmake --build . --target install
 
+    # contrib/build_with_parsec is an outside project: it finds PaRSEC through
+    # the installed CMake package files, as users of an installed PaRSEC do
+    - name: Build against the install
+      working-directory: build
+      run: |
+           source $SETUP
+           cmake -S contrib/build_with_parsec -B build_with_parsec -G Ninja -DPaRSEC_ROOT=$PWD/install
+           cmake --build build_with_parsec
+
+    - name: Run what was built against the install
+      if: ${{ startsWith(matrix.build_type, 'Release') }}
+      working-directory: build/build_with_parsec
+      env:
+          PARSEC_MCA_device_cuda_enabled: 0
+          PARSEC_MCA_device_hip_enabled: 0
+      run: |
+           source $SETUP
+           ./dtd_test_allreduce
+           ./write_check
+
     - name: Test
       if: ${{ startsWith(matrix.build_type, 'Release') }}
       working-directory: build
