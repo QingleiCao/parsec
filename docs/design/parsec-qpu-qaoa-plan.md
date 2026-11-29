@@ -4106,12 +4106,137 @@ The predictions for the GPUs were written with the model of the fourth form befo
 
 ### What is open
 
-- **The rerun.** A rule that knows only what its process compiled cannot use what adapters that outlive it compiled. Telling the component what an adapter already holds (the adapter knows it) would be a change to the adapter protocol of M4a.
+- **The rerun.** A rule that knows only what its process compiled cannot use what adapters that outlive it compiled. Telling the component what an adapter already holds (the adapter knows it) would be a change to the adapter protocol of M4a: section 10.9 (M13) planned it, and section 9.13 records it built.
 - **2 and 4 QPUs**, where naming a QPU per block is better by 5 to 32%: the rule leaves a task for the QPU that has its circuit for as long as a first job takes, and with few QPUs that wait is often paid.
 - **The fifth review's other findings**, not fixed: a slow QPU wakes at each task's due time and each look that takes nothing wakes the QPUs it left tasks for twice (3 times `free`'s waits in one case, no spin); the concurrency estimate never goes down; most of the planted faults above pass every test.
 - **The look cost**: about 11 us in a Release build for a look that goes past the first task (12 QPUs, one 20 times faster; measured by the fourth review), under the lock of the pool.
 - **Not tried**: priorities with several QPUs in a timed run, more than 8 QPUs on a rank, several ranks beyond the tests, ASan and TSan by the reviewers (the jobs here ran them), a real backend.
 - **Whether `finish` should become the default**: no, on these measurements.
+
+## 9.13 M13: what an adapter holds (2026-11-29)
+
+Approved with "Approve, start M13", on the plan of section 10.9. Built on `8739a785b`; nothing of it is committed. The mock, the adapter of the tests, and the two adapter programs with their simulators only (Qiskit Aer; CUDA-Q on CPUs and on guyot's GPUs): no provider was contacted, and nothing in the change can reach a quantum device.
+
+**A rerun now comes back to `any`'s, and the first run is unchanged; but a rerun still makes a few first jobs.** Two of the three criteria of E15 are met: every rerun is within 10% of `any`'s rerun in E13 (at 24 qubits on 8 QPUs 0.90 s against 1.36), and every first run within 5% of E14's. The third fails: reruns made first jobs at 6 of the 8 points, up to 14 in one run and 31 in all. None of them was of a new circuit, and no adapter compiled again a circuit it held: each was a circuit held on another QPU, to which the rule gave a task that had waited for its QPU for as long as a first job costs. One departure from the plan is of substance: the adapter also says what a first job costs (`first_ns`), because without it a rerun knows nothing of first jobs and a held circuit weighs nothing.
+
+### What exists now
+
+- **The protocol** (`tools/qpu/parsec_qpu_adapter_protocol.py`, the half the two adapter programs share; `tools/qpu/README.md`): a request `held` (`max`), answered with the circuits that ran in the adapter and are ready to run again, the most recently used first, whoever ran them, and `first_ns`, what a first run took beyond a later run of the same circuit (the shortest of the last eight the adapter saw, once it saw one); per entry of `results`, `first`: no job with the circuit had run there when this one came (two jobs that overlap can both be first); `since_start_ns` counts from when the job began to run. An adapter that does not know `held` refuses it, and is taken to hold nothing; the protocol keeps its version.
+- **`device_qpu_backend.h`**: an optional operation `held(backend, ids, max, epoch, first_ns)`: up to `max` digests, the cost of a first job there, and a number that changes when what the backend held is gone; with no room it only sets the number and asks nothing. **`device_qpu.h`**: result flags `PARSEC_QPU_RESULT_FIRST` and `PARSEC_QPU_RESULT_FIRST_SAID`.
+- **The adapter client** (`device_qpu_backend_adapter.c`): the number moves at a hello that does not resume the session (another adapter, or one that dropped the session); `held` is asked when the component asks; `first` read into the flags; counters `helds`, `held_names`, `held_unknown`, `firsts`.
+- **The mock** (`device_qpu_backend_mock.c`): `device_qpu_mock_keep_circuits` (and `keep_circuits=` in an entry) keeps a mock's circuits for the next mock of the same QPU in the process, as an adapter that outlives its client; with it or with a first delay the mock says which circuits it holds, which jobs were first jobs, and the shortest first delay it added.
+- **The component** (`device_qpu_progress.c`), with `finish`: at the start of the service each QPU fills its table of circuits from `held()`; at every turn of its thread, before it puts jobs together, it looks at the number and, when it moved, empties the table and fills it again; a `held()` that failed is asked again. The backend's `first_ns` is what the QPU starts from for a first job, unless `first=` or `device_qpu_bind_first` was given. A job counts as a first job when all its results say whether they were (`FIRST_SAID`), as they say; otherwise as in M12. Counters `held_circuits`, `held_lost`, `first_said`, and one more line in `device_show_statistics`. With `free` no `held` is asked; the flags are set in results whatever the rule.
+- **The adapter of the tests** (`qpu_adapter_loopback.c`): `held`, `first`, `-f` (a first job takes that much longer), `-O` (an adapter of before `held`), faults `nosession` (sessions dropped, circuits kept).
+- **Tests**: 19 new (`bind:keep`, `:off`, `:free`, `:kept`, `:said`, `:fail`, `:given`; `bind:said:table`; `bind:adapter:held`, `:old`, `:restart`, `:session`, `:resume`; `adapter:protocol`, `adapter:aer:held`, `adapter:aer:protocol`, `adapter:cudaq:held`, `adapter:cudaq:protocol`; `apps/qaoa:adapter:twice`; and a case in `runtime/qpu/mock` and in `runtime/qpu/adapter`); `qpu_bind` runs its task pool several times with the service stopped in between (`-R`) and bounds what the backends held and said; `qpu_adapter_run` runs commands one after another against one adapter (`--then`); `testing_qaoa` bounds what was held and said and runs an instance several times (`-A`); `tests/runtime/qpu/qpu_held_check.py`, a client that checks the protocol against any adapter.
+
+### Copies, reviews, jobs
+
+| Copy | What | Its checks |
+|---|---|---|
+| 1 | As built from the plan, with `first_ns` | Clean in every configuration; 22 of 35 planted bugs noticed. **Independent review: no defect**; seven gaps in the tests (what the backend says of first jobs changed nothing a test saw; the table after a restart unseen; the order of what is held, and the protocol of the adapter programs, tested only through counts; given over told; a resumed session; checks weaker than their comments), four of text (for the Qiskit adapter, which compiles when it is given a circuit, `first` and `first_ns` mean nothing; `first` is not unique when jobs overlap; two sentences of the README stale or false), seven notes |
+| 2 | The review's gaps and texts; the number looked at before jobs are put together, not only after a wait; a failed `held()` asked again; the mock's store of a QPU replaced by the mock closed last | The jobs below; 36 of 42 planted bugs noticed |
+| 3, 4 | `testing_qaoa -A` counted the second run from the first's counters (E15's mock part failed its checks on copy 2: the times stand, the checks did not pass); a statistics line and a comment reworded. No code of the component changed | E15's mock part (copy 3); the configurations (copy 4) |
+
+The working tree is copy 4 (`/home/qcao3/qpu_m13_tmp/src4`; `sha256` of its difference to `8739a785b` in `parsec`, `tests` and `tools` starts `b93ab61592923812`, with one untracked file, `qpu_held_check.py`). Scripts, status files and logs: `exp_qpu/checks/m13/` (`jobids`, `RECORD_NOTES.md`, the review in `review/`).
+
+### Verification
+
+| What | Where | Result |
+|---|---|---|
+| Debug with `PARSEC_DEBUG_PARANOID` and MPI, both Pythons: the whole suite | serotonin, exclusive (Slurm job 68502, copy 2) | 464 of 464 |
+| Release, shared: the whole suite | same | 464 of 464 |
+| Release with profiling: every QPU and QAOA test | same | 297 of 297 |
+| The component off | same | configured, 168 tests |
+| The 22 tests of M13, 50 times each, Debug and Release | same | no failure |
+| The tests of M12 and M13 (`bind`), 10 times each, both builds; several QPUs, the mock, the adapter, the chains, the application with adapters, 10 times each, both builds; every QPU and QAOA test 3 times, Debug | same | no failure |
+| Copy 4: the same, but the comparison below | serotonin (68517) | 464 of 464 in Debug and in Release, 297 of 297 with profiling; every repeat without a failure |
+| Copy 1: the same | serotonin (68496) | as above, but `bind:slow:learn` (M12) failed once in the Release repeats and once in the Debug repeats |
+
+`bind:slow:learn`, a test of M12, failed now and then in M13's jobs: in 4 of about 100 runs on copy 1 and 1 of about 150 on copy 2, each time with the slow QPU at 4 jobs where 3 are allowed, and in M12's jobs never. An A/B on one node (histamine3, Slurm job 68511), the committed M12 against copy 2, 40 runs each without load and 40 beside the other bind tests at `-j6`: no failure in either, and the slow QPU took exactly 3 jobs in all 160 runs, M12 as M13. So the test sits on its bound with M12 already; M13's jobs run more beside it (adapters, Pythons starting) than M12's did. Left as it is, and named below.
+
+### Does a test notice
+
+42 deliberate bugs in the code of M13 (`exp_qpu/checks/m13/mutate_m13.py`: the component, the adapter client, the mock and the protocol half; four of them the review's), each built into a copy of copy 2 and run against every test of M12 and M13 and of several QPUs, the mock, the adapter, the chains and the application with adapters, twice (methane and histamine3, Slurm jobs 68504 and 68505). **36 are noticed, 6 are not**:
+
+- **No effect with these backends**: held circuits put in the table as in a first job (a failed job drops only the circuits that were new with it, so a held one is dropped only in a shared job that also carries a new circuit and fails); more circuits held than the table holds (`held` is never asked for more); one job whose results disagree on whether they say `first` (no backend says it for some entries of a job only).
+- **Not tested**: the order in which held circuits enter the table (which are replaced first); the number looked at after jobs are put together rather than before (the window a restart test cannot time); a `held()` that failed not asked again (no test makes it fail).
+
+On copy 1, 22 of 35 were noticed; of the 13 not noticed there, the review's gaps, copy 2's tests notice 9, and the 4 others are among the 6 above. The four planted by the review that apply are all noticed.
+
+### Sanitizers
+
+Copy 2, on histamine3 (Slurm job 68503), builds without MPI with GCC 12.4:
+
+- **Address and undefined behaviour** on every QPU and QAOA test but the adapter programs': 238 of 238 (74 of them of M13), no error. By hand, 21 runs with leaks counted (the keep, held, restart, session and resume scenarios, the protocol test, the application twice, M12's scenarios): no error, no leak.
+- **Threads**: the same 21 runs. One report has a function of M13's list in its first frames, `qpu_job_event` at the third: the hand-off of a task and the recycling of its memory by another thread, as with `free` and before this milestone. None in what M13 added.
+
+### E15 on GPU-simulated QPUs
+
+E14's part B on guyot's eight A100 (Slurm jobs 68512 and 68513, 5 and 1 minutes), with copy 2: each setting starts its adapters (CUDA-Q, GPU simulator) once, then a first run and two reruns. Copies 3 and 4 change no code that runs here. Seconds; `any` is E13's, `finish` (E14) is M12's; the model's reruns are the predictions of section 10.9 (`checks/e15/predictions_gpu.md`), written before any run.
+
+| Qubits | QPUs | `any` (E13): rerun | M12 (E14): first run | rerun | M13: first run | reruns (median) | first jobs per run | model, rerun | M13 rerun / `any` | M13 first / M12 first |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | 21.75 | 27.14 | 22.54 | 26.93 | 21.83, 22.02 (21.93) | 56 / 1 / 3 | 21.34 | 1.008 | 0.993 |
+| 28 | 3 | 14.44 | 18.58 | 15.93 | 18.65 | 14.54, 14.54 (14.54) | 68 / 0 / 1 | 14.48 | 1.007 | 1.004 |
+| 28 | 4 | 10.91 | 14.37 | 12.79 | 14.56 | 11.12, 10.99 (11.06) | 75 / 1 / 1 | 10.84 | 1.013 | 1.013 |
+| 28 | 6 | 7.37 | 10.51 | 9.66 | 10.13 | 7.82, 7.66 (7.74) | 79 / 6 / 2 | 7.77 | 1.050 | 0.964 |
+| 28 | 8 | 5.82 | 8.97 | 8.65 | 8.68 | 6.27, 5.62 (5.95) | 89 / 14 / 1 | 5.67 | 1.022 | 0.968 |
+| 24 | 2 | 3.07 | 7.89 | 3.69 | 7.56 | 3.14, 3.13 (3.13) | 54 / 0 / 0 | 3.03 | 1.021 | 0.959 |
+| 24 | 4 | 1.50 | 4.66 | 3.28 | 4.87 | 1.59, 1.57 (1.58) | 71 / 0 / 0 | 1.52 | 1.056 | 1.046 |
+| 24 | 8 | 1.36 | 3.74 | 4.04 | 3.55 | 0.95, 0.84 (0.90) | 87 / 1 / 0 | 0.81 | 0.660 | 0.949 |
+
+- **The reruns** are within 1 to 6% of `any`'s, against 4 to 197% above it for M12; at 24 qubits on 8 QPUs 34% shorter than `any`'s (which compiled in its reruns).
+- **What the QPUs were told**: in the first rerun at 28 qubits on 8 QPUs the eight QPUs took 89 circuits from what their adapters held (9 to 13 each), at the end of the rerun a first job was taken for 173 to 182 ms more (what the adapters said at the start, then what the QPUs timed), and the adapters said of 14 entries that they were first jobs, which is what the tables counted.
+- **The reruns' first jobs** (the adapters' own count, from the timed adapter): 31 in all, every one of a circuit that had run before on another QPU only; none of a circuit no earlier run had, none compiled again where it was held. The second rerun makes fewer than the first (8 against 23), the circuits moved in the first being held twice by then.
+- **The first runs** are within 5% of M12's (0.95 to 1.05): nothing is held then.
+- **`free`** on 8 QPUs at 28 qubits, the control: first run 13.27 s, reruns 5.97 and 5.48 s (E14: 13.76 and 5.67).
+
+**The first attempt** (Slurm jobs 68506 and 68507) hung: no sample ran, and the first run of each part was given up after 20 minutes. The timed adapter of E13 (`exp_qpu/cudaq_timed_adapter.py`, which wraps the adapter program for the measurement) read a job's start, which M13 leaves unset until the job runs; the error in its thread went unseen and the job never ended. Reproduced with two CPU-simulated adapters (with `free` and with M12's client as well: the adapter side); the wrapper now stamps its own time of submission. The product is not changed by it; the hung runs are kept in `exp_qpu/e15_gpu_hang_wrapper`.
+
+### E15 on the mock
+
+E14's mock instance (16 blocks of 8 qubits, 1,024 jobs of 20 ms) run twice in one process (`testing_qaoa -A 2`), the service stopped in between, with mocks whose first job of a circuit takes 80 or 500 ms more, keeping their circuits or not (serotonin, Slurm job 68515, copy 3). Milliseconds:
+
+| First job adds | QPUs | kept: first run | second run | second / first | not kept: first run | second run | second / first |
+|---|---|---|---|---|---|---|---|
+| 80 ms | 4 | 6174 | 5293 | 0.86 | 6413 | 6453 | 1.01 |
+| 80 ms | 8 | 3633 | 2629 | 0.72 | 3528 | 3468 | 0.98 |
+| 500 ms | 4 | 14074 | 5174 | 0.37 | 12573 | 12773 | 1.02 |
+| 500 ms | 8 | 9566 | 3147 | 0.33 | 7900 | 9568 | 1.21 |
+
+With 500 ms first jobs on 8 QPUs the second run made 1 first job where the run without kept circuits made 77.
+
+### The acceptance criteria of section 10.9
+
+| Criterion | Result |
+|---|---|
+| The whole suite as before | **Met**: copy 2, 464 of 464 in Debug and in Release (copy 4: the same, and every repeat without a failure) |
+| A rerun with `finish` within 10% of `any`'s rerun in E13, at every point of E14's part B (at 24 qubits on 8 QPUs no slower than it) | **Met**: 1.007 to 1.056; 0.660 at 24 qubits on 8 QPUs |
+| No first job in a rerun whose circuits all ran in the run before | **Failed**: at 6 of the 8 points, up to 14 in the first rerun and up to 3 in the second (31 in all), each a circuit held on another QPU, taken there after its task had waited |
+| The first runs within 5% of E14's | **Met**: 0.949 to 1.046 |
+
+### Against the predictions
+
+The model's reruns (it knows where the circuits are and what a first job takes) are within 5% of the measured reruns at 28 qubits (21.34 against 21.93 at 2 QPUs, 5.67 against 5.95 at 8), and 3 to 11% under them at 24 qubits (0.90 against 0.81 at 8 QPUs). Its reruns make no first job; the measured ones make a few, because the QPUs start a rerun without knowing what a job takes and wait for a QPU that holds a circuit for as long as a first job costs, no longer.
+
+### Departures from the plan
+
+- **`first_ns`**, not in the plan: the first run of `bind:keep` moved 2 of 36 tasks and compiled them again in its rerun, because a rerun knew nothing of what a first job costs and so a circuit held on one QPU cost nothing more on another. The adapter, which has seen first jobs, says it; the QPU starts from it unless `first=` or `device_qpu_bind_first` was given.
+- **Two flags** (`FIRST`, `FIRST_SAID`), not one: a result has to say whether its backend says anything.
+- **The operation** takes a number that changes when what the backend held is gone, and the cost of a first job: the plan had `held(backend, ids, max)`. The component learns of an adapter started again without asking it anything.
+- **The protocol half marks a circuit held once an evaluation of it ran**, not once a job with it ended well; the adapter of the tests marks it at the end of a job that ended well.
+- **Results carry the flags whatever the rule.** With `free` nothing is asked and nothing counted.
+- **Test plumbing the plan did not list**: `qpu_adapter_run --then`, `testing_qaoa -A`, `qpu_bind -R` and its bounds, the loopback's `-f`, `-O` and `nosession`, and `qpu_held_check.py`, named so because `check_no_hardware.cmake` refuses any `*adapter*.py` named in a test line; it is a client, and the adapter it talks to is started by `qpu_adapter_run` in the same line, which the guard reads. The guard is unchanged.
+- **E15** ran in two jobs of 5 and 1 minutes on copy 2, after a first pair hung on the measurement's wrapper (above); its mock part on copy 3.
+
+### What is open
+
+- **The reruns' first jobs.** A QPU waits for the one that holds a circuit for as long as a first job costs; with eight QPUs and the circuits of a round unevenly held, some tasks are then compiled elsewhere. They cost little here (the reruns are within 6% of `any`'s), and fewer in each rerun. Holding a task longer for its circuit would be a change to M12's rule.
+- **What `first_ns` is**: the adapter's, over everything it ran for every client, from the shortest of eight differences; an application of another width run before against the same adapter, or a first run against a used adapter, starts from it. For the Qiskit adapter, which compiles when it is given a circuit, it is about nothing, and a circuit moved to another of its adapters costs a transpilation that no rule here sees.
+- **The six planted bugs no test notices**, above.
+- **`bind:slow:learn`** sits on its bound (3 of 3) with M12 and M13 alike; a test of M12 to loosen, or to leave.
+- **M12's first-run losses at 2 and 4 QPUs**, and its other open points (section 9.12): not touched.
+- **Not tried**: more than eight QPUs, several ranks with `held`, an adapter shared by several applications at once, a real backend.
 
 ---
 
@@ -4743,6 +4868,88 @@ The rule is in `exp_qpu/model_multi.py` (`bind='finish'`). Its inputs are E13's:
 - **Moving a circuit off a slow QPU after it has cost enough there.** The rule compares one job at a time, so a circuit whose first job went to a slower QPU stays there while each next job is sooner done there than compiled elsewhere. The model shows no loss from it in E13's settings; a bound on it is a refinement.
 - **The application's one circuit per block**, the adapter's conversion of results, and compiling in the background: section 9.11 lists them, and each is its own proposal.
 - **Anything about quantum devices.** A device has no first job in this sense. What M12 gives it is the comparison of speeds, and no measurement here says what that is worth there.
+
+## 10.9 M13: what an adapter holds (plan)
+
+Written on 2026-11-29, on the choice "Plan: adapter tells cache", after M12 was committed (section 9.12). It was built on "Approve, start M13": section 9.13 has what was built, how it departs from this plan, and E15. Source references are to `8739a785b`.
+
+**What it is for.** M12's rule knows the circuits its own process ran on each QPU, and nothing else. An application run a second time against adapters that are still up finds every circuit compiled somewhere, places its tasks as if nothing were, and compiles many again: in E14 that second run took up to 3 times as long as `any`'s second run in E13 (24 qubits on 8 QPUs: 4.04 s against 1.36), and 1.13 to 1.49 times at 28 qubits on 4 to 8 QPUs. The adapter is the one that knows. M13 lets it tell.
+
+### Measured for this plan
+
+- **The adapter and the rule name a circuit the same way.** The adapter client names a circuit to the adapter by `parsec_qpu_adapter_circuit_id()` (`device_qpu_backend_adapter.c:627-635`), which since M12 is `parsec_qpu_circuit_digest()`, the very key of the rule's table of circuits. So an adapter can say what it holds in the rule's own terms.
+- **The adapter keeps its circuits across sessions**: the protocol half keeps them per adapter process, not per session (`tools/qpu/parsec_qpu_adapter_protocol.py:124`), the oldest dropped beyond `--max-prepared` (4096, line 197). That is why E13's and E14's reruns could be warm at all.
+- **Prepared is not compiled.** The CUDA-Q adapter builds a circuit's kernel at its first job, and CUDA-Q compiles at its first sample (`parsec_qpu_adapter_cudaq.py:93`, `:341`); the Qiskit adapter transpiles at `prepare` (`parsec_qpu_adapter_qiskit.py:98-113`). A circuit that ran once in a job that ended is compiled in both.
+- **A job's start, as the adapter reports it, is when it was submitted**, not when it began to run (`Job.t_start`, `parsec_qpu_adapter_protocol.py:86`, reported as `since_start_ns`, line 262). With one place a QPU that is the same; with more, a job that waits behind another in the adapter counts the wait as run time, and M12's estimates take it in.
+- **An older adapter answers a request it does not know** with `bad_request`, "no such request" (line 408), and goes on with the session.
+
+### What it adds
+
+- **`held`, a request of the protocol.** `{"op":"held","max":N}` is answered with the names of up to N circuits that ran in a job that ended well in this adapter, the most recently used first. An adapter that does not know the request refuses it, and the client takes that for holding nothing: the protocol keeps its version.
+- **Per entry of `results`, whether the job compiled its circuit**: `"first": true` when that circuit had not run in this adapter before the job. The client sets a new flag, `PARSEC_QPU_RESULT_FIRST`, in the result.
+- **The start of a job**, in `since_start_ns`, is when the adapter began to run it.
+- **A backend operation, `held(backend, ids, max)`**, optional: the adapter client asks `held` after each `hello`; the mock answers from its own table; a backend that has none leaves it NULL.
+- **The component**, with `device_qpu_bind = finish`:
+  - at the start of the service, and after an adapter was started again (a `hello` that does not resume the session), the QPU's table of circuits is filled from `held()`: those circuits are where they are, done;
+  - after an adapter was started again, the table is emptied first: what the old one held is gone (today the rule would go on thinking it is there);
+  - a job counts as a first job when its results say so, where the backend says it; otherwise as now. So a circuit the adapter held is not counted as a first job, and one it had dropped is.
+- **The mock**: `device_qpu_mock_keep_circuits`, off by default, keeps each mock's circuits for the life of the process, across service starts, as an adapter that outlives its client does. With it, a test can run the same chains twice in one process and see the second run find its circuits.
+- **The adapter of the tests** (`qpu_adapter_loopback.c`) answers `held` and reports `first`, as the two programs do.
+
+### What the model says it gives
+
+The model of the schedule has had this all along: its rerun knows where the first run left the circuits (`known` in `model_multi.py`). Its rerun is the prediction for M13, written before M12's runs (`exp_qpu/checks/e14/predictions_gpu.md`). Seconds; E13's and E14's measurements beside it.
+
+| Qubits | QPUs | `any`, rerun (E13) | `finish`, rerun (E14) | M13, rerun (model) |
+|---|---|---|---|---|
+| 28 | 2 | 21.75 | 22.54 | 21.34 |
+| 28 | 3 | 14.44 | 15.93 | 14.48 |
+| 28 | 4 | 10.91 | 12.79 | 10.84 |
+| 28 | 6 | 7.37 | 9.66 | 7.77 |
+| 28 | 8 | 5.82 | 8.65 | 5.67 |
+| 24 | 2 | 3.07 | 3.69 | 3.03 |
+| 24 | 4 | 1.50 | 3.28 | 1.52 |
+| 24 | 8 | 1.36 | 4.04 | 0.81 |
+
+- **The rerun comes back to `any`'s**, within 5% at every point but 28 qubits on 6 QPUs (5.4%), and below it at 24 qubits on 8 QPUs, where `any`'s rerun still compiled some.
+- **The first run does not change**: nothing is held then. M12's first-run losses at 2 and 4 QPUs stay.
+- **The model's first runs were 2 to 74% short of the measurement** (section 9.12), because it knows what a job and a first job take from the start. Its reruns need no learning of first jobs: none is made. They may be closer.
+
+### Alternatives
+
+| Way | For it | Against it |
+|---|---|---|
+| The adapter says what it holds (above) | The adapter is the one that knows; one request at the start of a session; old adapters keep working | A change to the protocol and to the adapter programs; a provider that compiles behind its API may not say |
+| The component writes its table to a file at the end and reads it at the start | No protocol change | Wrong as soon as an adapter is started again or another process used it; a file to configure and keep |
+| A circuit goes to a QPU picked from its digest, the same in every run | No knowledge needed; reruns find their circuits | Binding without regard to load: E13 measured what a fixed binding costs, 24 to 86% at 3 to 8 QPUs |
+| Per job only: the adapter reports `first`, and the component learns after the fact | Smaller | The rerun is placed before any job ended: it does not help placement, only the estimates |
+| Nothing: `finish` is for an application that runs once against its adapters | No work | E14's reruns stand |
+
+### The milestone
+
+| Item | Description |
+|---|---|
+| Objective | The adapter says which circuits it holds and whether each job compiled; the component fills each QPU's table of circuits from it at the start of the service and after an adapter was started again, and counts first jobs as the backend reports them. The mock can keep its circuits across service starts, for tests. With `free` nothing changes |
+| Files | Edited: `tools/qpu/parsec_qpu_adapter_protocol.py` (`held`; circuits that ran; `first` per entry; the start of a job); `device_qpu_backend.h` (`held`, optional); `device_qpu.h` (`PARSEC_QPU_RESULT_FIRST`); `device_qpu_backend_adapter.c` (ask `held` after `hello`; read `first`); `device_qpu_backend_mock.c` (`held`; `device_qpu_mock_keep_circuits`); `device_qpu_progress.c` (fill and empty the table; first jobs from the results); `device_qpu_component.c`; `tests/runtime/qpu/qpu_adapter_loopback.c`; `tools/qpu/README.md` (the protocol). New tests in `tests/runtime/qpu` and `tests/apps/qaoa`. The two adapter programs change only through the protocol module |
+| Parameters | `device_qpu_mock_keep_circuits` (0) |
+| Dependencies | M12 (the rule and its table), M4a (the protocol), M11a (the CUDA-Q adapter). E13's harness for E15 |
+| Difficulty | Small to medium. The request and the flag are short. What needs care: a table that claims circuits an adapter dropped (`--max-prepared`, or another client's circuits pushing them out), and the order of `hello`, `held` and a job when an adapter is started again in the middle of a run |
+| Risks | An adapter that answers `held` with names that are not digests of the rule's: they match nothing and cost a lookup. A long list at the start (4,096 names, about 80 kB, once per session). An adapter shared by several clients holds their circuits too, which is the point, and drops the oldest when full: the rule then expects a circuit where a first job is made, which the result's `first` corrects. A backend that drives a device: none exists in this branch, and nothing here changes the guard |
+| Tests | The protocol (with the adapter of the tests, and each adapter program where its Python is found): `held` is empty before any job, lists a circuit once a job with it ended, most recently used first, at most `max`; `first` is true at a circuit's first job and false after; after the adapter is started again `held` is empty; an adapter that does not know `held` is taken for holding nothing. The component, with the mock keeping its circuits: the same chains run twice in one process with the service started again between, and the second run makes no first job and puts each chain on the QPU that holds its circuit; an adapter started again empties the table. The application, twice against one adapter of the tests: the second run makes no first job, by the adapter's count. Every test as before with `free`. The sanitizers, a pass of deliberate bugs and an independent review, as for M12 |
+| Acceptance criteria | The whole suite as before. E15: at every point of E14's part B, a rerun with `finish` within 10% of `any`'s rerun measured in E13 (at 24 qubits on 8 QPUs, where `any`'s rerun compiled, no slower than it), and no first job in a rerun whose circuits all ran in the run before; the first runs within 5% of E14's. A criterion that fails is reported as failed, with the measurement |
+
+### E15: the measurement
+
+- **On guyot's eight A100, about 25 minutes in two jobs of at most 30**: E14's part B (28 qubits on 2, 3, 4, 6 and 8 QPUs; 24 qubits on 2, 4, 8) with `finish`, start 0, a first run and two reruns each against the same adapters; `free` again as the control on 28 qubits on 8 QPUs.
+- **On the mock**, no node needed: the test of the component above, timed, and E14's mock settings run twice in one process with the mock keeping its circuits.
+- **Predictions first**: the table above is the prediction for the GPUs.
+
+### What is not in it
+
+- **An adapter started again** keeps nothing, as now: what it compiled is gone, and the table says so.
+- **A provider's compiling** (M4b): whether a provider keeps transpiled circuits behind its API, and would say, is unknown; `held` is the adapter's own.
+- **M12's losses at 2 and 4 QPUs on the first run**, and its untested paths (section 9.12): not touched.
+- **The application's one circuit per block**: its own proposal, and it would make this matter less.
 
 ## Sources for section 10
 
