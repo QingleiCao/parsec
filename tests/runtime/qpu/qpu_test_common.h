@@ -106,6 +106,10 @@ int qpu_test_check_device(int owner, long executed);
  * since (the device goes on counting). Zero by default. */
 void qpu_test_expect_also_executed(long tasks);
 
+/* From here on qpu_test_check_result() takes a result that needed more than
+ * one job: the test injects what makes jobs fail. On every rank. */
+void qpu_test_allow_attempts(void);
+
 /* Sum a value over all ranks. */
 long qpu_test_sum(parsec_context_t *parsec, long local);
 

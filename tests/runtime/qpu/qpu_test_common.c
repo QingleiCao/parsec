@@ -341,6 +341,8 @@ int qpu_test_max_batch(void)
     return (batch < circuits) ? batch : circuits;
 }
 
+static int more_attempts = 0;   /* a task may have needed more than one job */
+
 int qpu_test_check_result(const void *vresult, const void *vcircuit, const void *vparams,
                           int shots, uint64_t key, const char *who, int a, int b)
 {
@@ -368,8 +370,9 @@ int qpu_test_check_result(const void *vresult, const void *vcircuit, const void 
 
     CHECK(PARSEC_QPU_RESULT_MOCK & result->flags, "the result is not flagged as mock");
     CHECK(0 == (PARSEC_QPU_RESULT_TRUNCATED & result->flags), "the result is flagged as truncated");
-    /* One job, unless the test's adapter loses jobs on purpose: then a task may have needed more. */
-    CHECK((1 == result->attempts) || ((result->attempts > 1) && (NULL != getenv("QPU_TEST_ADAPTER_UNSTEADY"))),
+    /* One job, unless the test's adapter loses jobs on purpose, or the test said that jobs may be lost: then a
+     * task may have needed more. */
+    CHECK((1 == result->attempts) || ((result->attempts > 1) && (more_attempts || (NULL != getenv("QPU_TEST_ADAPTER_UNSTEADY")))),
           "%u attempts", (unsigned)result->attempts);
     CHECK((uint32_t)shots == result->shots_returned, "%u shots returned, expected %d", result->shots_returned, shots);
     CHECK(result->t_submit <= result->t_start, "started before it was submitted");
@@ -398,6 +401,11 @@ static long also_executed = 0;
 void qpu_test_expect_also_executed(long tasks)
 {
     also_executed = tasks;
+}
+
+void qpu_test_allow_attempts(void)
+{
+    more_attempts = 1;
 }
 
 /* One QPU device of this rank against what the runtime holds for it. `stats`
