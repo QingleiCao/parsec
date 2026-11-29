@@ -9,6 +9,9 @@ parsec_addtest_cmd(dsl/ptg/startup2 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=10 -
 parsec_addtest_cmd(dsl/ptg/startup3 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=30 -j=30 -k=30 -v=5)
 parsec_addtest_cmd(dsl/ptg/strange ${SHM_TEST_CMD_LIST} dsl/ptg/strange)
 parsec_addtest_cmd(dsl/ptg/dynamic_termdet ${SHM_TEST_CMD_LIST} dsl/ptg/dynamic_termdet)
+# A task count through 0x0fffffff keeps counting down (a hang is a failure)
+parsec_addtest_cmd(dsl/ptg/nb_tasks_sentinel ${SHM_TEST_CMD_LIST} dsl/ptg/nb_tasks_sentinel)
+set_tests_properties(dsl/ptg/nb_tasks_sentinel PROPERTIES TIMEOUT 30)
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/dynamic_termdet:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/dynamic_termdet)
   # displ_remote on the eager path (512 B), on rendezvous forced by a zero

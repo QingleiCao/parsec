@@ -1,0 +1,103 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/*
+ * A task count that passes through the value of PARSEC_UNDETERMINED_NB_TASKS
+ * must keep counting down. The chain STEP(0) .. STEP(N-1) starts with a
+ * count of N + EXTRA (nb_local_tasks_fn), as if EXTRA more tasks were
+ * coming, and the last task removes them. EXTRA = 0x0fffffff - 5, so the
+ * count goes through 0x0fffffff after 5 tasks: a run that hangs (the ctest
+ * timeout) means a real count was taken for the sentinel.
+ */
+
+#include "parsec/data_distribution.h"
+#include "tests/tests_runtime.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define EXTRA (0x0fffffff - 5)
+
+static int32_t sentinel_nb_tasks(struct __parsec_nb_tasks_sentinel_internal_taskpool_s *tp);
+static int nb_done = 0;
+%}
+
+%option nb_local_tasks_fn = sentinel_nb_tasks
+
+descD  [ type = "parsec_data_collection_t*" ]
+N   [ type = int ]
+
+STEP(k)
+  k = 0 .. N - 1
+
+: descD(0)
+
+CTL C <- (k > 0) ? C STEP(k - 1)
+      -> (k < N - 1) ? C STEP(k + 1)
+
+BODY
+{
+    nb_done++;
+    if( k == N - 1 ) {
+        /* the EXTRA tasks counted at the start are not coming */
+        this_task->taskpool->tdm.module->taskpool_addto_nb_tasks(this_task->taskpool, -EXTRA);
+    }
+}
+END
+
+extern "C" %{
+
+static int32_t sentinel_nb_tasks(struct __parsec_nb_tasks_sentinel_internal_taskpool_s *tp)
+{
+    return ((parsec_nb_tasks_sentinel_taskpool_t*)tp)->_g_N + EXTRA;
+}
+
+static uint32_t one_rank_of(parsec_data_collection_t *d, ...) { (void)d; return 0; }
+static int32_t one_vpid_of(parsec_data_collection_t *d, ...) { (void)d; return 0; }
+static parsec_data_key_t one_data_key(parsec_data_collection_t *d, ...) { (void)d; return 0; }
+
+int main(int argc, char *argv[])
+{
+    parsec_context_t *parsec;
+    parsec_nb_tasks_sentinel_taskpool_t *tp;
+    parsec_data_collection_t coll;
+    int rc, i, n = 10;
+    int pargc = 0;
+    char **pargv = NULL;
+
+    for( i = 1; i < argc; i++ ) {
+        if( 0 == strcmp(argv[i], "--") ) {
+            pargc = argc - i;
+            pargv = argv + i;
+            break;
+        }
+    }
+    rc = parsec_tests_context_init(1, PARSEC_TEST_THREAD_SERIALIZED,
+                                   &pargc, &pargv, &parsec, NULL, NULL);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+
+    parsec_data_collection_init(&coll, 1, 0);
+    coll.rank_of = one_rank_of;
+    coll.vpid_of = one_vpid_of;
+    coll.data_key = one_data_key;
+
+    tp = parsec_nb_tasks_sentinel_new(&coll, n);
+    rc = parsec_context_add_taskpool(parsec, &tp->super);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    printf("nb_tasks_sentinel: %d of %d tasks ran\n", nb_done, n);
+    parsec_taskpool_free(&tp->super);
+    parsec_data_collection_destroy(&coll);
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return (nb_done == n) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+%}
