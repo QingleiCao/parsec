@@ -46,16 +46,19 @@ static uint32_t rank_of_key(parsec_data_collection_t *desc, parsec_data_key_t ke
 
 static int32_t vpid_of(parsec_data_collection_t *desc, ...)
 {
-    int k;
+    int f, k;
     va_list ap;
     my_datatype_t *dat = (my_datatype_t*)desc;
 
+    /* Same coordinates as rank_of: (0, k) */
     va_start(ap, desc);
+    f = va_arg(ap, int);
     k = va_arg(ap, int);
     va_end(ap);
 
+    assert(0 == f);
     assert( (unsigned int)k < dat->super.nodes && k >= 0 );
-    (void)dat; (void)k;
+    (void)dat; (void)f; (void)k;
     return 0;
 }
 
