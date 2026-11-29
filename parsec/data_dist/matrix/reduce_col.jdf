@@ -1,71 +1,75 @@
 extern "C" %{
 /*
- * Copyright (c) 2011-2022 The University of Tennessee and The University
+ * Copyright (c) 2011-2026 The University of Tennessee and The University
  *                         of Tennessee Research Foundation.  All rights
  *                         reserved.
  */
 
-#include <math.h>
+#include <string.h>
 #include "parsec/runtime.h"
 #include "parsec/data_dist/matrix/matrix.h"
+
+/* The levels above the leaves of a binary tree over n tiles */
+static inline int parsec_reduce_col_depth(int n)
+{
+    int d = 0;
+    while( (1 << d) < n ) d++;
+    return d;
+}
+
 %}
 
 %option no_taskpool_instance = true  /* can be anything */
 
-depth      [type = int
-            hidden = on
-            default = "(int)ceil(log(src->mt) / log(2.0))"] // height of the reduction tree
+/*
+ * Reduces every tile column n of src into dest(0, n): a binary tree over the
+ * tile rows of each column. A node at level l covers the tile rows
+ * [p * 2^l, (p + 1) * 2^l): it copies the result of its first child and adds
+ * the result of its second child, if there is one, with
+ * operation(es, second, result, op_data, first row of the second, n).
+ * src is only read.
+ */
 src        [type = "const parsec_tiled_matrix_t*"]
-dest       [type = "parsec_tiled_matrix_t*"
-            aligned = src]
+dest       [type = "parsec_tiled_matrix_t*"]
 operation  [type = parsec_operator_t]
 op_data    [type = "void*"]
-IA         [type = int]
-JA         [type = int]
-M          [type = int]
-N          [type = int]
+MT         [type = int hidden = on default = "src->mt"]
+NT         [type = int hidden = on default = "src->nt"]
+depth      [type = int hidden = on default = "parsec_reduce_col_depth(src->mt)"]
 
-/**************************************************
- * Reduction by column                            *
- **************************************************/
-reduce_in_col( row, col )  [profile = off]
-    row = IA .. M
-    col = JA .. N
+reduce_col( l, p, n )
+    l = 0 .. depth
+    p = 0 .. %{ return (MT - 1) >> l; %}
+    n = 0 .. NT - 1
 
-    : src( row, col )
+    : src( p << l, n )
 
-    READ  Rtop <- src(row, col)
-               -> ((row % 2) == 0)
-                    ? Rtop    reduce_col( 1, row / 2, col )
-                    : Rbottom reduce_col( 1, row / 2, col )
+    READ  A <- (0 == l) ? src( p, n ) : C reduce_col( l - 1, 2 * p, n )
+    READ  B <- %{ return (0 != l) && ((2 * p + 1) <= ((MT - 1) >> (l - 1))); %}
+               ? C reduce_col( l - 1, 2 * p + 1, n ) : NULL
+    WRITE C <- NEW
+            -> (depth == l) ? C reduce_col_out( n )
+            -> %{ return (depth != l) && (0 == (p % 2)); %} ? A reduce_col( l + 1, p / 2, n )
+            -> %{ return (depth != l) && (1 == (p % 2)); %} ? B reduce_col( l + 1, p / 2, n )
 BODY
-    /* Just the input task */
+{
+    memcpy(C, A, (size_t)src->bsiz * parsec_datadist_getsizeoftype(src->mtype));
+    if( NULL != B ) {
+        operation(es, B, C, op_data, (2 * p + 1) << (l - 1), n);
+    }
+}
 END
 
-reduce_col( level, index, col )
-    level = 1 .. depth
-    index = 0 .. ((1 << (depth - level)) - 1)
-    col = JA .. N
+reduce_col_out( n )
+    n = 0 .. NT - 1
 
-    : src( 2 * index, 0 )
+    : dest( 0, n )
 
-    READ     Rbottom <- (level == 1)
-                        ? Rtop    reduce_in_col( (2 * index) + 1, col )
-                        : Rtop    reduce_col(level - 1, (2 * index) + 1, col)
-
-    RW       Rtop    <- (level == 1)
-                        ? Rtop    reduce_in_col( 2 * index, col )
-                        : Rtop    reduce_col( level - 1, 2 * index, col )
-
-                     -> (0 == (index % 2))
-                        ? Rtop    reduce_col( level + 1, index / 2, col )
-
-                     -> (1 == (index % 2))
-                        ? Rbottom reduce_col( level + 1, index / 2, col )
-
-                     -> (level == depth)
-                        ? dest(col)
+    READ  C <- C reduce_col( depth, 0, n )
+    RW    D <- dest( 0, n )
+            -> dest( 0, n )
 BODY
-    printf( "reduce_col level: %i index: %i\n", level, index );
+{
+    memcpy(D, C, (size_t)src->bsiz * parsec_datadist_getsizeoftype(src->mtype));
+}
 END
-
