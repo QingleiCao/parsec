@@ -3203,7 +3203,7 @@ int parsec_task_deps_with_final_output(const parsec_task_t *task,
     return nbout;
 }
 
-int parsec_add_fetch_runtime_task( parsec_taskpool_t *tp, int32_t nb_tasks )
+int32_t parsec_add_fetch_runtime_task( parsec_taskpool_t *tp, int32_t nb_tasks )
 {
     return tp->tdm.module->taskpool_addto_runtime_actions(tp, nb_tasks);
 }
