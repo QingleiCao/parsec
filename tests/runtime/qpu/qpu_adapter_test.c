@@ -33,6 +33,13 @@
  *     no connection the client does not hang.
  *   - An adapter that is gone for good: its jobs fail after the time a QPU
  *     may be unavailable, and closing does not hang.
+ *   - What the adapter holds (held()) and whether a job compiled its circuit
+ *     (PARSEC_QPU_RESULT_FIRST): nothing before a job; a circuit once a job
+ *     with it ended, the most recently used first, at most what is asked;
+ *     a first job once per circuit, also for another client of the same
+ *     adapter and in a job that carries a circuit twice; after the adapter
+ *     was started again, nothing and another number; an adapter of before
+ *     the request holds nothing it can say.
  *   - No adapter at all.
  *   - A member of a message read into the variable that holds the message.
  *   - Nothing of the environment crosses the socket: the adapter is told a
@@ -385,6 +392,134 @@ static void test_jobs(void)
     EXPECT_STAT("sessions", 0, "after close");
     server_stop("jobs");
     free(c3); free(c5); free(c8);
+}
+
+/* Submit a job of nb circuits, wait for it, take its results, compare them,
+ * and give the flags of each. */
+static void run_flags(parsec_qpu_backend_t *backend, const parsec_qpu_request_t *r, int nb, uint64_t tag,
+                      uint8_t *flags, const char *what)
+{
+    parsec_qpu_result_t *results[8];
+    parsec_qpu_job_id_t id = 0;
+    parsec_qpu_event_t event;
+
+    for( int i = 0; i < nb; i++ ) {
+        results[i] = result_new(r[i].max_entries);
+        flags[i] = 0xff;
+    }
+    EXPECT(PARSEC_SUCCESS == ops->submit(backend, r, nb, tag, &id), "%s: submit", what);
+    EXPECT(1 == wait_event(backend, 20000, &event), "%s: the job did not end", what);
+    EXPECT((event.id == id) && (PARSEC_QPU_JOB_DONE == event.state), "%s: the end of another job, or not a good end (%d)", what, event.state);
+    EXPECT(PARSEC_SUCCESS == ops->results(backend, id, results, nb), "%s: results", what);
+    for( int i = 0; i < nb; i++ ) {
+        expect_sampler(results[i], &r[i], what);
+        flags[i] = results[i]->flags & (PARSEC_QPU_RESULT_FIRST | PARSEC_QPU_RESULT_FIRST_SAID);
+        free(results[i]);
+    }
+}
+
+#define SAID_FIRST  (PARSEC_QPU_RESULT_FIRST | PARSEC_QPU_RESULT_FIRST_SAID)
+#define SAID_AGAIN  PARSEC_QPU_RESULT_FIRST_SAID
+
+static void test_held(void)
+{
+    static const double params[2] = { 0.37, -1.2 };
+    parsec_qpu_circuit_t *a = make_circuit(3, 0), *b = make_circuit(4, 1), *c = make_circuit(5, 2);
+    const uint64_t id_a = parsec_qpu_circuit_digest(a, NULL), id_b = parsec_qpu_circuit_digest(b, NULL);
+    const uint64_t id_c = parsec_qpu_circuit_digest(c, NULL);
+    parsec_qpu_backend_t *backend, *other;
+    parsec_qpu_adapter_stats_t stats;
+    parsec_qpu_request_t r[3];
+    parsec_qpu_job_id_t id = 0;
+    parsec_qpu_event_t event;
+    uint64_t ids[8], epoch = 0, again = 0;
+    int64_t first = 0;
+    uint8_t flags[3];
+    int n, rc;
+
+    /* The sixth submission finds an adapter that forgets everything, as one started again. */
+    server_start("forget:6", 2000, "-f 20000");
+    backend = backend_open("held");
+    EXPECT(NULL != ops->held, "the adapter backend has no held()");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT(0 == n, "held: %d circuit(s) before any job", n);
+    EXPECT(-1 == first, "held: before any job a first job is said to take %lld ns more", (long long)first);
+    EXPECT((0 == ops->held(backend, NULL, 0, &again, &first)) && (again == epoch) && (0 != epoch),
+           "held without room: not the same number (%llu, %llu), or a number of 0", (unsigned long long)again, (unsigned long long)epoch);
+    EXPECT_STAT("helds", 1, "held without room asks nothing");
+
+    r[0] = request_of(a, params, 100, 100, 0x1);
+    run_flags(backend, r, 1, 1, flags, "the first job of a circuit");
+    EXPECT(SAID_FIRST == flags[0], "the first job of a circuit has flags %x", flags[0]);
+    r[0] = request_of(b, params, 100, 100, 0x2);
+    run_flags(backend, r, 1, 2, flags, "the first job of another");
+    EXPECT(SAID_FIRST == flags[0], "the first job of another circuit has flags %x", flags[0]);
+    r[0] = request_of(a, params, 100, 100, 0x3);
+    run_flags(backend, r, 1, 3, flags, "the second job of a circuit");
+    EXPECT(SAID_AGAIN == flags[0], "the second job of a circuit has flags %x", flags[0]);
+    n = ops->held(backend, ids, 8, &again, &first);
+    EXPECT((2 == n) && (id_a == ids[0]) && (id_b == ids[1]), "held: %d circuit(s), not the two in the order they were last used", n);
+    EXPECT(20000000LL == first, "held: a first job is said to take %lld ns more, the adapter adds 20 ms", (long long)first);
+    n = ops->held(backend, ids, 1, &again, &first);
+    EXPECT((1 == n) && (id_a == ids[0]), "held at most one: %d circuit(s), or not the last one used", n);
+    EXPECT(again == epoch, "the number moved with nothing started again");
+
+    /* Another client of the same adapter finds them there. */
+    other = backend_open("held: another client");
+    n = ops->held(other, ids, 8, &again, &first);
+    EXPECT(2 == n, "held for another client of the same adapter: %d circuit(s)", n);
+    r[0] = request_of(b, params, 100, 100, 0x4);
+    run_flags(other, r, 1, 1, flags, "a circuit another client ran");
+    EXPECT(SAID_AGAIN == flags[0], "the job of a circuit another client ran has flags %x", flags[0]);
+    EXPECT(PARSEC_SUCCESS == ops->close(other), "close the other client");
+
+    /* A job with a new circuit twice and an old one: the first entry of the new one compiled it, and no other. */
+    r[0] = request_of(c, params, 100, 100, 0x5);
+    r[1] = request_of(c, params, 100, 100, 0x6);
+    r[2] = request_of(a, params, 100, 100, 0x7);
+    run_flags(backend, r, 3, 5, flags, "a job with a circuit twice");
+    EXPECT((SAID_FIRST == flags[0]) && (SAID_AGAIN == flags[1]) && (SAID_AGAIN == flags[2]),
+           "a job with a new circuit twice and an old one has flags %x %x %x", flags[0], flags[1], flags[2]);
+    n = ops->held(backend, ids, 8, &again, &first);
+    EXPECT((3 == n) && ((id_c == ids[0]) || (id_a == ids[0])) && (id_b == ids[2]), "held: %d circuit(s), not the three in the order they were last used", n);
+
+    /* Started again: nothing is held, and the number says so. */
+    r[0] = request_of(b, params, 100, 100, 0x8);
+    rc = ops->submit(backend, r, 1, 6, &id);
+    EXPECT(PARSEC_ERR_OUT_OF_RESOURCE == rc, "the submission during which the adapter went away returned %d", rc);
+    nap();
+    n = ops->held(backend, ids, 8, &again, &first);
+    EXPECT((0 == n) && (again != epoch), "after the adapter was started again: %d circuit(s) held, number %s", n,
+           (again != epoch) ? "moved" : "the same");
+    epoch = again;
+    run_flags(backend, r, 1, 6, flags, "a circuit after the adapter was started again");
+    EXPECT(SAID_FIRST == flags[0], "the first job of a circuit after the adapter was started again has flags %x", flags[0]);
+    EXPECT(0 == wait_event(backend, 300, &event), "a job was reported after all");
+    EXPECT((0 == ops->held(backend, NULL, 0, &again, &first)) && (again == epoch), "the number moved again");
+
+    parsec_qpu_adapter_stats_of(0, &stats);
+    EXPECT((5 == stats.helds) && (6 == stats.held_names) && (0 == stats.held_unknown) && (4 == stats.firsts),
+           "the backend counts %llu answers to held naming %llu circuits, %llu refused, %llu first jobs",
+           (unsigned long long)stats.helds, (unsigned long long)stats.held_names, (unsigned long long)stats.held_unknown,
+           (unsigned long long)stats.firsts);
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+    server_stop("held");
+
+    /* An adapter of before the request: it holds nothing it can say, and says nothing of first jobs. */
+    server_start(NULL, 2000, "-O");
+    backend = backend_open("held: an older adapter");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((0 == n) && (-1 == first), "held of an adapter that does not know it: %d circuit(s), a first job %lld ns", n, (long long)first);
+    r[0] = request_of(a, params, 100, 100, 0x9);
+    run_flags(backend, r, 1, 1, flags, "a job of an older adapter");
+    EXPECT(0 == flags[0], "the job of an adapter that says nothing of first jobs has flags %x", flags[0]);
+    parsec_qpu_adapter_stats_of(0, &stats);
+    EXPECT((0 == stats.helds) && (1 == stats.held_unknown) && (0 == stats.firsts),
+           "with an older adapter the backend counts %llu answers to held, %llu refused, %llu first jobs",
+           (unsigned long long)stats.helds, (unsigned long long)stats.held_unknown, (unsigned long long)stats.firsts);
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+    server_stop("held: an older adapter");
+    free(a); free(b); free(c);
 }
 
 static void *wake_later(void *arg)
@@ -925,6 +1060,7 @@ int main(int argc, char *argv[])
     test_restart(0);
     test_restart(1);
     test_restart_same_names();
+    test_held();
     test_comes_back();
     test_gone();
     test_physical();

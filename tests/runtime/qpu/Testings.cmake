@@ -461,6 +461,48 @@ if(PARSEC_HAVE_QPU)
               ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
   qpu_addtest(runtime/qpu/bind:first:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -b free
               ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  # What a backend holds. With device_qpu_mock_keep_circuits a mock keeps its
+  # circuits across starts of the service, as an adapter that outlives its
+  # client: the same three chains run twice in one process, the service
+  # stopped in between, and in the second run the QPUs take the three
+  # circuits from what their mocks hold, every task goes to the QPU that
+  # holds its circuit, and nothing is compiled. Without it the second run
+  # compiles the three again; with free nothing of it is counted.
+  qpu_addtest(runtime/qpu/bind:keep ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 0 -E 0 -N -h 36 -k 3 -j 3
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1)
+  qpu_addtest(runtime/qpu/bind:keep:off ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 3 -f 3 -E 3 -e 3 -j 0 -N
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  qpu_addtest(runtime/qpu/bind:keep:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b free
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1)
+  # A circuit per task, kept by the mocks, and QPUs that remember four: the
+  # three take no more than twelve from what their mocks hold, and every
+  # answer is right. (Which four each takes, the most recent, is checked
+  # where the order is seen: qpu_mock_test, qpu_adapter_test, adapter:*:protocol.)
+  qpu_addtest(runtime/qpu/bind:keep:kept ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 4 -C task -R 2 -k 4 -j 12
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:1000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_circuits_kept 4)
+  # Kept without a first delay: the mocks still say which jobs were the first
+  # of their circuit, and what they say is what they counted, in every run.
+  qpu_addtest(runtime/qpu/bind:keep:said ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 4 -R 3 -b finish -k 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_keep_circuits 1)
+  # A held circuit whose job fails is still held: on one QPU whose every first
+  # attempt fails, the second run counts no circuit as new.
+  qpu_addtest(runtime/qpu/bind:keep:fail ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 4 -R 2 -b finish -r -u 0 -F 0 -E 0 -k 3
+              ${_qpu_bf} --mca device_qpu_devices "mock" --mca device_qpu_mock_first_delay const:5000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_mock_faults fail:first=1)
+  # What was given (first=, device_qpu_bind_first) goes before what the
+  # backend says: told 100 ms, the QPUs keep it in the second run, where the
+  # mocks would say 30.
+  qpu_addtest(runtime/qpu/bind:keep:given ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 0 -T 90000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_bind_first 100000)
+  # A QPU whose table is smaller than the circuits it runs takes every job for
+  # a first job; the mock says which were, and what a job and a first job take
+  # is learnt from that.
+  qpu_addtest(runtime/qpu/bind:said:table ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 6 -T 20000 -J 1000:5000 -F 4 -f 4 -E 4 -e 4
+              ${_qpu_bf} --mca device_qpu_devices "mock" --mca device_qpu_mock_first_delay const:30000 --mca device_qpu_circuits_kept 2)
   # Two chains on three QPUs: one QPU runs nothing at all, though it is woken
   # for a task every third time, and leaves it to the QPU that has the
   # circuit. Over long chains too: the tasks it leaves are taken at once
@@ -885,6 +927,39 @@ if(PARSEC_HAVE_QPU)
                       --mca device_qpu_retry_backoff 30)
   set_property(TEST runtime/qpu/adapter:restart runtime/qpu/adapter:lost_answer
                APPEND PROPERTY ENVIRONMENT "QPU_TEST_ADAPTER_UNSTEADY=1")
+  # What an adapter holds, with device_qpu_bind = finish. Two QPUs, each with
+  # an adapter of its own whose first job of a circuit takes 30 ms more; the
+  # same chains run twice in one process, the service stopped in between.
+  # The adapters outlive the clients of the first run: in the second the QPUs
+  # take the circuits from what the adapters say they hold, every task goes
+  # to the QPU whose adapter holds its circuit, and the adapters say that no
+  # job compiled one. With adapters of before "held" the QPUs take nothing
+  # from them, and are told nothing of first jobs.
+  qpu_addtest(runtime/qpu/bind:adapter:held ${SHM_TEST_CMD_LIST}
+              runtime/qpu/qpu_adapter_run -s runtime/qpu/a_held0.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_held0.sock -f 30000
+              -- runtime/qpu/qpu_adapter_run -s runtime/qpu/a_held1.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_held1.sock -f 30000
+              -- runtime/qpu/qpu_bind -n 2 -l 12 -R 2 -b finish -E 0 -N -h 24 -k 2
+              ${_qpu_bf} --mca device_qpu_devices "adapter address=runtime/qpu/a_held0.sock|adapter address=runtime/qpu/a_held1.sock")
+  qpu_addtest(runtime/qpu/bind:adapter:old ${SHM_TEST_CMD_LIST}
+              runtime/qpu/qpu_adapter_run -s runtime/qpu/a_old0.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_old0.sock -f 30000 -O
+              -- runtime/qpu/qpu_adapter_run -s runtime/qpu/a_old1.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_old1.sock -f 30000 -O
+              -- runtime/qpu/qpu_bind -n 2 -l 12 -R 2 -b finish -E 0 -j 0
+              ${_qpu_bf} --mca device_qpu_devices "adapter address=runtime/qpu/a_old0.sock|adapter address=runtime/qpu/a_old1.sock")
+  # An adapter started again in the middle of a run: the QPU forgets the
+  # circuits it had there, so the next job of the other chain counts as new
+  # by its table, and the adapter says that the next job of each was a first
+  # job again. One that dropped the session and kept the circuits: the QPU
+  # takes them back from what it holds, counts nothing new, and is told no
+  # first job but the two of the start. One that only lost a connection: the
+  # session is resumed, and the QPU forgets nothing.
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:restart a_brestart -f 20000 -F forget:12 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -o 1 -g 3 -e 4 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:session a_bsession -f 20000 -F nosession:12 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -o 1 -k 2 -u 2 -E 2 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:resume a_bresume -f 20000 -F drop_submit:7 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -y 0 -u 2 -E 2 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  set_property(TEST runtime/qpu/bind:adapter:restart runtime/qpu/bind:adapter:session runtime/qpu/bind:adapter:resume
+               APPEND PROPERTY ENVIRONMENT "QPU_TEST_ADAPTER_UNSTEADY=1")
   # The hardware guard: an adapter that says it drives a quantum device (the
   # loopback with -P, which drives nothing) is closed as soon as it has said
   # so. With -N the loopback fails the test if it is given a job.
@@ -925,6 +1000,20 @@ if(PARSEC_HAVE_QPU)
       set(PARSEC_QPU_HAVE_AER_ADAPTER TRUE)
     endif()
   endif()
+  # What an adapter holds, through the protocol alone (qpu_held_check.py, which
+  # needs a Python and nothing else), first against the adapter of the tests;
+  # below against the adapter programs too.
+  set(_qpu_any_python "${_qpu_python}")
+  if(NOT _qpu_any_python)
+    set(_qpu_any_python "${PARSEC_QPU_ADAPTER_PYTHON3}")
+  endif()
+  if(_qpu_any_python)
+    qpu_addtest(runtime/qpu/adapter:protocol ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s runtime/qpu/a_proto.sock
+                runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_proto.sock -f 20000
+                -- "${_qpu_any_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_proto.sock
+                --texts runtime/qpu/qasm_texts --first-ns 20000000 --no-bad-requests)
+    set_tests_properties(runtime/qpu/adapter:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+  endif()
   if(PARSEC_QPU_HAVE_AER_ADAPTER)
     message(STATUS "QPU adapter: tests with Qiskit Aer are registered (${_qpu_python})")
     set(_qpu_aer runtime/qpu/qpu_adapter_run -w 180 -s runtime/qpu/a_aer.sock
@@ -953,9 +1042,21 @@ if(PARSEC_HAVE_QPU)
                 -- runtime/qpu/qpu_adapter_run -w 180 -s runtime/qpu/a_aer_c.sock
                 "${_qpu_python}" ${PROJECT_SOURCE_DIR}/tools/qpu/parsec_qpu_adapter_qiskit.py --socket runtime/qpu/a_aer_c.sock --backend aer --seed 2
                 -- runtime/qpu/qpu_adapter_stat -a runtime/qpu/a_aer.sock -b runtime/qpu/a_aer_b.sock -B runtime/qpu/a_aer_c.sock)
-    # The five share a socket, and a Python that starts takes a few seconds: one at a time.
+    # What it holds: the same chains run twice against it, the service
+    # stopped in between, and the second run takes the two circuits from what
+    # it says it holds, and is told that no job compiled one.
+    qpu_addtest(runtime/qpu/adapter:aer:held ${SHM_TEST_CMD_LIST} ${_qpu_aer}
+                -- runtime/qpu/qpu_bind -n 2 -l 4 -R 2 -b finish -E 0 -k 2 -j 2 -a -- --mca device_qpu_enabled 1
+                --mca device_qpu_backend adapter --mca device_qpu_adapter_address runtime/qpu/a_aer.sock --mca device_qpu_bind finish)
+    # Its protocol: what it holds, in what order, a circuit it dropped (it keeps two here).
+    qpu_addtest(runtime/qpu/adapter:aer:protocol ${SHM_TEST_CMD_LIST} ${_qpu_aer} --max-prepared 2
+                -- "${_qpu_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_aer.sock
+                --texts runtime/qpu/qasm_texts --max-prepared 2)
+    set_tests_properties(runtime/qpu/adapter:aer:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+    # The seven share a socket, and a Python that starts takes a few seconds: one at a time.
     set_tests_properties(runtime/qpu/adapter:aer runtime/qpu/adapter:aer:device runtime/qpu/adapter:aer:noise
-                         runtime/qpu/adapter:aer:sessions runtime/qpu/adapter:aer:seed
+                         runtime/qpu/adapter:aer:sessions runtime/qpu/adapter:aer:seed runtime/qpu/adapter:aer:held
+                         runtime/qpu/adapter:aer:protocol
                          PROPERTIES RESOURCE_LOCK qpu_aer_socket TIMEOUT 600)
   else()
     message(STATUS "QPU adapter: no Python with qiskit, qiskit-aer and qiskit-qasm3-import; the optional tests with Qiskit Aer are not registered (PARSEC_QPU_ADAPTER_PYTHON)")
@@ -1044,9 +1145,19 @@ if(PARSEC_HAVE_QPU)
     qpu_addtest(runtime/qpu/adapter:cudaq:taken ${SHM_TEST_CMD_LIST} ${_qpu_cudaq}
                 -- "${_qpu_cudaq_python}" ${PROJECT_SOURCE_DIR}/tools/qpu/parsec_qpu_adapter_cudaq.py --socket runtime/qpu/a_cudaq.sock --target qpp-cpu)
     set_tests_properties(runtime/qpu/adapter:cudaq:taken PROPERTIES PASS_REGULAR_EXPRESSION "an adapter listens at runtime/qpu/a_cudaq.sock already")
-    # The four share a socket: one at a time.
+    # What it holds, as for the adapter with Qiskit Aer.
+    qpu_addtest(runtime/qpu/adapter:cudaq:held ${SHM_TEST_CMD_LIST} ${_qpu_cudaq}
+                -- runtime/qpu/qpu_bind -n 2 -l 4 -R 2 -b finish -E 0 -k 2 -j 2 -a -- --mca device_qpu_enabled 1
+                --mca device_qpu_backend adapter --mca device_qpu_adapter_address runtime/qpu/a_cudaq.sock --mca device_qpu_bind finish)
+    # Its protocol, as for the adapter with Qiskit Aer; and it compiles at the
+    # first run, so it says what a first job takes more.
+    qpu_addtest(runtime/qpu/adapter:cudaq:protocol ${SHM_TEST_CMD_LIST} ${_qpu_cudaq} --max-prepared 2
+                -- "${_qpu_cudaq_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_cudaq.sock
+                --texts runtime/qpu/qasm_texts --max-prepared 2 --first-costs)
+    set_tests_properties(runtime/qpu/adapter:cudaq:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+    # The six share a socket: one at a time.
     set_tests_properties(runtime/qpu/adapter:cudaq runtime/qpu/adapter:cudaq:sessions runtime/qpu/adapter:cudaq:seed
-                         runtime/qpu/adapter:cudaq:taken
+                         runtime/qpu/adapter:cudaq:taken runtime/qpu/adapter:cudaq:held runtime/qpu/adapter:cudaq:protocol
                          PROPERTIES RESOURCE_LOCK qpu_cudaq_socket TIMEOUT 600)
   else()
     message(STATUS "QPU adapter: no Python with cudaq; the optional tests with CUDA-Q are not registered (PARSEC_QPU_CUDAQ_PYTHON)")

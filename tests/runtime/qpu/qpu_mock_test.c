@@ -1291,6 +1291,118 @@ static void test_delay_seed(void)
     EXPECT(differ >= N - 1, "two seeds of the times gave the same times to %d of %d jobs", N - differ, N);
 }
 
+/* ------------------------------------------------------------------------
+ * What the mock holds (held()), and what its results say of first jobs
+ * --------------------------------------------------------------------- */
+
+/* One job of one circuit; the flags of its result that say first jobs. */
+static uint8_t held_run(parsec_qpu_backend_t *backend, job_data_t *d, uint64_t key, uint64_t tag)
+{
+    parsec_qpu_request_t r = request_of(d, 100, key, 1);
+    parsec_qpu_event_t event;
+    parsec_qpu_job_id_t id = 0;
+
+    EXPECT(PARSEC_SUCCESS == ops->submit(backend, &r, 1, tag, &id), "submit");
+    EXPECT(next_event(backend, 10000, &event) && (event.id == id) && (PARSEC_QPU_JOB_DONE == event.state), "the job did not end well");
+    EXPECT(PARSEC_SUCCESS == ops->results(backend, id, &d->result, 1), "results");
+    return d->result->flags & (PARSEC_QPU_RESULT_FIRST | PARSEC_QPU_RESULT_FIRST_SAID);
+}
+
+#define SAID_FIRST  (PARSEC_QPU_RESULT_FIRST | PARSEC_QPU_RESULT_FIRST_SAID)
+#define SAID_AGAIN  PARSEC_QPU_RESULT_FIRST_SAID
+
+static void test_held(void)
+{
+    job_data_t a = data_new(3, 1, 1), b = data_new(3, 2, 1), c = data_new(4, 3, 1), e = data_new(5, 4, 1);
+    const uint64_t ia = parsec_qpu_circuit_digest(a.circuit, NULL), ib = parsec_qpu_circuit_digest(b.circuit, NULL);
+    const uint64_t ic = parsec_qpu_circuit_digest(c.circuit, NULL);
+    parsec_qpu_backend_t *backend;
+    uint64_t ids[8], epoch = 0;
+    int64_t first = 0;
+    int n;
+
+    /* Neither a first delay nor keep: it keeps track of nothing, and says nothing. */
+    parsec_qpu_params.mock_keep_circuits = 0;
+    parsec_qpu_params.mock_first_delay   = NULL;
+    backend = mock_open(2, "const:1000", "const:0", "none");
+    EXPECT(NULL != ops->held, "the mock has no held()");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((0 == n) && (-1 == first) && (1 == epoch), "a mock that keeps track of nothing: %d held, a first job %lld ns, number %llu",
+           n, (long long)first, (unsigned long long)epoch);
+    EXPECT(0 == held_run(backend, &a, 1, 1), "a mock that keeps track of nothing says something of first jobs");
+    EXPECT(0 == ops->held(backend, ids, 8, &epoch, &first), "a mock that keeps track of nothing holds circuits");
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+
+    /* Kept: first jobs said, the most recently taken first, at most what is asked. */
+    parsec_qpu_params.mock_keep_circuits = 1;
+    backend = mock_open(2, "const:1000", "const:0", "none");
+    EXPECT(0 == ops->held(backend, ids, 8, &epoch, &first), "a new mock holds circuits");
+    EXPECT(SAID_FIRST == held_run(backend, &a, 2, 1), "the first job of a circuit");
+    EXPECT(SAID_FIRST == held_run(backend, &b, 3, 2), "the first job of another circuit");
+    EXPECT(SAID_AGAIN == held_run(backend, &a, 4, 3), "the second job of a circuit");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((2 == n) && (ia == ids[0]) && (ib == ids[1]), "held: %d circuit(s), not the two in the order they were last taken", n);
+    EXPECT(0 == first, "without a first delay a first job is said to take %lld ns more", (long long)first);
+    n = ops->held(backend, ids, 1, &epoch, &first);
+    EXPECT((1 == n) && (ia == ids[0]), "held at most one: %d, or not the last one taken", n);
+    EXPECT((0 == ops->held(backend, NULL, 0, &epoch, &first)) && (1 == epoch), "held without room");
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+
+    /* Opened again for the same QPU: what the last one took is there. */
+    backend = mock_open(2, "const:1000", "const:0", "none");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((2 == n) && (ia == ids[0]) && (ib == ids[1]), "held after the mock was opened again: %d circuit(s)", n);
+    EXPECT(SAID_AGAIN == held_run(backend, &b, 5, 1), "a circuit the last mock took");
+    EXPECT(SAID_FIRST == held_run(backend, &c, 6, 2), "a circuit no mock took");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((3 == n) && (ic == ids[0]) && (ib == ids[1]) && (ia == ids[2]), "held: %d circuit(s), not the three in the order they were last taken", n);
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+
+    /* With a first delay: the shortest one it added, kept with the circuits. */
+    parsec_qpu_params.mock_first_delay = (char*)"const:5000";
+    backend = mock_open(2, "const:1000", "const:0", "none");
+    (void)ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT(-1 == first, "before any first delay a first job is said to take %lld ns more", (long long)first);
+    EXPECT(SAID_FIRST == held_run(backend, &e, 7, 1), "the first job of a fourth circuit");
+    (void)ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT(5 * MS == first, "a first job is said to take %lld ns more, the mock adds 5 ms", (long long)first);
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+    backend = mock_open(2, "const:1000", "const:0", "none");
+    n = ops->held(backend, ids, 8, &epoch, &first);
+    EXPECT((4 == n) && (5 * MS == first), "opened again: %d circuit(s) held, a first job %lld ns", n, (long long)first);
+    EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+
+    /* Two mocks of one QPU open at once: the one closed last is what is kept. */
+    parsec_qpu_params.mock_first_delay = NULL;
+    {
+        job_data_t f = data_new(4, 5, 1);
+        parsec_qpu_backend_t *x = mock_open(2, "const:1000", "const:0", "none");     /* takes what was kept */
+        parsec_qpu_backend_t *y = mock_open(2, "const:1000", "const:0", "none");     /* nothing left to take */
+
+        EXPECT(0 == ops->held(y, ids, 8, &epoch, &first), "the second mock of a QPU took what the first one took");
+        EXPECT(SAID_FIRST == held_run(y, &f, 8, 1), "the first job of a circuit on the second mock");
+        EXPECT(PARSEC_SUCCESS == ops->close(x), "close");
+        EXPECT(PARSEC_SUCCESS == ops->close(y), "close");
+        backend = mock_open(2, "const:1000", "const:0", "none");
+        n = ops->held(backend, ids, 8, &epoch, &first);
+        EXPECT((1 == n) && (parsec_qpu_circuit_digest(f.circuit, NULL) == ids[0]),
+               "after two mocks of one QPU, %d circuit(s) held: not what the one closed last took", n);
+        EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+        data_free(&f);
+    }
+
+    /* The mock of another QPU keeps its own. */
+    backend = NULL;
+    EXPECT((PARSEC_SUCCESS == ops->open(&backend, 1)) && (NULL != backend), "the mock of QPU 1 did not open");
+    if( NULL != backend ) {
+        EXPECT(0 == ops->held(backend, ids, 8, &epoch, &first), "the mock of QPU 1 holds what the one of QPU 0 took");
+        EXPECT(PARSEC_SUCCESS == ops->close(backend), "close");
+    }
+    parsec_qpu_params.mock_keep_circuits = 0;
+    parsec_qpu_params.mock_first_delay   = NULL;
+    data_free(&a); data_free(&b); data_free(&c); data_free(&e);
+}
+
 int main(void)
 {
     test_delays();
@@ -1304,6 +1416,7 @@ int main(void)
     test_cancel();
     test_batches();
     test_delay_seed();
+    test_held();
 
     printf("qpu_mock_test: %s\n", nb_errors ? "FAILED" : "passed");
     return nb_errors ? 1 : 0;

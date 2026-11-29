@@ -15,12 +15,15 @@ extern "C" %{
  * but the circuit of a task is chosen (-C): one per chain, one for all, or
  * one per task. With device_qpu_mock_first_delay the mocks count the circuits
  * that were new to them, and make the job of each take longer, as a simulator
- * that compiles a circuit at its first job.
+ * that compiles a circuit at its first job. The task pool may be run several
+ * times (-R), the service stopped in between, as an application that runs
+ * twice against adapters that stay up (device_qpu_mock_keep_circuits for the
+ * mocks).
  *
  * What every run checks: each CHECK ran once, after its result was written,
  * and a result holds the counts the sampler gives for the same inputs and
  * key, whichever QPU ran the job; at the end nothing waits and no QPU carries
- * a load. The rest is asked for.
+ * a load. The rest is asked for, of the last run.
  *
  * Options, before "--":
  *   -n NT       number of chains (default 4)
@@ -63,6 +66,23 @@ extern "C" %{
  *               after the others
  *   -r          jobs may fail, time out or be asked again: the run checks
  *               what holds whatever was injected, not that nothing went wrong
+ *   -R N        run the task pool N times, the QPU service stopped in between;
+ *               what is asked for is of the last run
+ *   -E MAX      the backends said of at most MAX entries of jobs that they were
+ *               the first of their circuit (PARSEC_QPU_RESULT_FIRST)
+ *   -e MIN      and of at least MIN
+ *   -u MAX      the QPUs counted at most MAX circuits as new to them (by their
+ *               tables, when the job was put together)
+ *   -g MIN      and at least MIN
+ *   -k MIN      the QPUs took at least MIN circuits from what their backends
+ *               said they held, at the start of the service or later
+ *   -j MAX      and at most MAX
+ *   -o MIN      the backends lost what they held at least MIN times (an
+ *               adapter that was started again)
+ *   -y MAX      and at most MAX times
+ *   -a          the backend samples by its own means (an adapter with a
+ *               simulator of its own): a result is checked for its status
+ *               and its shots, not for the counts of the sampler
  * and, in a run on one rank, where chains 0 .. K-1 of -p, of -q or of -c are
  * class 0 and the others class 1 (all of them, without those):
  *   -c K        chains 0 .. K-1 are class 0, and nothing else changes
@@ -86,6 +106,7 @@ extern "C" %{
 #define BIND_NO_CHAIN  (1 << 30)
 
 static int verbose = 0;
+static int own_sampler = 0;          /* -a */
 static int32_t nb_errors = 0;
 static int32_t *executed = NULL;     /* [k * LEN + l], on the rank that ran CHECK(k, l) */
 static int circuit_mode = 0;         /* 0: one per chain; 1: one for all; 2: one per task */
@@ -215,7 +236,16 @@ CTL  X   -> (l < LEN-1) ? X PREP(k, l+1)
 
 BODY
 {
-    int errors = qpu_test_check_result(RES, C, TH, SHOTS, qpu_test_key(k, l), "CHECK", k, l);
+    int errors;
+
+    if( own_sampler ) {
+        const parsec_qpu_result_t *r = (const parsec_qpu_result_t*)RES;
+
+        errors = (PARSEC_QPU_STATUS_OK != r->status) || (r->shots_returned != (uint32_t)SHOTS);
+        if( errors ) fprintf(stderr, "CHECK(%d, %d): status %d, %u shots of %d\n", k, l, (int)r->status, r->shots_returned, SHOTS);
+    } else {
+        errors = qpu_test_check_result(RES, C, TH, SHOTS, qpu_test_key(k, l), "CHECK", k, l);
+    }
     if( errors > 0 ) (void)parsec_atomic_fetch_add_int32(&nb_errors, errors);
     (void)parsec_atomic_fetch_inc_int32(&executed[k * LEN + l]);
     {
@@ -266,7 +296,8 @@ int main(int argc, char *argv[])
     long min_first_us = -1, max_first_us = -1, min_job_us = -1, max_job_us = -1, min_waited = -1, max_waited = -1;
     long max_took_ms = -1, max_wait_ms[2] = { -1, -1 }, max_done_ms[2] = { -1, -1 }, max_waits = -1;
     int64_t took;
-    int none_moved = 0, with_faults = 0;
+    int none_moved = 0, with_faults = 0, rounds = 1;
+    long max_said = -1, min_said = -1, min_held = -1, max_held = -1, min_lost = -1, max_lost = -1, max_new = -1, min_new = -1;
     long max_moved = -1;
     int at_most_q[BIND_MAX_RULES], at_least_q[BIND_MAX_RULES], nb_at_most = 0, nb_at_least = 0;
     long at_most_n[BIND_MAX_RULES], at_least_n[BIND_MAX_RULES];
@@ -279,6 +310,7 @@ int main(int argc, char *argv[])
         if( 0 == strcmp(argv[i], "-v") ) { verbose = 1; continue; }
         if( 0 == strcmp(argv[i], "-N") ) { none_moved = 1; continue; }
         if( 0 == strcmp(argv[i], "-r") ) { with_faults = 1; continue; }
+        if( 0 == strcmp(argv[i], "-a") ) { own_sampler = 1; continue; }
         if( i + 1 >= test_argc ) {
             fprintf(stderr, "qpu_bind: %s takes a value, or is not an option\n", argv[i]);
             return 1;
@@ -299,6 +331,15 @@ int main(int argc, char *argv[])
         else if( 0 == strcmp(argv[i], "-U") ) max_first_us = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-K") ) max_waits = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-X") ) max_moved = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-R") ) rounds = atoi(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-E") ) max_said = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-e") ) min_said = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-k") ) min_held = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-j") ) max_held = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-o") ) min_lost = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-y") ) max_lost = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-u") ) max_new = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-g") ) min_new = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-J") ) {
             int low = 0;
 
@@ -362,8 +403,8 @@ int main(int argc, char *argv[])
         }
     }
     if( with_faults ) qpu_test_allow_attempts();
-    if( (nt <= 0) || (len <= 0) || (shots <= 0) ) {
-        fprintf(stderr, "qpu_bind: -n, -l and -s must be positive\n");
+    if( (nt <= 0) || (len <= 0) || (shots <= 0) || (rounds <= 0) ) {
+        fprintf(stderr, "qpu_bind: -n, -l, -s and -R must be positive\n");
         return 1;
     }
     if( (NULL != rule) && (0 != strcmp(rule, "free")) && (0 != strcmp(rule, "finish")) ) {
@@ -380,7 +421,14 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+  for( int round = 0; round < rounds; round++ ) {
+    const int last = (round + 1 == rounds);
+
     executed = (int32_t*)calloc((size_t)nt * len, sizeof(int32_t));
+    memset(class_last, 0, sizeof(class_last));
+    memset(class_wait_max, 0, sizeof(class_wait_max));
+    memset(class_wait_sum, 0, sizeof(class_wait_sum));
+    memset(class_nb, 0, sizeof(class_nb));
     W = qpu_test_placement_new(rank, world, -1);
     Q = qpu_test_placement_new(rank, world, 0);
 
@@ -409,11 +457,31 @@ int main(int argc, char *argv[])
             checks += executed[k * len + l];
         }
     }
+    /* The device counts the tasks of the runs before this one too. */
+    qpu_test_expect_also_executed((long)nt * len * round);
     if( with_faults && (0 == rank) ) nb_errors += qpu_test_check_invariants((long)nt * len, verbose);
     else if( with_faults )           nb_errors += qpu_test_check_service(0, 0, 0, 0);
     else                             nb_errors += qpu_test_check_service(0 == rank, (long)nt * len, 0, verbose && (0 == rank));
 
-    if( 0 == rank ) {
+    if( (0 == rank) && !last ) {
+        parsec_qpu_stats_t stats;
+        parsec_qpu_mock_stats_t mock;
+
+        parsec_qpu_service_stats(&stats);
+        parsec_qpu_mock_stats(&mock);
+        printf("qpu_bind: run %d of %d: the mocks took %llu circuits that were new to them, the QPUs took %llu from what "
+               "their backends held and counted %llu as new, and the backends said %llu entries were first jobs; the task pool "
+               "took %.1f ms\n", round + 1, rounds, (unsigned long long)mock.first_circuits, (unsigned long long)stats.held_circuits,
+               (unsigned long long)stats.first_circuits, (unsigned long long)stats.first_said, took * 1e-6);
+        /* Every job of a mock that keeps track ended well, and its results said what the mock counted. */
+        if( (NULL != rule) && (0 == strcmp(rule, "finish")) && !with_faults && (mock.first_circuits > 0) &&
+            (stats.first_said != mock.first_circuits) ) {
+            fprintf(stderr, "run %d: the backends said %llu entries were first jobs, and the mocks took %llu new circuits\n",
+                    round + 1, (unsigned long long)stats.first_said, (unsigned long long)mock.first_circuits);
+            nb_errors++;
+        }
+    }
+    if( (0 == rank) && last ) {
         /* The QPUs are on this rank: what they and their mocks counted. */
         const uint64_t tasks = (uint64_t)nt * (uint64_t)len;
         /* The tasks that named no QPU: the others are not counted by where their circuit was. */
@@ -427,10 +495,12 @@ int main(int argc, char *argv[])
         printf("qpu_bind: %llu tasks on %u QPUs: the mocks took %llu circuits that were new to them; the QPUs took %llu tasks "
                "whose circuit they had, %llu whose circuit was nowhere and %llu whose circuit was elsewhere, %llu of them because "
                "they had waited long enough, counted %llu circuits "
-               "that were new to them, and left the tasks to others %llu times; jobs per QPU:",
+               "that were new to them, and left the tasks to others %llu times; they took %llu circuits from what their "
+               "backends held, which lost it %llu times and said %llu entries were first jobs; jobs per QPU:",
                (unsigned long long)tasks, stats.nb_qpus, (unsigned long long)mock.first_circuits,
                (unsigned long long)stats.bind_home, (unsigned long long)stats.bind_new, (unsigned long long)stats.bind_moved,
-               (unsigned long long)stats.bind_waited, (unsigned long long)stats.first_circuits, (unsigned long long)stats.bind_left);
+               (unsigned long long)stats.bind_waited, (unsigned long long)stats.first_circuits, (unsigned long long)stats.bind_left,
+               (unsigned long long)stats.held_circuits, (unsigned long long)stats.held_lost, (unsigned long long)stats.first_said);
         for( int q = 0; PARSEC_SUCCESS == parsec_qpu_service_stats_of(q, &one); q++ ) {
             printf(" %llu", (unsigned long long)one.jobs_submitted);
         }
@@ -487,10 +557,57 @@ int main(int argc, char *argv[])
                         (unsigned long long)stats.first_circuits, (unsigned long long)mock.first_circuits);
                 nb_errors++;
             }
+            /* Every job of a mock that keeps track ended well, and its results said what the mock counted. */
+            if( !with_faults && (mock.first_circuits > 0) && (stats.first_said != mock.first_circuits) ) {
+                fprintf(stderr, "the backends said %llu entries were first jobs, and the mocks took %llu new circuits\n",
+                        (unsigned long long)stats.first_said, (unsigned long long)mock.first_circuits);
+                nb_errors++;
+            }
         }
         if( (NULL != rule) && (0 == strcmp(rule, "free")) &&
-            (0 != stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_waited + stats.bind_left + stats.first_circuits) ) {
+            (0 != stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_waited + stats.bind_left + stats.first_circuits +
+                  stats.held_circuits + stats.held_lost + stats.first_said) ) {
             fprintf(stderr, "with device_qpu_bind = free the QPUs counted tasks by where their circuit was\n");
+            nb_errors++;
+        }
+        if( (max_said >= 0) && (stats.first_said > (uint64_t)max_said) ) {
+            fprintf(stderr, "the backends said %llu entries were first jobs, more than %ld\n",
+                    (unsigned long long)stats.first_said, max_said);
+            nb_errors++;
+        }
+        if( (min_said >= 0) && (stats.first_said < (uint64_t)min_said) ) {
+            fprintf(stderr, "the backends said %llu entries were first jobs, fewer than %ld\n",
+                    (unsigned long long)stats.first_said, min_said);
+            nb_errors++;
+        }
+        if( (min_held >= 0) && (stats.held_circuits < (uint64_t)min_held) ) {
+            fprintf(stderr, "the QPUs took %llu circuits from what their backends held, fewer than %ld\n",
+                    (unsigned long long)stats.held_circuits, min_held);
+            nb_errors++;
+        }
+        if( (max_held >= 0) && (stats.held_circuits > (uint64_t)max_held) ) {
+            fprintf(stderr, "the QPUs took %llu circuits from what their backends held, more than %ld\n",
+                    (unsigned long long)stats.held_circuits, max_held);
+            nb_errors++;
+        }
+        if( (max_lost >= 0) && (stats.held_lost > (uint64_t)max_lost) ) {
+            fprintf(stderr, "the backends lost what they held %llu times, more than %ld\n",
+                    (unsigned long long)stats.held_lost, max_lost);
+            nb_errors++;
+        }
+        if( (max_new >= 0) && (stats.first_circuits > (uint64_t)max_new) ) {
+            fprintf(stderr, "the QPUs counted %llu circuits as new to them, more than %ld\n",
+                    (unsigned long long)stats.first_circuits, max_new);
+            nb_errors++;
+        }
+        if( (min_new >= 0) && (stats.first_circuits < (uint64_t)min_new) ) {
+            fprintf(stderr, "the QPUs counted %llu circuits as new to them, fewer than %ld\n",
+                    (unsigned long long)stats.first_circuits, min_new);
+            nb_errors++;
+        }
+        if( (min_lost >= 0) && (stats.held_lost < (uint64_t)min_lost) ) {
+            fprintf(stderr, "the backends lost what they held %llu times, fewer than %ld\n",
+                    (unsigned long long)stats.held_lost, min_lost);
             nb_errors++;
         }
         if( (max_first >= 0) && (mock.first_circuits > (uint64_t)max_first) ) {
@@ -586,12 +703,14 @@ int main(int argc, char *argv[])
         }
     }
 
-    errors = qpu_test_sum(parsec, nb_errors);
+    errors += qpu_test_sum(parsec, nb_errors);
+    nb_errors = 0;
     checks = qpu_test_sum(parsec, checks);
     if( checks != (long)nt * len ) {
         if( 0 == rank ) fprintf(stderr, "%ld CHECK tasks ran in total, expected %ld\n", checks, (long)nt * len);
         errors++;
     }
+    checks = 0;
 
     qpu_test_block_type_unset(&tp->arenas_datatypes[PARSEC_qpu_bind_DEFAULT_ADT_IDX]);
     PARSEC_OBJ_DESTRUCT(&tp->arenas_datatypes[PARSEC_qpu_bind_DEFAULT_ADT_IDX]);
@@ -599,6 +718,19 @@ int main(int argc, char *argv[])
     qpu_test_placement_free(W);
     qpu_test_placement_free(Q);
     free(executed);
+    executed = NULL;
+
+    if( !last ) {
+        /* Take the QPU service down between two runs: the progress threads
+         * are joined and the backends closed, and the next submission brings
+         * up a fresh one. The last one is left to parsec_fini(). */
+        const int abandoned = parsec_qpu_service_fini();
+        if( 0 != abandoned ) {
+            fprintf(stderr, "rank %d: %d task(s) were still with the QPU service after the wait\n", rank, abandoned);
+            errors++;
+        }
+    }
+  }
 
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
