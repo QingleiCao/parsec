@@ -3503,6 +3503,35 @@ static  void jdf_generate_deps_key_functions(const jdf_t *jdf, const jdf_functio
             "\n", sname, sname);
 }
 
+/**
+ * make_key multiplies the parameter ranges of a task class: when they
+ * multiply past 2^64, it gives one key to different tasks. Check it once,
+ * when internal_init has set the ranges.
+ */
+static void jdf_generate_make_key_range_check(const jdf_function_entry_t *f)
+{
+    jdf_param_list_t *pl;
+
+    if( NULL == f->parameters ) return;
+    /* A class with no task on this rank keeps a range <= 0: it makes no key */
+    coutput("%s"
+            "  {\n"
+            "    uint64_t __parsec_keys = 1;\n"
+            "    int __parsec_overflow = 0, __parsec_no_task = 0;\n", "");
+    for(pl = f->parameters; NULL != pl; pl = pl->next) {
+        coutput("    if( __parsec_tp->%s_%s_range <= 0 ) __parsec_no_task = 1;\n"
+                "    else if( __parsec_keys > UINT64_MAX / (uint64_t)__parsec_tp->%s_%s_range ) __parsec_overflow = 1;\n"
+                "    else __parsec_keys *= (uint64_t)__parsec_tp->%s_%s_range;\n",
+                f->fname, pl->name, f->fname, pl->name, f->fname, pl->name);
+    }
+    coutput("    if( __parsec_overflow && !__parsec_no_task ) {\n"
+            "      parsec_fatal(\"%s: the parameter ranges of the task class %s do not fit in a parsec_key_t\");\n"
+            "    }\n"
+            "  }\n"
+            "%s",
+            jdf_basename, f->fname, "");
+}
+
 static void jdf_generate_internal_init(const jdf_t *jdf, const jdf_function_entry_t *f, const char *fname)
 {
     string_arena_t *sa1, *sa2, *sa_end;
@@ -3834,6 +3863,7 @@ static void jdf_generate_internal_init(const jdf_t *jdf, const jdf_function_entr
                     coutput("  __parsec_tp->%s_%s_range = 1;  /* single value, not a range */\n", f->fname, pl->name);
                 }
             }
+            jdf_generate_make_key_range_check(f);
         }
     }
     /* If this startup task belongs to a task class that has the potential to generate initial tasks,
