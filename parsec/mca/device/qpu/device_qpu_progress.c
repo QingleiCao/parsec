@@ -323,6 +323,8 @@ typedef struct qpu_service_s {
     qpu_circuit_t              *circuits;
     uint32_t                   *circuits_slot;
     uint32_t                    circuits_n, circuits_next, circuits_mask;
+    uint64_t                    held_epoch;  /* what held() of its backend said last; by its thread, */
+    int                         held_due;    /* ... which asks again, its last held() having failed */
     /* What a job is expected to take here when its circuit is here (0: not
      * known), by how much the jobs differed from that, and what one adds
      * whose circuit is not here (negative: not known). Written by its
@@ -346,6 +348,7 @@ typedef struct qpu_service_s {
     int64_t                     tasks_moved;
     int64_t                     tasks_executed;
     int64_t                     bind_home, bind_new, bind_moved, bind_waited, bind_left, first_circuits;
+    int64_t                     held_circuits, held_lost, first_said;
 } qpu_service_t;
 
 /* The QPUs of this rank, and what they share. */
@@ -744,6 +747,71 @@ static void qpu_publish_estimates(qpu_service_t *s)
     QPU_STORE(&s->est_dev_ns, dev);
     QPU_STORE(&s->est_first_ns, first);
     QPU_STORE(&s->est_from_first, from_first);
+}
+
+/* What the backend of this QPU holds (its held()): circuits that ran there,
+ * put in the table as such, the least recently used first, so that the most
+ * recent are the last to be replaced. What a first job takes there beyond a
+ * job, when the backend says it, is what the QPU starts from in place of
+ * device_qpu_bind_first, unless that was given: with nothing known of first
+ * jobs a circuit that is somewhere costs no more elsewhere, and a QPU that
+ * holds every circuit times no first job to learn it from. `lost`: the backend lost what it held,
+ * and the table forgets what it had first; a job in flight on the backend
+ * that lost it fails, and one that was submitted since puts its circuits
+ * back when it ends well. (A job put together between the moment the
+ * backend found the other adapter and the next look at its number was put
+ * together with the old table: its timing is put right by what its results
+ * say, its place is not.) A held() that fails is asked again at the next
+ * turn of the QPU's thread. Takes the lock of the pool. By the thread that
+ * starts the service before the progress threads run, and then by the QPU's
+ * own thread. */
+static void qpu_take_held(qpu_service_t *s, int lost)
+{
+    const parsec_qpu_backend_ops_t *ops = s->backend->ops;
+    uint64_t *ids = NULL, epoch = 0;
+    int64_t first = -1;
+    int n = 0;
+
+    if( (QPU_BIND_FINISH != pool.bind) || (NULL == s->circuits_slot) || (NULL == ops->held) ) return;
+    if( NULL != (ids = (uint64_t*)malloc((size_t)pool.circuits_kept * sizeof(uint64_t))) ) {
+        n = ops->held(s->backend, ids, (int)pool.circuits_kept, &epoch, &first);
+    } else {
+        (void)ops->held(s->backend, NULL, 0, &epoch, &first);
+    }
+    if( n > (int)pool.circuits_kept ) n = (int)pool.circuits_kept;
+    if( (n >= 0) && (first > 0) && (parsec_qpu_list_option_int(s->number, "first", parsec_qpu_params.bind_first_us) <= 0) ) {
+        s->given_first_ns = first;
+        qpu_publish_estimates(s);
+    }
+    pthread_mutex_lock(&pool.lock);
+    if( lost ) {
+        memset(s->circuits_slot, 0, ((size_t)s->circuits_mask + 1) * sizeof(uint32_t));
+        s->circuits_n = s->circuits_next = 0;
+    }
+    for( int i = n - 1; i >= 0; i-- ) {
+        qpu_circuit_set(s, ids[i], QPU_CIRCUIT_DONE);
+    }
+    pthread_mutex_unlock(&pool.lock);
+    free(ids);
+    s->held_epoch = epoch;
+    s->held_due   = (n < 0);
+    if( n > 0 ) ctr_add(&s->held_circuits, n);
+    if( lost ) ctr_add(&s->held_lost, 1);
+}
+
+/* At every turn of the QPU's thread, before it puts jobs together: whether
+ * its backend lost what it held (an adapter that was started again, found
+ * by the last call to the backend), and whether a held() that failed is to
+ * be asked again. Nothing is asked of the backend otherwise. */
+static void qpu_check_held(qpu_service_t *s)
+{
+    uint64_t epoch = s->held_epoch;
+    int64_t first = -1;
+
+    if( (QPU_BIND_FINISH != pool.bind) || (NULL == s->circuits_slot) || (NULL == s->backend->ops->held) ) return;
+    (void)s->backend->ops->held(s->backend, NULL, 0, &epoch, &first);
+    if( epoch != s->held_epoch ) qpu_take_held(s, 1);
+    else if( s->held_due )       qpu_take_held(s, 0);
 }
 
 /* A job of `nb` tasks ended well: it took this long, from the moment the
@@ -1633,13 +1701,18 @@ static void qpu_job_event(qpu_service_t *s, const parsec_qpu_event_t *event)
                  * this thread took to come back for it. A backend that says
                  * nothing: from when it took the job to now. */
                 int64_t t0 = INT64_MAX, t1 = 0;
+                int said = 1, firsts = 0;
 
                 for( uint32_t i = 0; i < job->nb; i++ ) {
                     if( (job->results[i]->t_start > 0) && (job->results[i]->t_start < t0) ) t0 = job->results[i]->t_start;
                     if( job->results[i]->t_end > t1 ) t1 = job->results[i]->t_end;
+                    /* Whether it compiled its circuits, where the backend says it. */
+                    if( !(PARSEC_QPU_RESULT_FIRST_SAID & job->results[i]->flags) ) said = 0;
+                    else if( PARSEC_QPU_RESULT_FIRST & job->results[i]->flags ) firsts++;
                 }
+                if( said ) ctr_add(&s->first_said, firsts);
                 qpu_note_job_time(s, ((INT64_MAX != t0) && (t1 > t0)) ? t1 - t0 : end - job->t_taken,
-                                  job->nb, job->first, job->probe);
+                                  job->nb, said ? firsts : job->first, job->probe);
                 if( (INT64_MAX != t0) && (t1 > t0) ) qpu_note_concurrency(s, job->t_taken, t0, t1);
             }
             qpu_job_circuits(s, job, 1);
@@ -2142,6 +2215,7 @@ static void *qpu_progress_main(void *arg)
         qpu_drain_submissions(s);
         if( QPU_LOAD(&pool.stop) ) break;
         qpu_check_deadlines(s);
+        qpu_check_held(s);
         qpu_admit(s);
 
         /* While this thread was at work its QPU showed no room, so nobody
@@ -2372,6 +2446,11 @@ static void qpu_service_reset(qpu_service_t *s)
     QPU_STORE(&s->bind_waited, 0);
     QPU_STORE(&s->bind_left, 0);
     QPU_STORE(&s->first_circuits, 0);
+    QPU_STORE(&s->held_circuits, 0);
+    QPU_STORE(&s->held_lost, 0);
+    QPU_STORE(&s->first_said, 0);
+    s->held_epoch      = 0;
+    s->held_due        = 0;
     /* Somebody may be reading the counters of the previous service. */
     QPU_STORE(&s->down, 0);
     QPU_STORE(&s->jobs_submitted, 0);
@@ -2484,6 +2563,8 @@ static int qpu_service_start(parsec_context_t *context)
             s->circuits      = (qpu_circuit_t*)calloc(pool.circuits_kept, sizeof(qpu_circuit_t));
             s->circuits_slot = (uint32_t*)calloc(places, sizeof(uint32_t));
             s->circuits_mask = places - 1;
+            /* What its backend holds from before: circuits that ran there. */
+            qpu_take_held(s, 0);
         }
         /* A body may read them before the thread has run. */
         QPU_STORE(&s->room, (int32_t)s->max_outstanding);
@@ -2648,6 +2729,9 @@ static void qpu_stats_add(qpu_service_t *s, parsec_qpu_stats_t *stats)
     stats->bind_waited     += (uint64_t)ctr_get(&s->bind_waited);
     stats->bind_left       += (uint64_t)ctr_get(&s->bind_left);
     stats->first_circuits  += (uint64_t)ctr_get(&s->first_circuits);
+    stats->held_circuits   += (uint64_t)ctr_get(&s->held_circuits);
+    stats->held_lost       += (uint64_t)ctr_get(&s->held_lost);
+    stats->first_said      += (uint64_t)ctr_get(&s->first_said);
     if( QPU_LOAD(&s->est_job_ns) > stats->est_job_ns )     stats->est_job_ns   = QPU_LOAD(&s->est_job_ns);
     if( QPU_LOAD(&s->est_first_ns) > stats->est_first_ns ) stats->est_first_ns = QPU_LOAD(&s->est_first_ns);
     stats->nb_qpus++;

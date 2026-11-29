@@ -77,6 +77,7 @@ typedef struct mock_job_s {
     uint64_t               *inputs;      /* [nb] digest of each circuit and its parameters at submission */
     parsec_qpu_result_t   **counts;      /* [nb] sampled by a helper; NULL for a job that will not end well */
     uint32_t               *counts_cap;  /* [nb] */
+    uint8_t                *first;       /* [nb] its circuit was new to this mock with this job (when it keeps track) */
     int64_t                 queue_delay;
     int64_t                 duration;    /* negative: it never ends */
     int64_t                 t_arrival;
@@ -143,8 +144,13 @@ typedef struct mock_backend_s {
     parsec_qpu_delay_t    job_delay;  /* time a job runs on top of that, whatever it carries */
     parsec_qpu_delay_t    queue_delay;/* time it waits in its slot before that */
     parsec_qpu_delay_t    first_delay;/* time a circuit adds that this mock had not taken before */
-    int                   first_on;   /* ... which it keeps track of only when asked to */
-    uint64_t             *circuits;   /* the circuits it took, by their digest */
+    int                   first_on;   /* ... which it keeps track of only when asked to, */
+    int                   keep;       /* or to keep its circuits for the next mock of its QPU */
+    int                   track;      /* either */
+    uint64_t             *circuits;   /* the circuits it took, by their digest, */
+    uint64_t             *circuits_used; /* and when each was last taken, in circuits taken */
+    uint64_t              uses;
+    int64_t               first_least;   /* the shortest first delay it added; -1 before the first */
     size_t                circuits_n, circuits_cap;
     mock_rule_t           rules[MOCK_MAX_RULES];
     int                   nb_rules;
@@ -183,6 +189,17 @@ static mock_backend_t *mock_opened[MOCK_MAX_OPEN];
 static int mock_opened_n = 0;
 static pthread_mutex_t mock_current_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t mock_opens = 0;
+/* device_qpu_mock_keep_circuits: the circuits of mocks that were closed, by
+ * the number of their QPU, for the next mock of that QPU in this process.
+ * Under mock_current_lock. */
+typedef struct mock_kept_s {
+    int       number;
+    uint64_t *ids, *used, uses;
+    size_t    n, cap;
+    int64_t   first_least;
+} mock_kept_t;
+static mock_kept_t mock_kept[MOCK_MAX_OPEN];
+static int mock_kept_n = 0;
 
 static parsec_qpu_mock_delay_fn_t mock_delay_fn  = NULL;
 static void                      *mock_delay_arg = NULL;
@@ -585,13 +602,14 @@ static mock_job_t *mock_job_new(uint32_t nb)
 {
     mock_job_t *job = (mock_job_t*)calloc(1, sizeof(mock_job_t) +
                                              (size_t)nb * (sizeof(parsec_qpu_request_t) + sizeof(uint64_t) +
-                                                           sizeof(parsec_qpu_result_t*) + sizeof(uint32_t)));
+                                                           sizeof(parsec_qpu_result_t*) + sizeof(uint32_t) + sizeof(uint8_t)));
 
     job->nb         = nb;
     job->requests   = (parsec_qpu_request_t*)(job + 1);
     job->inputs     = (uint64_t*)(job->requests + nb);
     job->counts     = (parsec_qpu_result_t**)(job->inputs + nb);
     job->counts_cap = (uint32_t*)(job->counts + nb);
+    job->first      = (uint8_t*)(job->counts_cap + nb);
     return job;
 }
 
@@ -891,6 +909,7 @@ static void mock_destroy(mock_backend_t *mock)
     parsec_qpu_delay_fini(&mock->queue_delay);
     parsec_qpu_delay_fini(&mock->first_delay);
     free(mock->circuits);
+    free(mock->circuits_used);
     pthread_cond_destroy(&mock->cond);
     pthread_cond_destroy(&mock->work_cond);
     pthread_cond_destroy(&mock->idle_cond);
@@ -918,6 +937,7 @@ static int mock_open(parsec_qpu_backend_t **backend, int device_index)
     const char *job_delay   = parsec_qpu_list_option_string(q, "job_delay", parsec_qpu_params.mock_job_delay);
     const char *first_delay = parsec_qpu_list_option_string(q, "first_delay", parsec_qpu_params.mock_first_delay);
     const char *faults      = parsec_qpu_list_option_string(q, "faults", parsec_qpu_params.mock_faults);
+    const int keep         = parsec_qpu_list_option_int(q, "keep_circuits", parsec_qpu_params.mock_keep_circuits);
     pthread_condattr_t attr;
     int nb_helpers;
 
@@ -962,6 +982,9 @@ static int mock_open(parsec_qpu_backend_t **backend, int device_index)
         goto bad;
     }
     mock->first_on = (NULL != first_delay) && ('\0' != first_delay[0]);
+    mock->first_least = -1;
+    mock->keep     = (keep > 0);
+    mock->track    = mock->first_on || mock->keep;
     if( PARSEC_SUCCESS != parsec_qpu_delay_parse(&mock->first_delay, mock->first_on ? first_delay : "const:0") ) {
         parsec_warning("QPU mock: device_qpu_mock_first_delay, or first_delay= for QPU %d, is '%s'; it takes what "
                        "device_qpu_mock_delay takes", q, first_delay);
@@ -993,6 +1016,20 @@ static int mock_open(parsec_qpu_backend_t **backend, int device_index)
     }
     mock_opened[mock_opened_n++] = mock;
     mock_opens++;
+    if( mock->keep ) {
+        /* What the last mock of this QPU took, as an adapter that was there before its client. */
+        for( int i = 0; i < mock_kept_n; i++ ) {
+            if( mock_kept[i].number != q ) continue;
+            mock->circuits      = mock_kept[i].ids;
+            mock->circuits_used = mock_kept[i].used;
+            mock->uses          = mock_kept[i].uses;
+            mock->circuits_n    = mock_kept[i].n;
+            mock->circuits_cap  = mock_kept[i].cap;
+            mock->first_least   = mock_kept[i].first_least;
+            mock_kept[i] = mock_kept[--mock_kept_n];
+            break;
+        }
+    }
     pthread_mutex_unlock(&mock_current_lock);
 
     *backend = &mock->super;
@@ -1022,15 +1059,55 @@ static int mock_first_time(mock_backend_t *mock, const parsec_qpu_circuit_t *cir
 {
     const uint64_t id = parsec_qpu_circuit_digest(circuit, NULL);
 
+    mock->uses++;
     for( size_t i = 0; i < mock->circuits_n; i++ ) {
-        if( mock->circuits[i] == id ) return 0;
+        if( mock->circuits[i] == id ) {
+            mock->circuits_used[i] = mock->uses;
+            return 0;
+        }
     }
     if( mock->circuits_n == mock->circuits_cap ) {
-        mock->circuits_cap = (0 == mock->circuits_cap) ? 64 : 2 * mock->circuits_cap;
-        mock->circuits     = (uint64_t*)realloc(mock->circuits, mock->circuits_cap * sizeof(uint64_t));
+        mock->circuits_cap  = (0 == mock->circuits_cap) ? 64 : 2 * mock->circuits_cap;
+        mock->circuits      = (uint64_t*)realloc(mock->circuits, mock->circuits_cap * sizeof(uint64_t));
+        mock->circuits_used = (uint64_t*)realloc(mock->circuits_used, mock->circuits_cap * sizeof(uint64_t));
     }
-    mock->circuits[mock->circuits_n++] = id;
+    mock->circuits[mock->circuits_n]      = id;
+    mock->circuits_used[mock->circuits_n] = mock->uses;
+    mock->circuits_n++;
     return 1;
+}
+
+static int mock_cmp_used(const void *a, const void *b)
+{
+    const uint64_t x = ((const uint64_t*)a)[1], y = ((const uint64_t*)b)[1];
+    return (x < y) - (x > y);
+}
+
+/* The circuits this mock took, the most recently taken first: those it keeps
+ * track of, with device_qpu_mock_first_delay or device_qpu_mock_keep_circuits;
+ * and the shortest first delay it added, as what a first job takes beyond a
+ * job (nothing without a first delay). */
+static int mock_held_circuits(parsec_qpu_backend_t *backend, uint64_t *ids, int max, uint64_t *epoch, int64_t *first_ns)
+{
+    mock_backend_t *mock = (mock_backend_t*)backend;
+    uint64_t *pairs;
+    int n = 0;
+
+    *epoch = 1;                                     /* a mock is never started again under its client */
+    if( (NULL == ids) || (max <= 0) ) return 0;
+    pthread_mutex_lock(&mock->lock);
+    *first_ns = mock->first_on ? mock->first_least : (mock->track ? 0 : -1);
+    if( (mock->circuits_n > 0) && (NULL != (pairs = (uint64_t*)malloc(mock->circuits_n * 2 * sizeof(uint64_t)))) ) {
+        for( size_t i = 0; i < mock->circuits_n; i++ ) {
+            pairs[2 * i]     = mock->circuits[i];
+            pairs[2 * i + 1] = mock->circuits_used[i];
+        }
+        qsort(pairs, mock->circuits_n, 2 * sizeof(uint64_t), mock_cmp_used);
+        for( ; (n < max) && ((size_t)n < mock->circuits_n); n++ ) ids[n] = pairs[2 * n];
+        free(pairs);
+    }
+    pthread_mutex_unlock(&mock->lock);
+    return n;
 }
 
 static int mock_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t *requests, int nb,
@@ -1150,10 +1227,16 @@ static int mock_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
         } else {
             runs = parsec_qpu_delay_draw(&mock->delay, mock_time_bits(mock, request->key, request->attempt, PARSEC_QPU_MOCK_TIME_CIRCUIT));
         }
-        if( mock->first_on && !never_ends && mock_first_time(mock, request->circuit) ) {
+        if( mock->track && !never_ends && mock_first_time(mock, request->circuit) ) {
             /* A circuit this mock has not taken before: it runs that much longer. */
+            job->first[i] = 1;
             mock->stats.first_circuits++;
-            runs += parsec_qpu_delay_draw(&mock->first_delay, mock_time_bits(mock, request->key, request->attempt, PARSEC_QPU_MOCK_TIME_FIRST));
+            if( mock->first_on ) {
+                const int64_t first = parsec_qpu_delay_draw(&mock->first_delay, mock_time_bits(mock, request->key, request->attempt,
+                                                                                                PARSEC_QPU_MOCK_TIME_FIRST));
+                runs += first;
+                if( (mock->first_least < 0) || (first < mock->first_least) ) mock->first_least = first;
+            }
         }
         job->duration += runs;
 
@@ -1307,6 +1390,10 @@ static int mock_results(parsec_qpu_backend_t *backend, parsec_qpu_job_id_t id,
 
         result->status         = PARSEC_QPU_STATUS_OK;
         result->flags          = (uint8_t)(PARSEC_QPU_RESULT_MOCK | (counts->flags & PARSEC_QPU_RESULT_TRUNCATED));
+        if( mock->track ) {
+            /* It knows which jobs compiled their circuit, and says it. */
+            result->flags |= (uint8_t)(PARSEC_QPU_RESULT_FIRST_SAID | (job->first[i] ? PARSEC_QPU_RESULT_FIRST : 0));
+        }
         result->nb_qubits      = counts->nb_qubits;
         result->shots_returned = counts->shots_returned;
         result->nb_entries     = counts->nb_entries;
@@ -1433,6 +1520,33 @@ static int mock_close(parsec_qpu_backend_t *backend)
     pthread_mutex_unlock(&mock->lock);
     for( int i = 0; i < mock->nb_helpers; i++ ) pthread_join(mock->helpers[i], NULL);
 
+    if( mock->keep && (mock->circuits_n > 0) ) {
+        /* For the next mock of this QPU: what it took is ready there. */
+        int at = -1;
+
+        pthread_mutex_lock(&mock_current_lock);
+        /* Two mocks of one QPU open at once: the one closed last is what is kept. */
+        for( int i = 0; (i < mock_kept_n) && (at < 0); i++ ) {
+            if( mock_kept[i].number == mock->number ) at = i;
+        }
+        if( at >= 0 ) {
+            free(mock_kept[at].ids);
+            free(mock_kept[at].used);
+            mock_kept[at] = mock_kept[--mock_kept_n];
+        }
+        if( mock_kept_n < MOCK_MAX_OPEN ) {
+            mock_kept[mock_kept_n].number = mock->number;
+            mock_kept[mock_kept_n].ids    = mock->circuits;
+            mock_kept[mock_kept_n].used   = mock->circuits_used;
+            mock_kept[mock_kept_n].uses   = mock->uses;
+            mock_kept[mock_kept_n].n      = mock->circuits_n;
+            mock_kept[mock_kept_n].cap    = mock->circuits_cap;
+            mock_kept[mock_kept_n].first_least = mock->first_least;
+            mock_kept_n++;
+            mock->circuits = mock->circuits_used = NULL;
+        }
+        pthread_mutex_unlock(&mock_current_lock);
+    }
     mock_destroy(mock);
     return PARSEC_SUCCESS;
 }
@@ -1448,5 +1562,6 @@ const parsec_qpu_backend_ops_t parsec_qpu_backend_mock_ops = {
     .results      = mock_results,
     .cancel       = mock_cancel,
     .abandon      = mock_abandon,
-    .close        = mock_close
+    .close        = mock_close,
+    .held         = mock_held_circuits
 };

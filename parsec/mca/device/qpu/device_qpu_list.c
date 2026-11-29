@@ -59,7 +59,7 @@ static const char *qpu_generic_keys[] = {
 };
 static const char *qpu_mock_keys[] = {
     "slots", "delay", "queue_delay", "job_delay", "first_delay", "submit_delay", "max_circuits", "faults", "threads",
-    "max_qubits", NULL
+    "max_qubits", "keep_circuits", NULL
 };
 static const char *qpu_adapter_keys[] = {
     "address", "timeout", NULL

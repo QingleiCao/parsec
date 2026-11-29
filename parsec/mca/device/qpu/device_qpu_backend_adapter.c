@@ -59,6 +59,14 @@
  * that says so unless device_qpu_allow_hardware is set. An adapter that
  * says something else when the client connects again is not used again.
  *
+ * What the adapter holds. After every hello that does not resume the
+ * session, the adapter that answers is not the one that answered before:
+ * the number held() gives changes, and the next held() with room asks the
+ * adapter which circuits it holds, and what a first job takes there beyond a
+ * job, when it says it. One that does not know that request is taken to hold
+ * nothing. Whether a job was the first of its circuit there is in its
+ * results, when the adapter says it.
+ *
  * Threads. As for every backend, the progress thread makes all the calls
  * and wakeup() comes from anywhere: it writes one byte to a pipe that
  * wait() watches beside the socket.
@@ -122,6 +130,7 @@ typedef struct adapter_backend_s {
     int                  greeted;       /* it answered a hello once */
     int                  dead;          /* not to be used again */
     int                  warned;        /* this outage was reported */
+    uint64_t             held_epoch;    /* moves at a hello that did not resume the session (held()) */
     parsec_qpu_caps_t    caps;
     char                 name[64];      /* what the adapter says it runs the jobs on */
 
@@ -160,6 +169,10 @@ static void adapter_stats_add(const adapter_backend_t *be, parsec_qpu_adapter_st
     stats->results     += PARSEC_QPU_LOAD(&be->stats.results);
     stats->bad_results += PARSEC_QPU_LOAD(&be->stats.bad_results);
     stats->unsettled   += PARSEC_QPU_LOAD(&be->stats.unsettled);
+    stats->helds        += PARSEC_QPU_LOAD(&be->stats.helds);
+    stats->held_names   += PARSEC_QPU_LOAD(&be->stats.held_names);
+    stats->held_unknown += PARSEC_QPU_LOAD(&be->stats.held_unknown);
+    stats->firsts       += PARSEC_QPU_LOAD(&be->stats.firsts);
 }
 
 void parsec_qpu_adapter_stats(parsec_qpu_adapter_stats_t *stats)
@@ -485,7 +498,8 @@ static int adapter_hello(adapter_backend_t *be)
                       (NULL != strchr(" ,.:_-", *c))) ) *c = '?';
             }
         }
-        be->greeted = 1;
+        be->greeted    = 1;
+        be->held_epoch = 1;
         return 0;
     }
     if( (uint32_t)physical != be->caps.is_physical ) {
@@ -501,6 +515,7 @@ static int adapter_hello(adapter_backend_t *be)
          * and what the other one had is gone. */
         adapter_lose_jobs(be, 1);
         be->nb_prepared = 0;
+        be->held_epoch++;                           /* and what it held */
         /* Nothing is left there to cancel either. */
         be->nb_settle = 0;
         PARSEC_QPU_STORE(&be->stats.unsettled, 0);
@@ -988,6 +1003,16 @@ static int adapter_fill(adapter_backend_t *be, const parsec_qpu_json_t *entry, c
     result->flags     = be->caps.is_physical ? 0 : PARSEC_QPU_RESULT_MOCK;
     result->nb_qubits = (uint16_t)asked->nb_qubits;
     {
+        /* Whether the job compiled the circuit, when the adapter says it. */
+        parsec_qpu_json_t member;
+        int first = 0;
+        if( (PARSEC_SUCCESS == parsec_qpu_json_member(entry, "first", &member)) &&
+            (PARSEC_SUCCESS == parsec_qpu_json_bool(&member, &first)) ) {
+            result->flags |= (uint8_t)(PARSEC_QPU_RESULT_FIRST_SAID | (first ? PARSEC_QPU_RESULT_FIRST : 0));
+            if( first ) ADAPTER_COUNT(be, firsts);
+        }
+    }
+    {
         /* How long ago the job started and ended, by the adapter's clock:
          * not before this process could have asked, and not in the future. */
         int64_t since_start = adapter_member_int(entry, "since_start_ns", 0);
@@ -1099,6 +1124,45 @@ static int adapter_abandon(parsec_qpu_backend_t *backend, uint64_t tag)
     return PARSEC_SUCCESS;
 }
 
+/* The circuits the adapter holds, the most recently used first. */
+static int adapter_held(parsec_qpu_backend_t *backend, uint64_t *ids, int max, uint64_t *epoch, int64_t *first_ns)
+{
+    adapter_backend_t *be = (adapter_backend_t*)backend;
+    parsec_qpu_json_t reply, names, name;
+    int rc, n = 0;
+
+    *epoch = be->held_epoch;
+    if( (NULL == ids) || (max <= 0) ) return 0;
+    *first_ns = -1;
+    rc = (0 == adapter_connect(be)) ? ADAPTER_OK : ADAPTER_DOWN;
+    if( ADAPTER_OK == rc ) {
+        adapter_begin(be, "held");
+        parsec_qpu_text_add(&be->out, ",\"max\":%d", max);
+        rc = adapter_call(be, &reply);
+    }
+    *epoch = be->held_epoch;                        /* connecting may have found another adapter */
+    if( ADAPTER_DOWN == rc ) return PARSEC_ERR_OUT_OF_RESOURCE;
+    if( ADAPTER_REFUSED == rc ) {
+        /* An adapter of before that request. */
+        ADAPTER_COUNT(be, held_unknown);
+        return 0;
+    }
+    if( (PARSEC_SUCCESS != parsec_qpu_json_member(&reply, "circuits", &names)) || ('a' != parsec_qpu_json_kind(&names)) ) {
+        return PARSEC_ERROR;
+    }
+    name.at = NULL;
+    while( (n < max) && parsec_qpu_json_next(&names, &name) ) {
+        /* A name that is not one of this client's matches no circuit: it is left out. */
+        if( PARSEC_SUCCESS == parsec_qpu_json_u64(&name, &ids[n]) ) n++;
+    }
+    /* An hour at most: beyond that it is not a time a first job takes. */
+    *first_ns = adapter_member_int(&reply, "first_ns", -1);
+    if( (*first_ns < 0) || (*first_ns > 3600000000000LL) ) *first_ns = -1;
+    ADAPTER_COUNT(be, helds);
+    PARSEC_QPU_STORE(&be->stats.held_names, be->stats.held_names + (uint64_t)n);
+    return n;
+}
+
 static int adapter_close(parsec_qpu_backend_t *backend)
 {
     adapter_backend_t *be = (adapter_backend_t*)backend;
@@ -1153,5 +1217,6 @@ const parsec_qpu_backend_ops_t parsec_qpu_backend_adapter_ops = {
     .results      = adapter_results,
     .cancel       = adapter_cancel,
     .abandon      = adapter_abandon,
-    .close        = adapter_close
+    .close        = adapter_close,
+    .held         = adapter_held
 };

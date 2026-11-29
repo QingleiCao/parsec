@@ -71,6 +71,7 @@ typedef struct parsec_qpu_params_s {
     int   bind_first_us;          /**< device_qpu_bind_first */
     int   circuits_kept;          /**< device_qpu_circuits_kept */
     char *mock_first_delay;       /**< device_qpu_mock_first_delay */
+    int   mock_keep_circuits;     /**< device_qpu_mock_keep_circuits */
 } parsec_qpu_params_t;
 
 PARSEC_DECLSPEC extern parsec_qpu_params_t parsec_qpu_params;
@@ -254,6 +255,14 @@ typedef struct parsec_qpu_stats_s {
                                  *   and what a job adds whose circuit it does not have: the
                                  *   largest among the QPUs; 0 before anything is known */
     int64_t  est_first_ns;
+    uint64_t held_circuits;     /**< circuits a QPU's backend said it held, put in the QPU's table:
+                                 *   at the start of the service, and when it lost what it held */
+    uint64_t held_lost;         /**< times a QPU's backend lost what it held (an adapter that was
+                                 *   started again), and the QPU forgot its circuits */
+    uint64_t first_said;        /**< entries of the jobs that ended well that the backend said were
+                                 *   first jobs of their circuit (PARSEC_QPU_RESULT_FIRST; two jobs
+                                 *   that overlap can both be): first jobs are counted from these
+                                 *   where the backend says them */
 } parsec_qpu_stats_t;
 
 /** Read the counters of this rank. Always succeeds; everything is zero
@@ -416,8 +425,9 @@ typedef struct parsec_qpu_mock_stats_s {
     uint64_t late;            /**< jobs that ended after their modelled end, because their
                                *   circuit was still being sampled: for those, and only
                                *   those, the time the mock reports is not the time it drew */
-    uint64_t first_circuits;  /**< with device_qpu_mock_first_delay: circuits a mock took that
-                               *   it had not taken before, each of which ran that much longer */
+    uint64_t first_circuits;  /**< with device_qpu_mock_first_delay or device_qpu_mock_keep_circuits:
+                               *   circuits a mock took that it had not taken before; with the
+                               *   first, each of them ran that much longer */
     /* None of these may happen. */
     uint64_t duplicate_tags;  /**< submissions under the tag of a job the caller knew already,
                                *   or had taken the results of */
@@ -472,6 +482,10 @@ typedef struct parsec_qpu_adapter_stats_s {
     uint64_t results;         /**< results taken, one per circuit */
     uint64_t bad_results;     /**< answers that were not the result of the job asked for */
     uint64_t unsettled;       /**< cancellations the adapter has not heard yet */
+    uint64_t helds;           /**< answers to "held": what the adapter holds */
+    uint64_t held_names;      /**< circuits named in them */
+    uint64_t held_unknown;    /**< "held" refused: an adapter of before that request, taken to hold nothing */
+    uint64_t firsts;          /**< results the adapter said were the first job of their circuit there */
 } parsec_qpu_adapter_stats_t;
 PARSEC_DECLSPEC void parsec_qpu_adapter_stats(parsec_qpu_adapter_stats_t *stats);
 PARSEC_DECLSPEC int  parsec_qpu_adapter_stats_of(int qpu, parsec_qpu_adapter_stats_t *stats);

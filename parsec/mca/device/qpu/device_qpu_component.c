@@ -71,7 +71,8 @@ parsec_qpu_params_t parsec_qpu_params = {
     .bind_job_us            = 0,
     .bind_first_us          = 0,
     .circuits_kept          = 4096,
-    .mock_first_delay       = NULL
+    .mock_first_delay       = NULL,
+    .mock_keep_circuits     = 0
 };
 
 int parsec_qpu_output_stream = -1;
@@ -243,6 +244,13 @@ void parsec_qpu_register_params(void)
                                            "its first job; it takes what device_qpu_mock_delay takes. Not set: "
                                            "nothing, and the mock does not keep track of circuits",
                                            false, false, "", &parsec_qpu_params.mock_first_delay);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "mock_keep_circuits",
+                                        "Mock backend: keep the circuits a mock took for the life of the "
+                                        "process, across starts of the service, for the next mock of the same "
+                                        "QPU, as an adapter that outlives its client; and say which they are "
+                                        "(device_qpu_bind = finish fills its table from them) and whether a job "
+                                        "was the first of its circuit. 0: a mock starts with none",
+                                        false, false, 0, &parsec_qpu_params.mock_keep_circuits);
     (void)parsec_mca_param_reg_string_name("device_qpu", "mock_job_delay",
                                            "Time every job runs on the mock backend whatever it carries, on top "
                                            "of the time of its circuits: what a provider spends per job. It "

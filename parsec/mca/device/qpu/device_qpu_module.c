@@ -261,6 +261,10 @@ static void qpu_module_print_statistics(const parsec_device_qpu_module_t *qpu)
                "waited to other QPUs %"PRIu64" time(s); a job is taken for %.3f ms here, and a first job for %.3f ms more\n",
                stats.bind_home, stats.bind_new, stats.bind_moved, stats.bind_waited, stats.first_circuits, stats.bind_left,
                (double)stats.est_job_ns * 1e-6, (double)((stats.est_first_ns > 0) ? stats.est_first_ns : 0) * 1e-6);
+        if( stats.held_circuits + stats.held_lost + stats.first_said > 0 ) {
+            printf("    its backend said it held %"PRIu64" circuit(s), lost what it held %"PRIu64" time(s), and said %"PRIu64
+                   " entries of its jobs were first jobs of their circuit\n", stats.held_circuits, stats.held_lost, stats.first_said);
+        }
     }
     if( 0 == qpu->service ) {
         /* What is counted for the rank, once. */
