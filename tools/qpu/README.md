@@ -94,8 +94,9 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   `device_qpu_enabled` QPUs, all alike.
 - **Keys.** The limits of that QPU: `max_outstanding`, `max_batch`,
   `submit_interval`, `job_timeout`, `max_retries`, `unavailable_timeout`. They
-  default to the parameters of those names. For the mock: `slots`, `delay`,
-  `queue_delay`, `job_delay`, `submit_delay`, `max_circuits`, `faults`,
+  default to the parameters of those names. `job` and `first`, which default
+  to `device_qpu_bind_<key>`. For the mock: `slots`, `delay`,
+  `queue_delay`, `job_delay`, `first_delay`, `submit_delay`, `max_circuits`, `faults`,
   `threads`, `max_qubits`, which default to `device_qpu_mock_<key>`. For the
   adapter: `address`, `timeout`, which default to `device_qpu_adapter_<key>`.
   A key the backend of the entry does not know is an error, and a list that
@@ -105,6 +106,99 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   not before: no place stays free while a task that could use it waits, and a
   faster QPU runs more tasks. A QPU takes only circuits its backend can run.
   The result says which QPU ran the job (`qpu`).
+- **Another rule: `device_qpu_bind finish`.** A simulator compiles a circuit
+  at its first job, and that job takes longer; and QPUs are not all as fast.
+  With `finish`, a task waits for a QPU that suits it better, for a time that
+  is bounded by what it stands to gain.
+
+  What a task costs on a QPU is a job there, what waits ahead of it there,
+  and what a first job adds when that QPU has not run its circuit. What
+  waits ahead: with more than one place, the jobs the backend holds beyond
+  those it runs at once (seen from the times the backend reports, once a
+  job was seen to wait there), each for its share of a job; and the time
+  before the QPU may submit again (`submit_interval`, or the next asking of
+  a submission that was not taken). Then:
+  - A QPU on which the task costs no more than on any other QPU of the rank
+    that could run it takes it at once, as with the default.
+  - A QPU on which it costs more takes it once the task has waited for as
+    long as it costs more there. So a task waits for the QPU that has its
+    circuit for what a first job adds, and for a faster QPU for what a job
+    takes longer on the slower one. A task that waits that long for the
+    better way, and then takes the other, is done at most twice as late as
+    was possible.
+  - Of the tasks a QPU may take, it takes the first by priority and then by
+    when it came, where a task that costs more on it counts as if it had
+    come that much later. So its own circuits and new ones go first, but a
+    task that waits for it is not overtaken there by tasks that came more
+    than that much after it.
+  - A QPU that has stood idle beside tasks it left, for as long as the first
+    job of one of them costs, takes that one, once it has waited for what it
+    costs more beyond the first job. No task is done sooner for it;
+    but a QPU that leaves every task does none of the work. That idle time
+    is counted only while some task waits, adds up over the run, and is
+    spent once.
+  - A QPU on which every job of a task costs more (slower jobs, jobs ahead
+    of it, an interval) and that has stood idle beside tasks for twenty
+    times that, and for its first job, takes one, to measure again. A QPU
+    that was slow for a while is left alone for that long before it is
+    measured again.
+  - A circuit that keeps running on a slower QPU costs its later jobs the
+    difference each time. Seen from a faster QPU, the slower one is charged
+    for that as well: a circuit that had k jobs there is taken to have as
+    many again. So a faster QPU with a free place takes over a circuit once
+    it has cost the slower one about as much as a first job; while the
+    faster QPUs have no place, the slower one goes on with it.
+
+  So a place can stay free while a task waits, on purpose, and a task can
+  wait in a backend that runs fewer jobs than it holds while another QPU
+  has a free place: for no longer than these times, as long as the
+  estimates are right. How many jobs a backend runs at once is learned
+  from the times it reports, once a job waited there beyond what the
+  backend takes to start any job; it is what was seen, and never goes
+  down.
+
+  What a QPU needs is measured as its jobs end, from what its backend says
+  of when a job started and ended, per task. A job: a moving average, and
+  how far the jobs are from it; a QPU counts as slower than another only
+  when its jobs take more than twice as long once that variation is taken
+  off, and the others are taken to be equally fast. A first job: the
+  shortest of the last eight jobs that carried a new circuit, less their
+  tasks at the shortest of the last eight others, per circuit that was new;
+  less than half the variation counts as nothing. A QPU that has timed
+  first jobs only, fewer than four, is taken to be as fast as the others,
+  and what it timed to be what its first jobs add; one that has timed four
+  or more and nothing else, what a first job adds elsewhere less. `job=` and `first=` in an
+  entry, in microseconds, say both for the time before: `first=` until the
+  QPU has timed a first job, `job=` as one job among those it times. While
+  nothing is known of any QPU, the rule is the default one. A circuit whose
+  first job on a QPU failed does not count as run there. A circuit is known
+  by its bytes: two tasks have the same one when every operation and every
+  number in it is the same. A QPU remembers `circuits_kept` circuits (4096),
+  the oldest forgotten first; with more circuits in use than that, every job
+  is a first job, nothing is known of what one adds, and the rule is close
+  to the default.
+
+  Tasks that name their QPU go to it as with the default. One look weighs
+  the task the default would give the QPU and the first 64 tasks of the heap
+  they wait in, so with more tasks waiting than that the rule comes closer
+  to the default. What it costs: a look that goes past the first task takes
+  about 12 microseconds in a Release build, under the lock of the pool. The
+  default, `free`, is the rule above.
+
+  Where it loses, measured on the mock: a QPU that returns from an outage to
+  circuits that are all on the others takes its share only for the time it
+  stands idle (6 to 9% slower than `free`); with a QPU that is just under
+  twice as slow, a circuit stays where it is (up to 35%); a task waits for a
+  busy faster QPU every time, within the bound (up to 39% with five QPUs 2.5
+  times slower than one); a QPU that was slow for a while is left alone for
+  twenty times its excess (40% with eight slow jobs in a run of 2,000); one
+  slow first job is taken for what first jobs cost there (3 to 6%); tasks
+  told that a first job takes 100 ms wait 100 ms where a second place was
+  free; a task waits for the QPU that compiles its circuit while that QPU's
+  only place holds the first job, for as long as a first job takes (68%
+  with first jobs as long as a submission interval of 500 ms). And it knows only the circuits this process ran: an application run
+  again against adapters that still hold the circuits of the run before
+  compiles them again where the rule places them otherwise.
 - **Naming a QPU.** `PARSEC_QPU_SUBMIT_ON(q, C, TH, RES, shots, key)` in a
   JDF, `parsec_qpu_submit_on()` and `parsec_qpu_submit_dtd_on()` elsewhere:
   the job runs on QPU `q` and on no other. The task has to be on the rank that
@@ -317,6 +411,11 @@ All are MCA parameters (`--mca device_qpu_<name> <value>`, or
 | `unavailable_timeout` | 60000 | Milliseconds a backend may take nothing before its QPU is given up on; the tasks that no other QPU can run complete as unavailable |
 | `retry_backoff` | 100 | Milliseconds before a submission that was not taken is asked again (doubles, up to 30 s) |
 | `poll_max` | 1000 | Longest a progress thread sleeps (each QPU has one) |
+| `bind` | `free` | Which waiting task a QPU with a free place takes: `free`, the first it may run; `finish`, a task that costs more on it than on another QPU (a first job of its circuit, slower jobs, jobs its backend holds ahead of it, a submission interval) waits for the other first, for as long as it costs more (see "Several QPUs") |
+| `bind_first_weight` | 1 | With `finish`: how much of what a first job adds counts in the comparison (0: none of it) |
+| `bind_job` | 0 | With `finish`: microseconds a job is taken to need on a QPU before it has timed one; it then counts as one job among those it times (0: nothing is assumed, and the QPU is taken to be as fast as the fastest that is known) |
+| `bind_first` | 0 | With `finish`: microseconds the first job of a circuit is taken to add until a QPU has timed a first job (0: nothing is assumed, and it is taken to add what it adds on the other QPUs) |
+| `circuits_kept` | 4096 | With `finish`: of how many circuits a QPU remembers that it ran them, the oldest forgotten first; with more circuits in use than this, every job is a first job and the rule is close to the default (0: none is kept) |
 | `verbose` | -1 | Verbosity (negative: that of the devices) |
 
 The mock:
@@ -328,6 +427,7 @@ The mock:
 | `mock_slots` | 4 | Jobs it runs at once; the others queue inside it |
 | `mock_delay` | `const:1000` | Time of one circuit: `const:<us>`, `uniform:<min>:<max>`, `exp:<mean>`, `lognormal:<median>:<sigma>`, `replay:<file of us>` |
 | `mock_job_delay` | `const:0` | Time every job takes on top of its circuits |
+| `mock_first_delay` | | Time a circuit adds to its job when this mock had not taken it before, as a simulator that compiles; not set: nothing |
 | `mock_queue_delay` | `const:0` | Time a job waits in its slot before it runs |
 | `mock_submit_delay` | 0 | Microseconds it takes to answer a submission, as a provider's round trip does |
 | `mock_max_circuits` | 64 | Circuits it takes in one job |
@@ -345,7 +445,11 @@ The adapter backend:
 `device_show_statistics 1` prints one line per QPU (tasks, jobs, failures,
 retries, the most jobs outstanding, the jobs that carried several tasks, and
 the mean time of a job) and one for the rank (the tasks in all, the most that
-waited, and those given to another QPU).
+waited, and those given to another QPU). With `bind finish` a QPU has one line
+more: the tasks it took by where their circuit was, how many of them for the
+time it had stood idle, the circuits that were new to it, how often a look left
+the tasks to others for a while, and what it takes a job and a first job to
+need.
 
 ## The application: block-decomposed QAOA
 
