@@ -9,6 +9,17 @@ parsec_addtest_cmd(dsl/ptg/startup2 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=10 -
 parsec_addtest_cmd(dsl/ptg/startup3 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=30 -j=30 -k=30 -v=5)
 parsec_addtest_cmd(dsl/ptg/strange ${SHM_TEST_CMD_LIST} dsl/ptg/strange)
 parsec_addtest_cmd(dsl/ptg/dynamic_termdet ${SHM_TEST_CMD_LIST} dsl/ptg/dynamic_termdet)
+# Parameter ranges that multiply to less than 2^64 run, past it they are refused
+parsec_addtest_cmd(dsl/ptg/make_key_range ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -s 21)
+parsec_addtest_cmd(dsl/ptg/make_key_range:overflow ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -s 22)
+set_tests_properties(dsl/ptg/make_key_range:overflow PROPERTIES
+                     PASS_REGULAR_EXPRESSION "the parameter ranges of the task class KEYS do not fit in a parsec_key_t")
+# One parameter spanning more than INT_MAX values is refused too
+parsec_addtest_cmd(dsl/ptg/make_key_range:wide ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -w)
+set_tests_properties(dsl/ptg/make_key_range:wide PROPERTIES
+                     PASS_REGULAR_EXPRESSION "the parameter w of the task class WIDE takes more values than an int can count")
+# Small ranges of negative values far from 0 fit, and run
+parsec_addtest_cmd(dsl/ptg/make_key_range:negative ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -n)
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/dynamic_termdet:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/dynamic_termdet)
   # displ_remote on the eager path (512 B), on rendezvous forced by a zero
