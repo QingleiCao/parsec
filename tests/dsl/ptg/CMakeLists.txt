@@ -26,6 +26,10 @@ parsec_addtest_executable(C make_key_range)
 target_link_libraries(make_key_range PRIVATE tests_runtime_common)
 target_ptg_sources(make_key_range PRIVATE "make_key_range.jdf")
 
+parsec_addtest_executable(C nb_tasks_sentinel)
+target_link_libraries(nb_tasks_sentinel PRIVATE tests_runtime_common)
+target_ptg_sources(nb_tasks_sentinel PRIVATE "nb_tasks_sentinel.jdf")
+
 parsec_addtest_executable(C complex_deps)
 target_link_libraries(complex_deps PRIVATE tests_runtime_common)
 target_ptg_sources(complex_deps PRIVATE "complex_deps.jdf")

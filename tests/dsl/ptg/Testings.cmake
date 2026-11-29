@@ -20,6 +20,9 @@ set_tests_properties(dsl/ptg/make_key_range:wide PROPERTIES
                      PASS_REGULAR_EXPRESSION "the parameter w of the task class WIDE takes more values than an int can count")
 # Small ranges of negative values far from 0 fit, and run
 parsec_addtest_cmd(dsl/ptg/make_key_range:negative ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -n)
+# A task count through 0x0fffffff keeps counting down (a hang is a failure)
+parsec_addtest_cmd(dsl/ptg/nb_tasks_sentinel ${SHM_TEST_CMD_LIST} dsl/ptg/nb_tasks_sentinel)
+set_tests_properties(dsl/ptg/nb_tasks_sentinel PROPERTIES TIMEOUT 30)
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/dynamic_termdet:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/dynamic_termdet)
   # displ_remote on the eager path (512 B), on rendezvous forced by a zero
