@@ -11,6 +11,9 @@ target_link_libraries(reduce_rowcol PRIVATE tests_runtime_common)
 parsec_addtest_executable(C lapack_extents SOURCES lapack_extents.c)
 target_link_libraries(lapack_extents PRIVATE tests_runtime_common)
 
+parsec_addtest_executable(C vector_layout SOURCES vector_layout.c)
+target_link_libraries(vector_layout PRIVATE tests_runtime_common)
+
 parsec_addtest_executable(C kcyclic)
 target_link_libraries(kcyclic PRIVATE tests_runtime_common)
 target_ptg_sources(kcyclic PRIVATE "kcyclic.jdf")
