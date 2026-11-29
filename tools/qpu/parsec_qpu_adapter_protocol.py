@@ -25,10 +25,22 @@ and the number of jobs that may run at the same time. Every adapter built on
 this says in hello that it drives no quantum device: the module has no other
 answer, and no program here has code that reaches one.
 
+What it holds: a circuit that ran in a job here is ready to run again,
+whatever the simulator compiled at its first run. "held" names such circuits,
+the most recently used first, and says what a first run takes beyond a later
+run of the same circuit, the shortest of the last eight it saw ("first_ns",
+once it saw one); each entry of "results" says whether no evaluation of its
+circuit had run here when the entry started ("first": two jobs that overlap
+can both be first). For a simulator that compiles at the first run (CUDA-Q)
+that run took the longer; for one that compiles in prepare (Qiskit) it did
+not, and "first_ns" is about nothing. A circuit that is dropped
+(--max-prepared) is not held any more.
+
 This is not a program: parsec_qpu_adapter_qiskit.py and
 parsec_qpu_adapter_cudaq.py are.
 """
 
+import collections
 import json
 import os
 import re
@@ -75,15 +87,17 @@ class Refused(Exception):
 
 
 class Job:
-    def __init__(self, number, tag, entries):
+    def __init__(self, number, tag, entries, names):
         self.number = number
         self.tag = tag
         self.entries = entries          # (ready circuit, slots, values, shots, key)
+        self.names = names              # the name of the circuit of each entry
+        self.first = [False] * len(entries)     # the entry was the first to run its circuit here
         self.state = "running"          # then done, failed or cancelled
         self.reported = False
         self.cancel = False
         self.results = None
-        self.t_start = time.monotonic_ns()
+        self.t_start = None             # when it began to run, not when it was submitted
         self.t_end = None
 
 
@@ -122,22 +136,47 @@ class Adapter:
         self.lock = threading.Lock()
         self.sessions = {}
         self.circuits = {}              # name -> (text, ready circuit, slots)
+        self.ran = collections.OrderedDict()    # the names of those that ran here, the most recently used last
+        self.first_took = collections.OrderedDict()     # name -> what its first run took, until it runs again
+        self.first_extra = collections.deque(maxlen=8)  # what first runs took beyond the next run of their circuit
         self.next_job = 1
         self.pool = ThreadPoolExecutor(max_workers=workers)
         self.counters = dict(hellos=0, resumes=0, prepares=0, submits=0, jobs=0, tag_hits=0, waits=0, wakes=0,
-                             results=0, cancels=0, abandons=0, byes=0, failed_jobs=0)
+                             results=0, cancels=0, abandons=0, byes=0, failed_jobs=0, helds=0)
 
     # ---- the jobs ----
 
     def work(self, session, job):
         results = []
         state = "done"
+        with self.lock:
+            job.t_start = time.monotonic_ns()
         try:
-            for ready, slots, values, shots, key in job.entries:
+            for i, (ready, slots, values, shots, key) in enumerate(job.entries):
                 if job.cancel:
                     state = "cancelled"
                     break
+                name = job.names[i]
+                with self.lock:
+                    job.first[i] = name not in self.ran and name not in job.names[:i]
+                t0 = time.monotonic_ns()
                 results.append(self.simulator.run(ready, slots, values, shots, key))
+                took = time.monotonic_ns() - t0
+                with self.lock:
+                    # Ready to run again, if it is still here: one that was
+                    # dropped meanwhile is given again, and compiled again.
+                    if name in self.circuits:
+                        self.ran[name] = True
+                        self.ran.move_to_end(name)
+                    # What a first run takes beyond the next run of the same circuit.
+                    if job.first[i]:
+                        self.first_took[name] = took
+                        while len(self.first_took) > self.args.max_prepared:
+                            self.first_took.popitem(last=False)
+                    elif name in self.first_took:
+                        extra = self.first_took.pop(name) - took
+                        if extra > 0:
+                            self.first_extra.append(extra)
         except Exception as error:      # a job that fails is a job that failed, whatever the reason
             log("a job failed: %s" % type(error).__name__)
             state = "failed"
@@ -194,7 +233,9 @@ class Adapter:
         ready, slots = self.simulator.prepare(text)
         with self.lock:
             if len(self.circuits) >= self.args.max_prepared:
-                self.circuits.pop(next(iter(self.circuits)))    # the oldest; it is given again if needed
+                oldest = next(iter(self.circuits))
+                self.circuits.pop(oldest)       # the oldest; it is given again if needed
+                self.ran.pop(oldest, None)
             self.circuits[name] = (text, ready, slots)
         return {}
 
@@ -209,7 +250,7 @@ class Adapter:
                 return dict(job="0x%x" % session.tags[tag])
             if not 1 <= len(entries) <= self.args.max_circuits:
                 raise Refused("rejected", "a job of %d circuits, and this adapter takes 1 to %d" % (len(entries), self.args.max_circuits))
-            taken = []
+            taken, names = [], []
             for entry in entries:
                 if not isinstance(entry, dict) or not isinstance(entry.get("circuit"), str):
                     raise Refused("rejected", "an entry takes circuit, shots, key, attempt and params")
@@ -226,7 +267,8 @@ class Adapter:
                     raise Refused("rejected", "a key is written 0x and one to sixteen hexadecimal digits")
                 key = int(key, 16)
                 taken.append((known[1], known[2], [float(v) for v in values], shots, key))
-            job = Job(self.next_job, tag, taken)
+                names.append(entry["circuit"])
+            job = Job(self.next_job, tag, taken, names)
             self.next_job += 1
             session.jobs[job.number] = job
             session.tags[tag] = job.number
@@ -259,8 +301,21 @@ class Adapter:
             del session.jobs[job.number]
             session.tags.pop(job.tag, None)
             self.counters["results"] += len(job.results)
-        return dict(entries=[dict(since_start_ns=now - job.t_start, since_end_ns=now - job.t_end, counts=counts)
-                             for counts in job.results])
+        return dict(entries=[dict(since_start_ns=now - job.t_start, since_end_ns=now - job.t_end, first=job.first[i],
+                                  counts=counts)
+                             for i, counts in enumerate(job.results)])
+
+    def held(self, request):
+        most = request.get("max")
+        if not isinstance(most, int) or isinstance(most, bool) or most < 0:
+            raise Refused("bad_request", "held takes max")
+        with self.lock:
+            self.counters["helds"] += 1
+            names = list(reversed(self.ran))[:most]
+            fields = dict(circuits=names)
+            if self.first_extra:
+                fields["first_ns"] = min(self.first_extra)
+        return fields
 
     def cancel(self, session, request):
         with self.lock:
@@ -377,12 +432,14 @@ class Adapter:
                     elif op == "stats":
                         with self.lock:
                             fields = dict(self.counters)
-                            fields.update(sessions=len(self.sessions), circuits=len(self.circuits),
+                            fields.update(sessions=len(self.sessions), circuits=len(self.circuits), ran=len(self.ran),
                                           live_jobs=sum(len(s.jobs) for s in self.sessions.values()))
                     elif session is None:
                         raise Refused("bad_request", "say hello first")
                     elif op == "prepare":
                         fields = self.prepare(request)
+                    elif op == "held":
+                        fields = self.held(request)
                     elif op == "submit":
                         fields = self.submit(session, request)
                     elif op == "wait":

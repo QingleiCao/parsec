@@ -97,7 +97,7 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   default to the parameters of those names. `job` and `first`, which default
   to `device_qpu_bind_<key>`. For the mock: `slots`, `delay`,
   `queue_delay`, `job_delay`, `first_delay`, `submit_delay`, `max_circuits`, `faults`,
-  `threads`, `max_qubits`, which default to `device_qpu_mock_<key>`. For the
+  `threads`, `max_qubits`, `keep_circuits`, which default to `device_qpu_mock_<key>`. For the
   adapter: `address`, `timeout`, which default to `device_qpu_adapter_<key>`.
   A key the backend of the entry does not know is an error, and a list that
   cannot be read gives no QPU at all.
@@ -175,8 +175,9 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   by its bytes: two tasks have the same one when every operation and every
   number in it is the same. A QPU remembers `circuits_kept` circuits (4096),
   the oldest forgotten first; with more circuits in use than that, every job
-  is a first job, nothing is known of what one adds, and the rule is close
-  to the default.
+  is a first job to its table and the rule is close to the default (a
+  backend that says which jobs were first jobs keeps what a first job adds
+  right, but not where tasks go).
 
   Tasks that name their QPU go to it as with the default. One look weighs
   the task the default would give the QPU and the first 64 tasks of the heap
@@ -196,9 +197,27 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   told that a first job takes 100 ms wait 100 ms where a second place was
   free; a task waits for the QPU that compiles its circuit while that QPU's
   only place holds the first job, for as long as a first job takes (68%
-  with first jobs as long as a submission interval of 500 ms). And it knows only the circuits this process ran: an application run
-  again against adapters that still hold the circuits of the run before
-  compiles them again where the rule places them otherwise.
+  with first jobs as long as a submission interval of 500 ms).
+
+  What a backend holds from before counts too. At the start of the service,
+  each QPU asks its backend which circuits it holds ready to run (an adapter
+  keeps them across its clients, and says which: `held` below) and takes
+  them as circuits it ran; and what a first job takes there beyond a job,
+  when the backend says it, is what the QPU starts from, unless `first=` was
+  given. So an application run again against adapters that are still up
+  finds its circuits where they are. An adapter that was started again holds
+  nothing: the QPU forgets what it had there and asks again (a job put
+  together between the moment the client found the new adapter and the next
+  turn of the QPU's thread uses the old table). A job counts as a first job
+  when its results say so (`first`), where the backend says it; otherwise
+  when its circuit was not in the QPU's table. What a first job costs is
+  what the backend has seen: the CUDA-Q adapter compiles at the first run
+  and says what that takes; the Qiskit adapter compiles when it is given a
+  circuit, so its first jobs take no longer and what it says is about
+  nothing (and a circuit that goes to another of its adapters costs a
+  transpilation there that no rule here sees). The figure is the adapter's,
+  over everything it ran, for every client. The mock does the same with
+  `mock_keep_circuits`, for tests.
 - **Naming a QPU.** `PARSEC_QPU_SUBMIT_ON(q, C, TH, RES, shots, key)` in a
   JDF, `parsec_qpu_submit_on()` and `parsec_qpu_submit_dtd_on()` elsewhere:
   the job runs on QPU `q` and on no other. The task has to be on the rank that
@@ -382,14 +401,18 @@ has a number, `seq`, and gets one answer with the same number and `"ok"`. A
 | `submit` | `tag`; `entries`: for each circuit of the job `circuit`, `params`, `shots`, `key`, `attempt` | `job`. Asked again with a tag it has, the adapter answers with that job |
 | `wait` | `timeout_ms`, `max` | `jobs`: those that ended and were not told yet, each `job` and `state` (`done`, `failed`, `cancelled`). Answered when there is one, when the time is up, or at `wake` |
 | `wake` | none, and no `seq` | none of its own: the `wait` that is held is answered |
-| `results` | `job` | `entries`: for each circuit `counts`, a list of `[bitstring, count]`, and `since_start_ns`, `since_end_ns`. The adapter forgets the job |
+| `results` | `job` | `entries`: for each circuit `counts`, a list of `[bitstring, count]`; `since_start_ns`, `since_end_ns`, how long ago the job began to run (not when it was submitted) and ended; and `first`, whether no job with that circuit had run in this adapter when this one came to it (two jobs that overlap can both be first; only the first entry of a circuit in a job can be). The adapter forgets the job |
+| `held` | `max` | `circuits`: the names of up to `max` circuits that ran in this adapter and are ready to run again, the most recently used first, whoever ran them; and `first_ns`, once a first job ended there, what a first job took beyond a later one of the same circuit (the protocol half of the adapter programs: the shortest of the last eight it saw; the adapter of the tests: its `-f`) |
 | `cancel` | `job` | none. The adapter forgets the job, in any state |
 | `abandon` | `tag` | `found`, and `job` when there was one under that tag, which is cancelled |
 | `bye` | none | none. The adapter drops the session and what it holds |
 
 A refusal is `"ok": false` with `error` and `why`. Three errors mean something
 to the client: `busy` (ask again later), `unknown_circuit` (prepare it again)
-and `unknown_job`; any other refuses the request for good.
+and `unknown_job`; any other refuses the request for good. `held` and `first`
+came later than the rest, in the same version: an adapter that refuses
+`held` is taken to hold nothing, and results without `first` say nothing of
+first jobs.
 
 ## Parameters
 
@@ -428,6 +451,7 @@ The mock:
 | `mock_delay` | `const:1000` | Time of one circuit: `const:<us>`, `uniform:<min>:<max>`, `exp:<mean>`, `lognormal:<median>:<sigma>`, `replay:<file of us>` |
 | `mock_job_delay` | `const:0` | Time every job takes on top of its circuits |
 | `mock_first_delay` | | Time a circuit adds to its job when this mock had not taken it before, as a simulator that compiles; not set: nothing |
+| `mock_keep_circuits` | 0 | Keep the circuits a mock took for the next mock of the same QPU in this process, across starts of the service, as an adapter that outlives its client; with it, or with `mock_first_delay`, the mock says which circuits it holds and which jobs were the first of their circuit |
 | `mock_queue_delay` | `const:0` | Time a job waits in its slot before it runs |
 | `mock_submit_delay` | 0 | Microseconds it takes to answer a submission, as a provider's round trip does |
 | `mock_max_circuits` | 64 | Circuits it takes in one job |
@@ -449,7 +473,8 @@ waited, and those given to another QPU). With `bind finish` a QPU has one line
 more: the tasks it took by where their circuit was, how many of them for the
 time it had stood idle, the circuits that were new to it, how often a look left
 the tasks to others for a while, and what it takes a job and a first job to
-need.
+need; and, when its backend says so, the circuits it held, how often it lost
+them, and how many entries of its jobs it said were first jobs.
 
 ## The application: block-decomposed QAOA
 
