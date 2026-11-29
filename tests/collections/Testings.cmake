@@ -4,6 +4,7 @@
 
 parsec_addtest_cmd(collections/reduce ${SHM_TEST_CMD_LIST} collections/reduce)
 parsec_addtest_cmd(collections/reduce_rowcol ${SHM_TEST_CMD_LIST} collections/reduce_rowcol)
+parsec_addtest_cmd(collections/matrix/lapack_extents ${SHM_TEST_CMD_LIST} collections/lapack_extents)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(collections/reduce_rowcol:mp ${MPI_TEST_CMD_LIST} 4 collections/reduce_rowcol)

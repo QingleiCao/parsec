@@ -106,6 +106,29 @@ void parsec_matrix_block_cyclic_lapack_init(parsec_matrix_block_cyclic_t * dc,
     }
 }
 
+/*
+ * The elements of [start, start + size) that the process of index `me`
+ * among `procs` stores, when tiles of b elements are dealt out k at a time:
+ * tile t belongs to process (t / k) % procs.
+ */
+static int twoDBC_local_extent(int start, int size, int b, int k, int procs, int me)
+{
+    int t, first, last, count = 0;
+
+    if( size <= 0 ) {
+        return 0;
+    }
+    for( t = start / b; t <= (start + size - 1) / b; t++ ) {
+        if( ((t / k) % procs) != me ) {
+            continue;
+        }
+        first = (t * b > start) ? t * b : start;
+        last  = ((t + 1) * b < start + size) ? (t + 1) * b : start + size;
+        count += last - first;
+    }
+    return count;
+}
+
 void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
                                parsec_matrix_type_t mtype,
                                parsec_matrix_storage_t storage,
@@ -136,18 +159,16 @@ void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
 #endif /* PARSEC_KCYCLIC_WITH_VIEW */
 
     if(storage == PARSEC_MATRIX_LAPACK) {
-        tdesc->slm = tdesc->sln = 0;
+        /* The rows (columns) of the submatrix A(i:i+m-1, j:j+n-1) that this
+         * process row (column) stores */
+        tdesc->slm = twoDBC_local_extent(i, m, mb, dc->grid.krows, dc->grid.rows, dc->grid.rrank);
+        tdesc->sln = twoDBC_local_extent(j, n, nb, dc->grid.kcols, dc->grid.cols, dc->grid.crank);
     }
 
     /* Compute the number of rows handled by the local process */
     dc->nb_elem_r = 0;
     temp = dc->grid.rrank * dc->grid.krows; /* row coordinate of the first tile to handle */
     while( temp < tdesc->lmt ) {
-        if(storage == PARSEC_MATRIX_LAPACK) {
-            tdesc->slm += temp == 0          ? ((i % mb) == 0 ? mb : mb - i) /* first row */
-                        : temp == tdesc->lmt ? ( m % mb)                     /* last row */
-                        : mb; /* middle row */
-        }
         if( (temp + (dc->grid.krows)) < tdesc->lmt ) {
             dc->nb_elem_r += (dc->grid.krows);
             temp += ((dc->grid.rows) * (dc->grid.krows));
@@ -161,11 +182,6 @@ void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
     dc->nb_elem_c = 0;
     temp = dc->grid.crank * dc->grid.kcols;
     while( temp < tdesc->lnt ) {
-        if(storage == PARSEC_MATRIX_LAPACK) {
-            tdesc->sln += temp == 0          ? ((j % nb) == 0 ? nb : nb - j) /* first col */
-                        : temp == tdesc->lnt ? ( n % nb)                     /* last col*/
-                        : nb; /* middle col*/
-        }
         if( (temp + (dc->grid.kcols)) < tdesc->lnt ) {
             dc->nb_elem_c += (dc->grid.kcols);
             temp += (dc->grid.cols) * (dc->grid.kcols);
