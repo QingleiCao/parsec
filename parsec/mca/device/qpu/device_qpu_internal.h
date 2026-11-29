@@ -65,6 +65,12 @@ typedef struct parsec_qpu_params_s {
     int   mock_max_qubits;        /**< device_qpu_mock_max_qubits */
     char *adapter_address;        /**< device_qpu_adapter_address */
     int   adapter_timeout_ms;     /**< device_qpu_adapter_timeout */
+    char *bind;                   /**< device_qpu_bind */
+    char *bind_first_weight;      /**< device_qpu_bind_first_weight */
+    int   bind_job_us;            /**< device_qpu_bind_job */
+    int   bind_first_us;          /**< device_qpu_bind_first */
+    int   circuits_kept;          /**< device_qpu_circuits_kept */
+    char *mock_first_delay;       /**< device_qpu_mock_first_delay */
 } parsec_qpu_params_t;
 
 PARSEC_DECLSPEC extern parsec_qpu_params_t parsec_qpu_params;
@@ -230,6 +236,24 @@ typedef struct parsec_qpu_stats_s {
     uint32_t nb_qpus;           /**< QPUs of this rank; 1 for one QPU */
     uint32_t down;              /**< of them, those that took no job for too long and are
                                  *   left alone for a while */
+
+    /* With device_qpu_bind = finish; all zero otherwise. Of the tasks a QPU took
+     * that had named none: */
+    uint64_t bind_home;         /**< those whose circuit it had */
+    uint64_t bind_new;          /**< those whose circuit no QPU of the rank had */
+    uint64_t bind_moved;        /**< those whose circuit other QPUs had, and not this one */
+    uint64_t bind_waited;       /**< and, of all those, the ones a QPU took though they cost more on
+                                 *   it and had not waited that long: for the time it had stood idle
+                                 *   beside tasks it left, or to measure again what a job takes it */
+    uint64_t bind_left;         /**< looks of a QPU with a free place that took none of the tasks it
+                                 *   could have run: each cost more on it than elsewhere, and had not
+                                 *   waited for that long */
+    uint64_t first_circuits;    /**< circuits of the jobs a QPU took that it had not run before,
+                                 *   named tasks included */
+    int64_t  est_job_ns;        /**< what a job is expected to take on a QPU whose circuit it has,
+                                 *   and what a job adds whose circuit it does not have: the
+                                 *   largest among the QPUs; 0 before anything is known */
+    int64_t  est_first_ns;
 } parsec_qpu_stats_t;
 
 /** Read the counters of this rank. Always succeeds; everything is zero
@@ -317,7 +341,9 @@ PARSEC_DECLSPEC int64_t parsec_qpu_delay_draw(const parsec_qpu_delay_t *delay, u
 typedef enum parsec_qpu_mock_time_e {
     PARSEC_QPU_MOCK_TIME_CIRCUIT = 1,
     PARSEC_QPU_MOCK_TIME_QUEUE   = 2,
-    PARSEC_QPU_MOCK_TIME_JOB     = 3
+    PARSEC_QPU_MOCK_TIME_JOB     = 3,
+    /* And, with device_qpu_mock_first_delay, for a circuit this mock had not run before. */
+    PARSEC_QPU_MOCK_TIME_FIRST   = 4
 } parsec_qpu_mock_time_t;
 
 /** One of those times for the evaluation `key` at attempt `attempt`, drawn
@@ -390,6 +416,8 @@ typedef struct parsec_qpu_mock_stats_s {
     uint64_t late;            /**< jobs that ended after their modelled end, because their
                                *   circuit was still being sampled: for those, and only
                                *   those, the time the mock reports is not the time it drew */
+    uint64_t first_circuits;  /**< with device_qpu_mock_first_delay: circuits a mock took that
+                               *   it had not taken before, each of which ran that much longer */
     /* None of these may happen. */
     uint64_t duplicate_tags;  /**< submissions under the tag of a job the caller knew already,
                                *   or had taken the results of */
@@ -452,6 +480,12 @@ PARSEC_DECLSPEC int  parsec_qpu_adapter_stats_of(int qpu, parsec_qpu_adapter_sta
  *  circuit. `check` receives a second value from the same bytes, by which a
  *  client tells apart two circuits that happen to share a name. */
 PARSEC_DECLSPEC uint64_t parsec_qpu_adapter_circuit_id(const parsec_qpu_circuit_t *circuit, uint64_t *check);
+
+/** A number for a circuit, from its bytes: two tasks have the same circuit
+ *  when they have the same number, up to the odds of two 64-bit hashes being
+ *  equal. `check`, when it is asked for, receives a second value from the same
+ *  bytes that shares nothing with the first. (device_qpu_circuit.c) */
+PARSEC_DECLSPEC uint64_t parsec_qpu_circuit_digest(const parsec_qpu_circuit_t *circuit, uint64_t *check);
 
 /* ------------------------------------------------------------------------
  * JSON, as much as the adapter protocol needs (device_qpu_json.c). A value

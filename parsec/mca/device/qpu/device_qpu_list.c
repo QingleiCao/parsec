@@ -54,10 +54,12 @@ static int         qpu_list_n = 0;
 static char        qpu_list_why[160];
 
 static const char *qpu_generic_keys[] = {
-    "max_outstanding", "max_batch", "submit_interval", "job_timeout", "max_retries", "unavailable_timeout", NULL
+    "max_outstanding", "max_batch", "submit_interval", "job_timeout", "max_retries", "unavailable_timeout",
+    "job", "first", NULL
 };
 static const char *qpu_mock_keys[] = {
-    "slots", "delay", "queue_delay", "job_delay", "submit_delay", "max_circuits", "faults", "threads", "max_qubits", NULL
+    "slots", "delay", "queue_delay", "job_delay", "first_delay", "submit_delay", "max_circuits", "faults", "threads",
+    "max_qubits", NULL
 };
 static const char *qpu_adapter_keys[] = {
     "address", "timeout", NULL

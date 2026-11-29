@@ -189,18 +189,9 @@ int parsec_qpu_adapter_stats_of(int qpu, parsec_qpu_adapter_stats_t *stats)
 
 uint64_t parsec_qpu_adapter_circuit_id(const parsec_qpu_circuit_t *circuit, uint64_t *check)
 {
-    const unsigned char *bytes = (const unsigned char*)circuit;
-    const size_t size = parsec_qpu_circuit_size(circuit);
-    uint64_t id = 0xcbf29ce484222325ULL, second = 0x6a09e667f3bcc908ULL;
-
-    /* Two digests that share nothing: FNV-1a over the bytes, and a chain of
-     * splitmix64 over the same bytes with their position. */
-    for( size_t i = 0; i < size; i++ ) {
-        id = (id ^ bytes[i]) * 0x100000001b3ULL;
-        second = parsec_qpu_mix64(second ^ (((uint64_t)bytes[i]) << 8) ^ (uint64_t)i);
-    }
-    if( NULL != check ) *check = second;
-    return parsec_qpu_mix64(id ^ (uint64_t)size);
+    /* Two digests that share nothing: the one the service knows a circuit
+     * by, and its second value. */
+    return parsec_qpu_circuit_digest(circuit, check);
 }
 
 /* ------------------------------------------------------------------------
