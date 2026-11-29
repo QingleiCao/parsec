@@ -30,6 +30,7 @@ typedef struct parsec_matrix_sbc_s {
     uint16_t r;             /**< size of the repeated r x r SBC pattern */
     uint16_t diag_patterns; /**< number of diagonal patterns in use */
     uint8_t extended;       /**< true for the extended diagonal allocation */
+    int64_t *col_offset;    /**< local tiles before each tile column (lnt + 1 counts) */
 } parsec_matrix_sbc_t;
 
 /**
