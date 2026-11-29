@@ -9,6 +9,11 @@ parsec_addtest_cmd(dsl/ptg/startup2 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=10 -
 parsec_addtest_cmd(dsl/ptg/startup3 ${SHM_TEST_CMD_LIST} dsl/ptg/startup -i=30 -j=30 -k=30 -v=5)
 parsec_addtest_cmd(dsl/ptg/strange ${SHM_TEST_CMD_LIST} dsl/ptg/strange)
 parsec_addtest_cmd(dsl/ptg/dynamic_termdet ${SHM_TEST_CMD_LIST} dsl/ptg/dynamic_termdet)
+# Parameter ranges that multiply to less than 2^64 run, past it they are refused
+parsec_addtest_cmd(dsl/ptg/make_key_range ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -s 21)
+parsec_addtest_cmd(dsl/ptg/make_key_range:overflow ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -s 22)
+set_tests_properties(dsl/ptg/make_key_range:overflow PROPERTIES
+                     PASS_REGULAR_EXPRESSION "the parameter ranges of the task class KEYS do not fit in a parsec_key_t")
 # A task count through 0x0fffffff keeps counting down (a hang is a failure)
 parsec_addtest_cmd(dsl/ptg/nb_tasks_sentinel ${SHM_TEST_CMD_LIST} dsl/ptg/nb_tasks_sentinel)
 set_tests_properties(dsl/ptg/nb_tasks_sentinel PROPERTIES TIMEOUT 30)
