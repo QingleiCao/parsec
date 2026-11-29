@@ -647,7 +647,7 @@ int parsec_remote_dep_activate(parsec_execution_stream_t* es,
     }
 #if defined(PARSEC_DEBUG_PARANOID)
     /* make valgrind happy */
-    memset(&remote_deps->msg.locals[i], 0, (MAX_LOCAL_COUNT - i) * sizeof(int));
+    memset(&remote_deps->msg.locals[i], 0, (MAX_LOCAL_COUNT - i) * sizeof(parsec_assignment_t));
 #endif
     if( PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type ) {
         /* A DTD task class has one local, the task id: the slots after it carry
