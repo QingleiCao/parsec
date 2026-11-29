@@ -128,4 +128,18 @@ void parsec_matrix_block_cyclic_band_init( parsec_matrix_block_cyclic_band_t *de
     dc->rank_of_key  = twoDBC_band_rank_of_key;
     dc->vpid_of_key  = twoDBC_band_vpid_of_key;
     dc->data_of_key  = twoDBC_band_data_of_key;
+
+    /* The local tiles are those rank_of gives this rank, in the band or out
+     * of it; map_operator and the like run one task per local tile */
+    {
+        int m, n, count = 0;
+        for( n = 0; n < desc->super.nt; n++ ) {
+            for( m = 0; m < desc->super.mt; m++ ) {
+                if( dc->rank_of(dc, m, n) == dc->myrank ) {
+                    count++;
+                }
+            }
+        }
+        desc->super.nb_local_tiles = count;
+    }
 }

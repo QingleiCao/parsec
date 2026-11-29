@@ -125,4 +125,23 @@ void parsec_matrix_sym_block_cyclic_band_init( parsec_matrix_sym_block_cyclic_ba
     dc->rank_of_key  = sym_twoDBC_band_rank_of_key;
     dc->vpid_of_key  = sym_twoDBC_band_vpid_of_key;
     dc->data_of_key  = sym_twoDBC_band_data_of_key;
+
+    /* The local tiles are those of the stored triangle that rank_of gives
+     * this rank, in the band or out of it */
+    {
+        int m, n, count = 0;
+        parsec_matrix_uplo_t uplo = desc->off_band.uplo;
+        for( n = 0; n < desc->super.nt; n++ ) {
+            for( m = 0; m < desc->super.mt; m++ ) {
+                if( ((PARSEC_MATRIX_LOWER == uplo) && (m < n)) ||
+                    ((PARSEC_MATRIX_UPPER == uplo) && (m > n)) ) {
+                    continue;
+                }
+                if( dc->rank_of(dc, m, n) == dc->myrank ) {
+                    count++;
+                }
+            }
+        }
+        desc->super.nb_local_tiles = count;
+    }
 }
