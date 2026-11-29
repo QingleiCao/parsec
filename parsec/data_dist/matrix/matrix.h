@@ -250,12 +250,16 @@ int parsec_redistribute(parsec_context_t *parsec,
                         int disi_target, int disj_target);
 
 /**
- * @brief Non-blocking function of redistribute for DTD
+ * @brief Redistribute for DTD in a context the caller manages
  *
  * @details
  * Source and target could be ANY distribution with ANY displacement
- * in both source and target.
+ * in both source and target. The redistribution runs in a DTD taskpool of
+ * the context parsec, which must be started, and the call returns when that
+ * taskpool is done. Unlike parsec_redistribute_dtd, it neither starts nor
+ * waits on the context.
  *
+ * @param [in] parsec: the started context
  * @param [in] source: source distribution, already distributed and allocated
  * @param [out] target: target distribution, redistributed and allocated
  * @param [in] size_row: row size to be redistributed
