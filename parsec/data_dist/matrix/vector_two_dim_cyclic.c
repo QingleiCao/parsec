@@ -76,15 +76,14 @@ void parsec_vector_two_dim_cyclic_init( parsec_vector_two_dim_cyclic_t * dc,
          * Segments are owned only if pmq is part of the corpse gcdZ.
          */
         if ( pmq % gcdpq == 0 ) {
-            int drank = pmq;
+            int drank;
 
             dc->super.nb_local_tiles = dc->super.lmt / lcmpq;
 
-            /* Compute rank on the diagonal */
-            while ( drank % Q != 0 ) {
-                drank += Q;
-            }
-            drank = drank + dc->grid.rrank;
+            /* The first segment on the diagonal that this process holds: the
+             * first index of its row (rrank modulo P) that falls in its
+             * column (crank modulo Q) */
+            for( drank = dc->grid.rrank; drank % Q != dc->grid.crank; drank += P ) /* nothing */;
 
             if ( drank < (dc->super.lmt % lcmpq) )
                 (dc->super.nb_local_tiles)++;
@@ -96,10 +95,11 @@ void parsec_vector_two_dim_cyclic_init( parsec_vector_two_dim_cyclic_t * dc,
     {
         dc->lcm = Q;
 
+        /* The first process row holds the segments, dealt over its columns */
         if ( dc->grid.rrank == 0 ) {
             dc->super.nb_local_tiles = dc->super.lmt / Q;
 
-            if ( dc->grid.rrank < (dc->super.lmt % Q) )
+            if ( dc->grid.crank < (dc->super.lmt % Q) )
                 (dc->super.nb_local_tiles)++;
         }
     }
@@ -109,10 +109,11 @@ void parsec_vector_two_dim_cyclic_init( parsec_vector_two_dim_cyclic_t * dc,
     default:
         dc->lcm = P;
 
+        /* The first process column holds the segments, dealt over its rows */
         if ( dc->grid.crank == 0 ) {
             dc->super.nb_local_tiles = dc->super.lmt / P;
 
-            if ( dc->grid.crank < (dc->super.lmt % P) )
+            if ( dc->grid.rrank < (dc->super.lmt % P) )
                 (dc->super.nb_local_tiles)++;
         }
     }
@@ -174,11 +175,12 @@ static uint32_t vector_twoDBC_rank_of(parsec_data_collection_t * desc, ...)
     /* Offset by (i,j) to translate (m,n) in the global matrix */
     m += dc->super.i / dc->super.mb;
 
-    /* P(rr, cr) has the tile, compute the rank*/
-    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_COL )
+    /* P(rr, cr) has the tile, compute the rank: a row vector lives on the
+     * first process row, a column vector on the first process column */
+    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_ROW )
         rr = m % dc->grid.rows;
 
-    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_ROW )
+    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_COL )
         cr = m % dc->grid.cols;
 
     res = rr * dc->grid.cols + cr;
@@ -218,10 +220,10 @@ static int32_t vector_twoDBC_vpid_of(parsec_data_collection_t *desc, ...)
 #endif
 
     /* Compute the local tile row */
-    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_COL )
+    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_ROW )
         local_m = (m / dc->grid.rows) % p;
 
-    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_ROW )
+    if ( dc->distrib != PARSEC_VECTOR_DISTRIB_COL )
         local_n = (m / dc->grid.cols) % q;
 
     vpid = local_m * q + local_n;
