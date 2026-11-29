@@ -236,8 +236,11 @@ PARSEC_DECLSPEC void parsec_taskpool_resolve_config(parsec_taskpool_t *tp, parse
 /* When providing user-defined functions to count the number of tasks,
  * the user can return PARSEC_UNDETERMINED_NB_TASKS to say explicitly
  * that they will call the object termination function themselves.
+ * A real count must never equal it, or the tasks stop counting down: it is
+ * the largest count (it stays positive, since internal_init adds it to a
+ * count of zero).
  */
-#define PARSEC_UNDETERMINED_NB_TASKS (0x0fffffff)
+#define PARSEC_UNDETERMINED_NB_TASKS INT32_MAX
 #define PARSEC_RUNTIME_RESERVED_NB_TASKS (int32_t)(0xffffffff)
 
 /* The first time the IN dependencies are
