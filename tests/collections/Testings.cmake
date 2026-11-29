@@ -9,9 +9,14 @@ parsec_addtest_cmd(collections/vector_distrib ${SHM_TEST_CMD_LIST} collections/v
 set_tests_properties(collections/vector_distrib PROPERTIES TIMEOUT 30)
 parsec_addtest_cmd(collections/reduce_rowcol ${SHM_TEST_CMD_LIST} collections/reduce_rowcol)
 parsec_addtest_cmd(collections/matrix/lapack_extents ${SHM_TEST_CMD_LIST} collections/lapack_extents)
+# kcyclic prints an ERROR line for each tile where the k-cyclic copy or view disagrees
+parsec_addtest_cmd(collections/matrix/kcyclic ${SHM_TEST_CMD_LIST} collections/kcyclic)
+set_tests_properties(collections/matrix/kcyclic PROPERTIES FAIL_REGULAR_EXPRESSION "ERROR")
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(collections/reduce_rowcol:mp ${MPI_TEST_CMD_LIST} 4 collections/reduce_rowcol)
+  parsec_addtest_cmd(collections/matrix/kcyclic:mp ${MPI_TEST_CMD_LIST} 4 collections/kcyclic)
+  set_tests_properties(collections/matrix/kcyclic:mp PROPERTIES FAIL_REGULAR_EXPRESSION "ERROR")
 endif( MPI_C_FOUND )
 
 if( MPI_C_FOUND )
