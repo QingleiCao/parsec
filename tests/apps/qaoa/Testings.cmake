@@ -160,6 +160,16 @@ if(PARSEC_HAVE_QPU)
                -- apps/qaoa/testing_qaoa -- --mca device_qpu_enabled 1 --mca device_qpu_backend adapter
                --mca device_qpu_adapter_address apps/qaoa/a_shared.sock
                --mca device_qpu_max_outstanding 2 --mca device_qpu_max_batch 8)
+  # Run twice against one adapter that stays up, with device_qpu_bind =
+  # finish: the first run compiles its circuits there; the second takes them
+  # from what the adapter says it holds, and the adapter says none of its jobs
+  # compiled one. Both compare with the reference.
+  set(_qaoa_twice -- --mca device_qpu_enabled 1 --mca device_qpu_backend adapter
+      --mca device_qpu_adapter_address apps/qaoa/a_twice.sock --mca device_qpu_bind finish)
+  qaoa_addtest(apps/qaoa:adapter:twice ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s apps/qaoa/a_twice.sock
+               runtime/qpu/qpu_adapter_loopback -s apps/qaoa/a_twice.sock -f 2000
+               -- apps/qaoa/testing_qaoa -i rand16 -Z 1 ${_qaoa_twice}
+               --then apps/qaoa/testing_qaoa -i rand16 -Y 0 -W 1 ${_qaoa_twice})
   if( MPI_C_FOUND )
     qaoa_addtest(apps/qaoa:adapter:mp ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s apps/qaoa/a_mp.sock
                  runtime/qpu/qpu_adapter_loopback -s apps/qaoa/a_mp.sock
