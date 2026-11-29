@@ -3956,8 +3956,162 @@ None of these is built. Each would be a proposal of its own.
 - **The application could give a block one circuit.** A field as a parameter, with its product with gamma computed by the application, would leave 16 circuits where there are 29 to 39, and no first job after the first round.
 - **Binding that knows where a circuit is compiled**, or pools of two or three QPUs per block, which part D shows to be enough here.
 - **Binding that knows how fast a QPU is.** The rule of section 10.3 does not, and part C is what that costs.
+- The two bindings above have a plan since the same day, as one rule: section 10.8 (M12), built as section 9.12 records.
 - **The adapter's results.** One conversion per string and not per character would take most of the millisecond off a job.
 - **Compiling when the text is given**, in the background: M11a compiles at the first job so that a `prepare` never waits.
+
+## 9.12 M12: binding by the expected end of a job (2026-11-29)
+
+Approved with "Approve, start M12", on the plan of section 10.8. Built on `5b32157c7`; nothing of it is committed. The mock and CUDA-Q's GPU simulators only: no provider was contacted, and nothing in the change can reach a quantum device.
+
+**The rule as built is not the rule of section 10.8.** An independent review was run on each form of it, as for the milestones before, and four forms were found wanting, each in configurations the form before had not been tried in. The fifth form was reviewed too; the two defects that review found are fixed in its last copy, which is what this section records and which was not reviewed again. **Three of the six acceptance criteria of section 10.8 are met and three fail** (below): the first run is shorter than with the rule that exists at every number of QPUs, but not always shorter than naming a QPU per block, and a second run against the same adapters loses.
+
+### What exists now
+
+- **`parsec/mca/device/qpu/device_qpu_progress.c`**: the rule (`device_qpu_bind = finish`), its estimates, the table of the circuits each QPU ran, and when a QPU looks again. `free`, the default, takes the code path it took before; the reviews found no difference in what it does, beside a clock read when a task starts to wait and when the pool runs empty, under the lock of the pool.
+- **`device_qpu_circuit.c`**: `parsec_qpu_circuit_digest()`, the 64-bit digest of a circuit's bytes, moved from the adapter client, whose `parsec_qpu_adapter_circuit_id()` now calls it (the same values, checked on 20,000 circuits).
+- **`device_qpu_backend_mock.c`**: `device_qpu_mock_first_delay` (and `first_delay=` in an entry): the first job of a circuit on a mock takes that much longer; the mock counts the circuits that were new to it.
+- **`device_qpu_component.c`, `device_qpu_list.c`, `device_qpu_internal.h`, `device_qpu_module.c`**: the parameters `device_qpu_bind`, `device_qpu_bind_first_weight`, `device_qpu_bind_job`, `device_qpu_bind_first`, `device_qpu_circuits_kept` (4096); `job=` and `first=` in an entry of the list; the counters of the rule in the statistics and in `device_show_statistics`.
+- **Tests**: `tests/runtime/qpu/qpu_bind.jdf` (new) and 58 tests `runtime/qpu/bind*`; 8 tests `apps/qaoa:bind*`; `qpu_test_allow_attempts()` in the common test code.
+- **The application**: its `-L` log has two more columns, the QPU and the digest of the circuit of each job (`qaoa_data.h`, `qaoa.jdf`, `testing_qaoa.c`).
+- **`tools/qpu/README.md`**: the rule, its parameters, and where it loses, measured.
+
+### The rule as built
+
+What a task costs on a QPU: a job there; what waits ahead of it there; and what a first job adds when that QPU has not run the task's circuit. What waits ahead: with more than one place, the jobs its backend holds beyond those it runs at once, each for its share of a job; and the time before the QPU may submit again.
+
+- A QPU on which the task costs no more than on any other QPU of the rank that could run it takes it at once, as the default would.
+- A QPU on which it costs more takes it once the task has waited for as long as it costs more there. A task that waits that long for the better way, and then takes the other, is done at most twice as late as was possible.
+- Of the tasks a QPU may take, it takes the first by priority and then by when it came, where a task that costs more on it counts as if it had come that much later.
+- A QPU that has stood idle beside tasks it left, with nothing running, for as long as the first job of one of them costs, takes that one. The idle time counts only while some task waits, and is spent once.
+- A QPU on which every job of a task costs more, and that has stood idle for twenty times that and its first job, takes one, to measure again.
+- Seen from a QPU on which a job costs less, a QPU that keeps a circuit is charged what that costs the circuit's later jobs: k jobs so far are taken for as many again, each dearer by the difference.
+- What a QPU needs: the run time of its jobs as its backend reports it, per task; a moving average and its mean deviation (a QPU is slower only past twice the fastest, the deviation taken off); for a first job, the shortest of its last eight jobs with a new circuit less their tasks at the shortest of its last eight others, per new circuit, nothing below half the deviation. A QPU timed by fewer than four first jobs only is as fast as the others, and what it timed is its first-job cost; with four or more, what a first job adds elsewhere is taken off. How many jobs a backend runs at once: the most of its last 32 jobs seen running at the same moment, once a job waited there beyond the shortest wait any job had (what the backend takes to start a job); it never goes down.
+- A QPU that leaves a task looks again when the task may be taken there, and not before the QPU it left it for may submit. One look weighs the task the default would give and the first 64 tasks of the heap.
+
+### Five forms, five reviews
+
+| Form | Copies | What it was | The review's verdict, and what it found that the next form changed |
+|---|---|---|---|
+| 1 | 1 | As planned in 10.8: own or new circuits when a job here ends no later than the task's turn elsewhere, failing that a circuit that is elsewhere; queue estimates; a 256-task window | Not good enough: a QPU shut out after an outage; a QPU inside a backend call looked free; timers lost; the window hid tasks; alike QPUs with varying job times 11-29% slower than `free`; named tasks not counted; starvation behind a slow QPU; estimates never learned with a circuit per task |
+| 2 | 2, 3 | One walk in order comparing expected ends (when a QPU is free + its queue + the job + a first job), levels, an idle bound, a probe | Not ready: looks under the pool lock took 7-12 s with 4,000 waiting tasks; a QPU with two places inside a backend call still looked free; one slow job shut a QPU out; mixed speeds with a first job 9-34% slower than `free`; 14 of its 22 planted faults unnoticed |
+| 3 | 4, 5 | No queue estimates: a task waits for a better QPU for as long as it costs more here; own and new circuits first; idle time spent once; copy 5 added the charge for a circuit kept on a slower QPU | Not ready: with more places than a backend runs at once (the default limits) alike QPUs 26-54% slower; a QPU with long first jobs only judged slow on one sample; a held-up QPU's tasks waited 1.6 s where 20 ms was stated; first jobs counted per job in shared jobs |
+| 4 | 6 | A QPU with jobs at its backend defers to one with fewer; backend run times; the fair order | Not ready: the deferral throttled the other QPUs when the one deferred to could not submit (3-4x slower than `free`), and handed tasks to QPUs on which they cost more, which handed them back (120,000 wake-ups a second) |
+| 5 | 7, 8, 9 | No deferral: what a backend holds beyond what it runs, and the time before a QPU may submit, count in what a task costs there; four first jobs only judged with what a first job adds elsewhere taken off. Copy 8 removed a check that read a stale count of places (in copy 7 it moved circuits now and then); copy 9 fixed the two defects the review found | Copy 8 fixes copy 7's defect; the throttling and the wake-ups are gone. Two defects: a backend's start latency taken for a queue held a QPU to fewer jobs than it runs (+6% median, up to +50%); a thread woke every 100 us while another QPU's submit interval ran out (360 waits for 53, now and then). Both fixed in copy 9, which was not reviewed. Open: below |
+
+### Verification
+
+The numbers are those of copy 9 (`/home/qcao3/qpu_m12_tmp/src9`; `sha256` of its difference to `5b32157c7` in `parsec`, `tests` and `tools` starts `245aa7d13ee328fc`) and of copy 10, which is copy 9 with three test definitions loosened (below) and from which the tree differs in this document only (`a3236bbabe68b893`). Every copy went through the same jobs; scripts, status files and logs: `exp_qpu/checks/m12/` (`jobids` says which job ran on which copy, and why a copy was replaced).
+
+| What | Where | Result |
+|---|---|---|
+| Debug with `PARSEC_DEBUG_PARANOID` and MPI, both Pythons: the whole suite | serotonin, exclusive (Slurm job 68465) | 445 of 445 |
+| Release, shared: the whole suite | same | 445 of 445 |
+| Release with profiling: every QPU and QAOA test | same | 278 of 278 |
+| The component off: configured | same | 168 tests, one of them QPU (the fallback) |
+| The 66 tests of M12, 50 times each, Debug and Release | same | One failure in each build: `bind:share:learn` (Debug) and `bind:first:mp` (Release), each with two tasks that went to a QPU without their circuit. Not a defect: at the start a chain's task waits while its QPU compiles the other chain's circuit, for as long as a first job takes, and may then be taken elsewhere, as the rule says. Copy 10 lets those tests, and `bind:share`, have two such tasks |
+| The tests of several QPUs, of the mock, of the adapter and the chains, 10 times each, Debug and Release | same | 78 of 78 |
+| Every QPU and QAOA test, 3 times, Debug | same | 278 of 278 |
+| Copy 10: the same | serotonin (Slurm job 68468) | All as above, and the 66 tests of M12 50 times each in Debug and in Release without a failure |
+
+### Does a test notice
+
+71 deliberate bugs in the code of M12 (`exp_qpu/checks/m12/mutate_m12.py`), each built into a copy of copy 9 and run against every test of M12 and of several QPUs, the mock, the adapter and the chains, twice (histamine3, Slurm job 68467). **44 are noticed, 27 are not.** Those not noticed:
+
+- **No effect in the tests' settings**: the fastest QPU taken among all and not those that could run the task; the QPU a job failed on not avoided; a QPU that is down counted; the slower QPU's charge counted against itself, or against the fastest and not the decider; the charge capped at eight jobs; the digest's start value.
+- **Rare enough not to show in two runs** (the tests written for them noticed them on the login node, not on the 32-core node): the start latency of a backend taken for a queue; the concurrency never learned, or assumed before a job waited; a QPU judged by four first jobs only; looking again before the QPU a task was left for may submit; the submit interval not counted.
+- **Not tested**: idle time not spent; the idle rule paying for slower jobs too; a task that costs more not counted as come later; a whole shared job paid with one idle time; no floor at half the variation; one job alone making a QPU slower; a measuring job counted as any; first jobs only and no job time; a failed first job's circuit kept; a gap in the table not closed; no wake-up of the QPU a task is left for, or when a QPU goes down; no look after the last look takes nothing; no look later when a submission is too early.
+
+The reviewers planted faults of their own: of the fifth review's 34 that apply to copy 8, 28 passed every test. Among them: all changes to the queue cost and to the concurrency estimate (two of which copy 9's new tests now notice), ignoring a submit interval, a busy QPU credited idle time again, the waiting clock left running after a QPU gives up, no wake-up from a look that takes nothing, no re-look floor, a silent last look, priorities ignored (no test uses priorities with several QPUs), failed first jobs counted as run, `qpu_give_up` waking nobody.
+
+### Sanitizers
+
+Copy 9, on histamine3 (Slurm job 68466), builds without MPI with GCC 12.4:
+
+- **Address and undefined behaviour** on every QPU and QAOA test but the adapters': 221 of 221 (61 of them of M12), no error. By hand, 30 runs with leaks counted (the bind and multi-QPU scenarios, the reviews' scenarios, the application): no error, and no leak with a frame in the files of the component.
+- **Threads**: the same 30 runs. None of the reports has a frame in the rule's own functions. The component's frames at the top of a report are in `qpu_bind` and `qpu_hand_off` (the task's device and load, written when a task is bound and handed off), as with `free` and before this milestone.
+- Every earlier copy went through the same job with the same outcome.
+
+### E14 on the mock
+
+On serotonin (Slurm job 68460), with copy 8. What copy 9 changed does not run here either: there is no interval, and every QPU has one place or, in E9's settings, as many slots as places, with mocks that start each job at once. E9's instance (16 blocks of 8 qubits, 1,024 jobs of 20 ms on average), the mocks' first job of a circuit 80 or 500 ms longer, job times of coefficient of variation 0, 1 and 2, 2 to 5 seeds; `any` (the rule that existed), `turn` (`-Q`) and `finish`. 49 of the 207 runs are those with a coefficient of variation of 2, in which the mock's sampling outlasted up to 3 of the 1,024 modelled jobs and ended them that much later, the same for every rule; they count. Seconds, medians over the seeds; the model's predictions were written before any run of the form measured (`checks/e14/predictions_mock.md`).
+
+| First job adds | QPUs | CV | any | turn | finish | model | first jobs: finish (model) | finish / any | finish / turn (model) |
+|---|---|---|---|---|---|---|---|---|---|
+| 80 ms | 2 | 0 | 12.83 | 11.63 | 11.91 | 11.84 | 41 (40) | 0.93 | 1.02 (1.02) |
+| 80 ms | 2 | 1 | 12.95 | 12.29 | 12.75 | 12.57 | 58 (55) | 0.98 | 1.05 (1.03) |
+| 80 ms | 2 | 2 | 13.11 | 13.03 | 13.02 | 12.95 | 61 (62) | 0.99 | 1.00 (1.01) |
+| 80 ms | 4 | 0 | 7.67 | 5.93 | 6.35 | 6.14 | 59 (48) | 0.83 | 1.07 (1.04) |
+| 80 ms | 4 | 1 | 7.76 | 6.53 | 6.63 | 6.68 | 71 (77) | 0.86 | 1.06 (1.06) |
+| 80 ms | 4 | 2 | 7.88 | 7.31 | 7.06 | 7.05 | 86 (79) | 0.90 | 1.01 (1.02) |
+| 80 ms | 8 | 0 | 5.07 | 5.85 | 3.61 | 3.46 | 74 (64) | 0.72 | 0.62 (0.60) |
+| 80 ms | 8 | 1 | 5.34 | 6.43 | 4.11 | 4.10 | 90 (91) | 0.76 | 0.63 (0.67) |
+| 80 ms | 8 | 2 | 5.77 | 7.09 | 4.55 | 4.78 | 91 (94) | 0.79 | 0.64 (0.71) |
+| 500 ms | 4 | 0 | 20.33 | 10.13 | 13.03 | 11.30 | 58 (46) | 0.64 | 1.29 (1.12) |
+| 500 ms | 4 | 1 | 21.27 | 10.34 | 13.07 | 13.35 | 57 (63) | 0.62 | 1.26 (1.29) |
+| 500 ms | 8 | 0 | 20.59 | 10.07 | 7.00 | 7.46 | 53 (55) | 0.34 | 0.70 (0.75) |
+| 500 ms | 8 | 1 | 22.10 | 10.34 | 9.74 | 9.45 | 74 (70) | 0.44 | 0.94 (0.93) |
+
+- **Against `any`**, `finish` is faster everywhere: by 1 to 28% with a first job of 80 ms, by 36 to 66% with one of 500 ms.
+- **Against `turn`** it is faster on 8 QPUs (by 6 to 38%) and slower on 2 and 4: by up to 7% with a first job of 80 ms, by 26 to 29% with one of 500 ms on 4 QPUs. Run by run, 12 of 47 runs are more than 5% slower than the better of the two. The model had predicted those losses, the 500 ms ones as 12 to 29%.
+- **The model** is within 5% of the measured times in 11 of the 13 rows; the two 500 ms rows at a coefficient of variation of 0 are 15% and 6% off (13.03 against 11.30, 7.00 against 7.46).
+- **Told** what a job and a first job take, the QPUs give the same times within 2%.
+- **No first job** (E9's settings: 4 QPUs of one place, 2 and 4 QPUs of two places, CV 0, 1 and 2, 3 seeds): `finish` / `any` between 0.976 and 1.007 in all 27 pairs, median 1.000.
+
+### E14 on GPU-simulated QPUs
+
+As E13's parts B and C, on guyot's eight A100 (Slurm jobs 68461-68464, each under 10 minutes), with copy 8. **Copy 8's runs stand for copy 9**: what copy 9 changed runs only with a submission interval or with more than one place a QPU, and E14 has neither. Seconds; "first run": the application against adapters that had compiled nothing; "rerun": the median of the two runs after it against the same adapters. `any` and `turn` are E13's measurements; `free` was run again as the control: within 2% of E13's `any` at 28 qubits, within 8% at 24.
+
+| Qubits | QPUs | free: first run | rerun | turn (E13): first run | finish: first run | rerun | first jobs, finish / free | finish / the better of any and turn, first run |
+|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | 28.73 | 21.75 | 25.83 | 27.14 | 22.54 | 60 / 78 | 1.05 |
+| 28 | 3 | 21.58 | 14.47 | 23.41 | 18.58 | 15.93 | 68 / 117 | 0.86 |
+| 28 | 4 | 18.27 | 10.88 | 13.40 | 14.37 | 12.79 | 74 / 156 | 1.07 |
+| 28 | 6 | 14.84 | 7.31 | 13.15 | 10.51 | 9.66 | 88 / 232 | 0.80 |
+| 28 | 8 | 13.76 | 5.67 | 13.34 | 8.97 | 8.65 | 102 / 299 | 0.67 |
+| 24 | 2 | 9.14 | 3.01 | 6.41 | 7.89 | 3.69 | 59 / 76 | 1.23 |
+| 24 | 4 | 8.11 | 1.56 | 3.53 | 4.66 | 3.28 | 70 / 152 | 1.32 |
+| 24 | 8 | 8.13 | 1.53 | 3.63 | 3.74 | 4.04 | 85 / 265 | 1.03 |
+
+(Start 0. Start 1 gives the same within 4%: `exp_qpu/tables/e14.md`.)
+
+- **The first run** is shorter than with `free` at every point, by 6 to 58% (both starts), with 22 to 68% fewer first jobs. Against naming a QPU per block (`turn`), it is shorter at 3, 6 and 8 QPUs at 28 qubits, and longer at 2 and 4 QPUs (5-7% at 28 qubits, 23-32% at 24 qubits, where a first job is 24 jobs long).
+- **The rerun is where it loses**: up to 3x `free`'s. The rule knows only the circuits this process ran. An application run again against adapters that still hold the circuits of the run before places them anew, and compiles many again (the reruns' first jobs are not counted above, but their times say it). `free` puts every circuit on every QPU in its first run, and its reruns compile nothing.
+- **The weight of a first job** (0.5, 1, 2) and QPUs told what a job and a first job take change the first run at 28 qubits on 8 QPUs by less than 3%. At 24 qubits on 4 QPUs a weight of 2 gives 3.83 s and a weight of 0.5 gives 5.76, against 4.66; told, 4.66.
+- **A slower QPU in the pool** (part C, 12 qubits, warm runs only): with QPUs 10.9 times slower the slow ones get 4 to 20 jobs in 1,024, and the time is within 3% of the fast ones alone with `finish`, but for 4 fast and 4 slow: 1.29 times. These are reruns, so the fast ones alone with `finish` are themselves slower than E13's `any` (1.15 s against 0.62 with 7 fast QPUs).
+
+### The acceptance criteria of section 10.8
+
+| Criterion | Result |
+|---|---|
+| The whole suite as before with the default | **Met**: copy 9, 445 of 445 in Debug and in Release |
+| With `finish` and no first delay, E9's settings on the mock within 1% of `free` | **Met**: 27 pairs between 0.976 and 1.007, none above 1.01 |
+| At 28 qubits on 8 GPU-simulated QPUs the first run takes 9.5 s or less | **Met**: 8.97 s (start 0) and 9.04 s (start 1); 13.6 s with `free`. The model said 7.76 |
+| At no number of QPUs is the first run more than 5% slower than the better of `any` and `turn` | **Failed**: 1.05 at 28 qubits and 2 QPUs (start 0), 1.07 and 1.10 at 4 QPUs, 1.23 and 1.32 at 24 qubits on 2 and 4 QPUs |
+| The rerun is within 15% of `any` | **Failed**: within 15% at 28 qubits on 2 and 3 QPUs, and on 4 with start 1 (1.13); 1.17 to 1.49 otherwise at 28 qubits on 4 to 8 QPUs; 1.20 to 2.97 at 24 qubits |
+| With QPUs 10.7 times slower in the pool, within 5% of the fast ones alone | **Failed** for 4 fast and 4 slow QPUs (1.29); met for 2 + 1, 4 + 1 and 7 + 1 |
+
+### Against the predictions
+
+The predictions for the GPUs were written with the model of the fourth form before any run of it (`checks/e14/predictions_gpu.md`); the fifth form is the same rule for the model, which has one place a QPU. The model knows what a job and a first job take from the start, where the QPUs learn it. The measured first runs at 28 qubits were 2 to 16% longer than the model's (8.97 against 7.76 at 8 QPUs), at 24 qubits 29 to 74% longer: with jobs of 5.9 ms and first jobs of 141 ms, what the QPUs pay to learn is a large part of the run. The first jobs were from 5 fewer to 18 more than the model's at 28 qubits, and 15 to 31 more at 24. The model has no reruns of the kind measured here (its rerun knows where the circuits are), so it did not see that loss coming.
+
+### Departures from the plan
+
+- **The rule** is not the one of section 10.8, which the first review found wanting; the five forms are in the table above.
+- **More than the plan's files**: `qpu_test_common.c` and `.h` (`qpu_test_allow_attempts()`); the application's `-L` log (two more columns); no counters in `device_qpu.h`, which the plan named, but in `device_qpu_internal.h`'s statistics.
+- **Parameters**: `device_qpu_bind_job` and `device_qpu_bind_first`, and `job=`, `first=`, `first_delay=` in an entry, which the plan did not name.
+- **`circuits_kept`** is 4096, not 256.
+- **E14's GPU part** ran in four jobs, not two (each under 10 minutes), on the last copy but one; the mock part on the same copy.
+- **The predictions** were written again before the runs of each form that ran E14, and the earlier ones kept (`checks/e14/predictions_*_*form.md`); only the fourth form's model was measured against.
+
+### What is open
+
+- **The rerun.** A rule that knows only what its process compiled cannot use what adapters that outlive it compiled. Telling the component what an adapter already holds (the adapter knows it) would be a change to the adapter protocol of M4a.
+- **2 and 4 QPUs**, where naming a QPU per block is better by 5 to 32%: the rule leaves a task for the QPU that has its circuit for as long as a first job takes, and with few QPUs that wait is often paid.
+- **The fifth review's other findings**, not fixed: a slow QPU wakes at each task's due time and each look that takes nothing wakes the QPUs it left tasks for twice (3 times `free`'s waits in one case, no spin); the concurrency estimate never goes down; most of the planted faults above pass every test.
+- **The look cost**: about 11 us in a Release build for a look that goes past the first task (12 QPUs, one 20 times faster; measured by the fourth review), under the lock of the pool.
+- **Not tried**: priorities with several QPUs in a timed run, more than 8 QPUs on a rank, several ranks beyond the tests, ASan and TSan by the reviewers (the jobs here ran them), a real backend.
+- **Whether `finish` should become the default**: no, on these measurements.
 
 ---
 
@@ -4501,6 +4655,94 @@ After the pilot, a width or a number of jobs is changed if a run would take more
 - **Could:** on eight GPU-simulated QPUs the application's time is the schedule's, to a measured margin, when a job is tens of milliseconds or more; where that stops holding as jobs get short; what the numbering of QPUs costs a rule that names them; what first jobs cost a rule that does not; whether a slower QPU in the pool pays.
 - **Could not:** anything about devices, about more than one node, or about another application. Job times here are constant, so nothing is added to what E3 says about variation.
 - **It may point at two things the binding rule does not know**: where a circuit is already compiled, and how fast a QPU is. Neither is built here; each would be a proposal of its own.
+
+## 10.8 M12: binding by the expected end of a job (plan)
+
+Written on 2026-11-28, on "Write the plan", after E13 (section 9.11). Source references are to `5b32157c7`. **Built on 2026-11-29 with departures, the rule among them: section 9.12.** The rule below is the plan's; the one built is described there.
+
+**What it is for.** The rule of section 10.3 gives a task to any QPU of its rank that has a free place (`waiting_next()`, `parsec/mca/device/qpu/device_qpu_progress.c:438`). E13 measured what that rule does not know:
+
+- **Where a circuit is compiled.** On 8 GPU-simulated QPUs at 28 qubits it makes 285 to 293 first jobs where 39 are needed, and the run takes 13.5 s where a run with every circuit compiled takes 5.8 s.
+- **How fast a QPU is.** Four QPUs that are 10.7 times slower, added to four fast ones, almost double the time.
+
+M12 gives the component a second rule, chosen by a parameter, that knows both. The rule that exists stays the default, and its code path stays as it is.
+
+### The rule
+
+A QPU with a free place walks the tasks that wait for its rank, in their order (priority, then arrival), and takes the first one for which one of these holds:
+
+1. **Its circuit is on this QPU**: a job with it ended well here, or is in flight here. And a job here is expected to end no later than the task's turn would on any other QPU.
+2. **Its circuit is on no QPU.** And a first job here is expected to end no later than the task's turn would on any other QPU.
+
+When neither holds for any task: the first task whose circuit is on other QPUs only, if a first job here is expected to end before its turn on every one of them. When that holds for none either, the QPU takes nothing now.
+
+- **The turn of a task on another QPU** is when that QPU is expected to have a free place, plus one of its jobs for each task before this one in the walk that is expected to go to it, plus the job itself there, with a first job if the circuit is not there.
+- **What a QPU is expected to need** are two moving averages the component keeps for it: the time of a job whose circuit was there, and what a job adds whose circuit was not. A QPU has one average of its jobs today (`qpu_note_latency()`, `device_qpu_progress.c:551`). Both can be given in the list of QPUs, for the time before anything is measured.
+- **A circuit** is a 64-bit digest of its bytes, which the adapter client computes already (`parsec_qpu_adapter_circuit_id()`, `device_qpu_backend_adapter.c:190`). A QPU keeps the digests of the circuits it ran, 256 of them by default, the oldest dropped.
+- **Tasks that name their QPU are not touched**, and a QPU that is down has no circuit for this purpose.
+- **With QPUs alike and no first job, this is the rule that exists**: every comparison is won by the QPU that is free.
+
+So a task waits for the QPU that has its circuit while that is the faster way, and goes elsewhere when the queue there is longer than a first job. A slower QPU takes a task only when the faster ones are so far behind that it finishes first.
+
+### What the model says it gives
+
+The rule is in `exp_qpu/model_multi.py` (`bind='finish'`). Its inputs are E13's: the job times, what a first job adds, and the circuit of every update. `exp_qpu/checks/bind_plan/predict_bind.py` and its output there. Seconds; "rerun" is E13's warm run, the application again against the same adapters.
+
+| Qubits | QPUs | any, measured: first run | rerun | turn, measured: first run | rerun | M12, model: first run | rerun | First jobs: any, measured | M12, model |
+|---|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | 28.7 | 21.7 | 25.8 | 22.0 | 25.1 | 21.4 | 78 | 47 |
+| 28 | 3 | 21.6 | 14.4 | 23.2 | 17.9 | 17.3 | 14.6 | 117 | 54 |
+| 28 | 4 | 17.8 | 10.9 | 13.4 | 11.0 | 13.4 | 11.0 | 145 to 154 | 56 |
+| 28 | 6 | 14.6 | 7.3 | 13.3 | 10.3 | 9.3 | 7.5 | 228 to 232 | 64 |
+| 28 | 8 | 13.5 | 5.8 | 13.3 | 10.8 | 7.7 | 6.0 | 285 to 293 | 80 |
+| 24 | 2 | 9.1 | 3.07 | 6.4 | 3.03 | 6.0 | 3.02 | 76 | 39 |
+| 24 | 4 | 8.1 | 1.50 | 3.5 | 1.53 | 3.5 | 1.79 | 152 | 46 |
+| 24 | 8 | 8.8 | 1.89, 0.83 | 3.6 | 1.48 | 2.4 | 0.78 | 280 | 84 |
+| 30 | 2 | 27.8 | 22.1 | 25.2 | 22.1 | 25.3 | 22.7 | 60 | 33 |
+| 30 | 4 | 16.7 | 11.2 | 12.9 | 11.3 | 12.9 | 11.8 | 117 | 37 |
+| 30 | 8 | 10.0 | 6.6, 6.1 | 12.7 | 11.1 | 7.5 | 6.1 | 174 | 78 |
+
+- **The first run:** as fast as the better of the two rules that exist at 2 and 4 QPUs, and 20 to 42% faster at 3, 6 and 8 QPUs at 28 qubits (35% at 24 qubits and 8 QPUs, 25% at 30).
+- **These are the model's numbers, and likely low.** For the rules that exist, its first runs at 28 qubits were 3 to 28% under the measurement for `any` and 3 to 9% under for `turn` (section 9.11). The first jobs are the firmer prediction.
+- **The rerun costs something**, against the model's own rerun of `any`: up to 5% up to 6 QPUs at 28 qubits, 12% at 8, 19% at 24 qubits on 4 QPUs, and 4 to 9% at 30 qubits. The circuits stay where the first run left them, a few more on one QPU than on another, and a QPU that could take one over stands idle while a first job would not pay. An application runs once: the first run is its run.
+- **A slower QPU** (E13's part C, 12 qubits, with the job times its own runs on one QPU gave: 4.7 and 10.9 times slower, where the pilot had 4.5 and 10.7). With QPUs 10.9 times slower the model gives them no job, and the time of the fast ones alone, in the four settings. The rule that exists took 0.99 to 1.93 times that, measured. With QPUs 4.7 times slower: 1 to 7% faster than the fast ones alone.
+- **No first job, QPUs alike** (the mock of E9): the same time as the rule that exists when every job takes the same time, and within 1.3% when job times vary with a coefficient of variation of 1 and 2.
+- **How much a first job weighs in the comparisons** changes the outcome: at 28 qubits and 8 QPUs the model gives 9.2, 7.9, 7.7 and 8.9 s for the first run with a weight of 0, 0.5, 1 and 2. So the weight is a parameter, and E14 below runs it at 0.5, 1 and 2.
+
+### Alternatives
+
+| Way | For it | Against it |
+|---|---|---|
+| The application gives a block one circuit, with its fields as parameters | Removes most first jobs at the source: 16 circuits and not 29 to 39 | It is this application's fix. A workload whose circuits do change pays as before, and it does nothing about a slower QPU. It can be done as well, on its own |
+| The application names a set of QPUs for a block | Simple, and E13's part D shows two QPUs per block to be enough there | The application has to know the QPUs and balance them. `turn` is that with a set of one, and lost half its QPUs to an accident of numbering |
+| A fixed time a task waits for the QPU that has its circuit | No estimates | The time has to be set per workload; and what matters is how long the wait still is, not how long it has been |
+| The rule above | Needs nothing from the application; covers the slower QPU with the same comparison | Estimates that can be wrong; a QPU may stand idle on purpose |
+
+### The milestone
+
+| Item | Description |
+|---|---|
+| Objective | A second binding rule in the QPU component, `device_qpu_bind = finish`, as above. `free`, the rule that exists, stays the default. The mock can make the first job of a circuit on a QPU take longer, so that the rule is tested and measured without CUDA-Q |
+| Files | Edited: `device_qpu_progress.c` (the walk in `waiting_next()`, the two averages, when a QPU that took nothing looks again); `device_qpu_internal.h` (the digest of a task's circuit, a QPU's table of circuits); `device_qpu_component.c` and `device_qpu_list.c` (the parameters; `job=` and `first=` in an entry of the list); `device_qpu_circuit.c` (the digest, moved from the adapter client); `device_qpu_backend_mock.c` (`device_qpu_mock_first_delay`); `device_qpu.h` (counters); `tools/qpu/README.md`. New: tests in `tests/runtime/qpu` and `tests/apps/qaoa`. Nothing outside the component, its tests and the README |
+| Parameters | `device_qpu_bind` (`free` or `finish`); `device_qpu_bind_first_weight` (1); `device_qpu_circuits_kept` (256); `device_qpu_mock_first_delay` |
+| Dependencies | M9, the pool of a rank and its QPUs. M4a for the digest. E13's harness for E14 |
+| Difficulty | Medium. The walk is short. What is hard is that a QPU may now stand idle while a task waits, on purpose: every place that assumes it does not has to be found, and the QPU has to look again at the right moments |
+| Risks | A QPU that took nothing is not woken when it should be, and a run hangs: it looks again whenever a job ends on its rank, a task arrives or a QPU changes state, and no later than the QPU it waits for is expected to be free. A job that overruns holds the tasks that wait for its QPU, until the QPU is taken for down as today. The averages are wrong for a circuit much larger or smaller than the others. A task is overtaken by later ones while it waits for its QPU. An adapter drops a compiled circuit and the component does not know. The rule with tasks that share a job (`max_batch` above one) and with several places per QPU |
+| Tests | With the mock, in every build. No first delay: the application and the chains give the reference's result with `finish`, and no QPU ever takes nothing while a task waits. With a first delay: fewer first jobs than with `free`, by the mock's own count; a QPU takes over when the queue of another is longer than a first job; a QPU 10 times slower gets no job beside fast ones with short queues; the QPU that has a circuit goes down and the tasks move; tasks that name a QPU are as before; two ranks. The application with `finish`: final states equal to the reference. Every existing test unchanged, since the default is. The thread sanitizer on the new paths, a pass of deliberate bugs, and an independent review, as for M4a and M11a |
+| Acceptance criteria | The whole suite as before with the default. With `finish` and no first delay, E9's settings on the mock within 1% of `free`. E14, below: at 28 qubits on 8 GPU-simulated QPUs the first run takes 9.5 s or less (13.5 s today; the model says 7.7); at no number of QPUs is the first run more than 5% slower than the better of `any` and `turn`; the rerun is within 15% of `any`; with QPUs 10.7 times slower in the pool the run is within 5% of the fast ones alone. A criterion that fails is reported as failed, with the measurement |
+
+### E14: the measurement
+
+- **On the mock, on CPUs** (an exclusive node, about 20 minutes): E9's instance with a first delay, job times of coefficient of variation 0, 1 and 2, the three rules. It is where varying job times meet first jobs, which GPUs cannot show.
+- **On guyot's eight A100, about 45 minutes in two jobs of at most 30**: E13's part B at 28 qubits (2, 3, 4, 6 and 8 QPUs) and at 24 qubits (2, 4, 8) with `free` and `finish`, two starts, a first run and two reruns each; the weight at 0.5 and 2 at two of those points; E13's part C with `finish`. E13's own numbers for `any` and `turn` are the comparison, with `free` run again as the control.
+- **Predictions first**, as in E13: the table above is the prediction for the GPUs. For the mock it is written before the runs.
+
+### What is not in it
+
+- **The default does not change.** Whether `finish` should become it is a question for after E14.
+- **Moving a circuit off a slow QPU after it has cost enough there.** The rule compares one job at a time, so a circuit whose first job went to a slower QPU stays there while each next job is sooner done there than compiled elsewhere. The model shows no loss from it in E13's settings; a bound on it is a refinement.
+- **The application's one circuit per block**, the adapter's conversion of results, and compiling in the background: section 9.11 lists them, and each is its own proposal.
+- **Anything about quantum devices.** A device has no first job in this sense. What M12 gives it is the comparison of speeds, and no measurement here says what that is worth there.
 
 ## Sources for section 10
 
