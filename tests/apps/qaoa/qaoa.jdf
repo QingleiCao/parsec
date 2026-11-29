@@ -82,6 +82,7 @@ extern "C" %{
 #include "qaoa_core.h"
 #include "qaoa_data.h"
 #include "parsec/mca/device/qpu/device_qpu.h"
+#include "parsec/mca/device/qpu/device_qpu_internal.h"
 #include "parsec/sys/atomic.h"
 
 #include <stdio.h>
@@ -349,6 +350,11 @@ BODY [type=QPU]
     /* The key names the evaluation: the sequential reference gives its
      * sampler the same one, and so draws the same counts. */
     TRACE("QEXEC(%d, %d, %d, %d)", r, b, t, e);
+    if( NULL != qaoa_job_log ) {
+        /* Which circuit it is, for whoever reads the log: two jobs have the
+         * same one when this number is the same. */
+        JOB_RECORD(r, b, t, e)->circuit = parsec_qpu_circuit_digest((const parsec_qpu_circuit_t*)C, NULL);
+    }
     return PARSEC_QPU_SUBMIT_ON((NULL != qpus) ? qpus[b] : PARSEC_QPU_ANY, C, TH, RES, cfg->shots, qaoa_key(r, b, t, e));
 }
 END
@@ -386,6 +392,7 @@ BODY
         rec->batch      = res->batch;
         rec->attempts   = res->attempts;
         rec->status     = res->status;
+        rec->qpu        = res->qpu;
         rec->done       = 1;
     }
 }

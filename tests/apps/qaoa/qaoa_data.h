@@ -126,10 +126,13 @@ void qaoa_taskpool_free(parsec_taskpool_t *tp);
 /** One job of the log: the timestamps of its result (nanoseconds on the
  *  monotonic clock of the rank that owns the QPU), and when its EVAL ran on
  *  the rank of its block. Indexed ((r K + b) T + t) 2 + e; done is 0 for a
- *  job whose EVAL ran on another rank. */
+ *  job whose EVAL ran on another rank. circuit is the number the QPU service
+ *  knows the circuit by, written by the quantum task: 0 when that ran on
+ *  another rank. qpu is the QPU that ran the job. */
 typedef struct qaoa_job_record_s {
     int64_t  t_hook, t_submit, t_start, t_end, t_retrieve, t_eval;
-    uint32_t batch, attempts, status, done;
+    uint64_t circuit;
+    uint32_t batch, attempts, status, done, qpu;
 } qaoa_job_record_t;
 
 /** One update of the log: when its BUILD began and its UPDATE ended, on the

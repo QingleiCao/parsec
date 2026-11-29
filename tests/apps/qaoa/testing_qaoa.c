@@ -374,14 +374,15 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         qaoa_taskpool_log(&jobs, &updates);
         snprintf(path, sizeof(path), "%s.%d.jobs", log_prefix, rank);
         if( (NULL != jobs) && (NULL != (file = fopen(path, "w"))) ) {
-            fprintf(file, "# r b t e t_hook t_submit t_start t_end t_retrieve t_eval batch attempts status (ns, the run began at %lld)\n",
-                    (long long)t0);
+            fprintf(file, "# r b t e t_hook t_submit t_start t_end t_retrieve t_eval batch attempts status qpu circuit "
+                    "(ns, the run began at %lld)\n", (long long)t0);
             for( int r = 0; r < R; r++ ) for( int b = 0; b < K; b++ ) for( int t = 0; t < T; t++ ) for( int e = 0; e < 2; e++ ) {
                 const qaoa_job_record_t *j = &jobs[(((size_t)r * K + b) * T + t) * 2 + e];
                 if( !j->done ) continue;
-                fprintf(file, "%d %d %d %d %lld %lld %lld %lld %lld %lld %u %u %u\n", r, b, t, e,
+                fprintf(file, "%d %d %d %d %lld %lld %lld %lld %lld %lld %u %u %u %u %016llx\n", r, b, t, e,
                         (long long)j->t_hook, (long long)j->t_submit, (long long)j->t_start, (long long)j->t_end,
-                        (long long)j->t_retrieve, (long long)j->t_eval, j->batch, j->attempts, j->status);
+                        (long long)j->t_retrieve, (long long)j->t_eval, j->batch, j->attempts, j->status, j->qpu,
+                        (unsigned long long)j->circuit);
             }
             fclose(file);
         } else {
