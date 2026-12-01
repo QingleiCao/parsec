@@ -4238,6 +4238,172 @@ The model's reruns (it knows where the circuits are and what a first job takes) 
 - **M12's first-run losses at 2 and 4 QPUs**, and its other open points (section 9.12): not touched.
 - **Not tried**: more than eight QPUs, several ranks with `held`, an adapter shared by several applications at once, a real backend.
 
+## 9.14 M14: one circuit per block (2026-12-01)
+
+Approved with "Approve, start M14", on the plan of section 10.10. Built on `50637c5dc`; nothing of it is committed. Only the QAOA application (`tests/apps/qaoa`) and its part of `tools/qpu/README.md` change: nothing in `parsec/`, the protocol or the adapter programs. The mock, and the CUDA-Q adapter program with its GPU simulator on guyot for E16: no provider was contacted, and nothing in the change can reach a quantum device.
+
+**A block keeps one circuit for the whole run, and the final states are those of before, bit for bit. Every cold run is shorter, whatever the rule; `finish` is not yet as good as the plan said.** Every run of E16 had 16 circuits for 16 blocks, where the circuits of before made 38 or 39 (32 on the mock). On guyot's GPU-simulated QPUs every first run against new adapters is 9 to 37% shorter at 28 qubits and 32 to 51% at 24; on the mock every run is 5 to 46% shorter. Two of E16's four criteria are met, and two fail, both with M12's rule (`finish`): at 24 qubits on 2 and 4 QPUs its first run is 12 and 28% behind `turn`'s, and at 28 qubits on 8 QPUs its runs against used adapters are 9% behind `any`'s. In both, `finish` compiled a circuit on fewer QPUs than `any` and moved tasks that had waited to QPUs that did not hold their circuit, each move a first job.
+
+### What exists now
+
+- **The circuit** (`qaoa_circuit_build`, `tests/apps/qaoa/qaoa_core.c`): for each layer, a rotation `RZ` with coefficient 1 on every qubit of the block that has an edge to another block (the *boundary*), field 0 or not, each with a parameter of its own: after the 2·p parameters of γ and β, those of layer 1 in increasing qubit order, then layer 2, and so on. The bytes of a block's circuit depend on the block and the number of layers only.
+- **The parameters of a job** (`qaoa_job_params`): γ, β, and per layer and boundary qubit (−2·h) × γ, the product the sampler formed before. It is given the room it may fill and refuses, writing nothing, what does not fit. `qaoa_job_params_max` and `QAOA_MAX_JOB_PARAMS` (4 · (2 + 64) = 264) size the buffers; `qaoa_boundary_qubits` counts a block's boundary.
+- **The local problem** carries its boundary as a 64-bit mask: its header is 192 bytes, not 184 (section 9.3 gives the size of before).
+- **The task graph** (`qaoa.jdf`): `STEP` reads `P`, on its own rank; `BUILD` and `STEP` write the parameters of the two jobs of a step into their `THETA` buffers, whose size (`theta_room`, a new global) they are given, and fail their task when the parameters do not fit. `BUILD` records the digest of the circuit of every update that evaluates something (`qaoa_taskpool_circuits`).
+- **The reference** (`qaoa_seq.c`) and **the MPI baseline** (`qaoa_mpi.c`) make the same circuits and parameters with the same functions; the reference records the digest of each update's circuit.
+- **`-N`** in `testing_qaoa`, `qaoa_reference` and `qaoa_mpi`: the circuits of before, the fields as numbers. Each program says at the end which it ran.
+- **What `testing_qaoa` checks** (unless `-c 0`): it runs the reference with both kinds of circuit, which have to end in the same states, cut, jobs and accepted updates, bit for bit, and to have run different circuits wherever a block has a boundary. After the run it puts together the circuits every rank recorded: every update that evaluated something has one, they are the reference's, and with the fields as parameters each block kept one. `distinct=` of the `-M` line is the run's number of different circuits, over all ranks.
+- **The math test** builds both kinds for every block of the fixed instances at 1 to 4 layers: the counts of operations and parameters; the same bytes for other neighbours; rotation by rotation the same angle, the same double, with rotations by 0 only in the new circuit (at even numbers of layers it puts a field of +0 and one of −0 on the boundary); the same state of the simulator, byte for byte; the same counts, all of them; and `qaoa_job_params` refusing one place less.
+- **Tests**: 4 new, `apps/qaoa/reference:numbers`, `apps/qaoa:numbers`, `apps/qaoa/mpi:numbers` (each fails if its program says it ran the fields as parameters) and `apps/qaoa:fields:zero` (a generated instance whose fields reach 0 and leave it, at 3 layers).
+- **`tools/qpu/README.md`**: one circuit per block and `-N`; the counts are the same with PaRSEC's sampler (the mock, the loopback adapter), and were in the review's replays with Aer and with CUDA-Q on the CPU; a simulator that groups the gates otherwise may differ in the last bits.
+
+### Copies, review, jobs
+
+| Copy | What | Its checks |
+|---|---|---|
+| 1 | As built from the plan | Clean in every configuration; 19 of 23 planted bugs noticed, the 4 others in the checks of `testing_qaoa`. **Independent review: no defect**; three gaps in the tests (the check of one circuit per block saw no change on the suite's instances, and passed with nothing recorded; "bit for bit" tested only through counts, which a parameter one ulp off leaves alone; no application test above 2 layers), one bound missing (the parameters of a job written before any check of their room), texts (the README's "the same either way" shown for CPU simulators only; `distinct=` was rank 0's; four smaller) |
+| 2 | The review's gaps, bound and texts; the run's circuits put together from all ranks and compared with the reference's; the references of both kinds compared circuit by circuit; the programs say which circuits they ran; the planted-bug and sanitizer jobs corrected | The jobs below; 29 of 30 planted bugs noticed |
+
+The working tree is copy 2 (`/home/qcao3/qpu_m14_tmp/src2`; `sha256` of its difference to `50637c5dc` in `parsec`, `tests` and `tools` starts `9c3aa1effc730e8b`). Scripts, status files and logs: `exp_qpu/checks/m14/` (`jobids`, the review in `review/`); E16's in `exp_qpu/checks/e16/`, its tables in `exp_qpu/tables/e16.md`.
+
+### Verification
+
+| What | Where | Result |
+|---|---|---|
+| Debug with `PARSEC_DEBUG_PARANOID` and MPI, both Pythons: the whole suite | histamine3, exclusive (Slurm job 69193, copy 2) | 468 of 468 |
+| Release, shared: the whole suite | same | 468 of 468 |
+| Release with profiling: every QPU and QAOA test | same | 301 of 301 |
+| The component off | same | configured, 168 tests |
+| The application's 70 tests, 20 times each, Debug and Release | same | no failure |
+| Every QPU and QAOA test 3 times, Debug | same | one failure in 903 runs, `runtime/qpu/termination:dynamic:mp:4`: below |
+| Copy 1: the same | serotonin (69140) | 467 of 467 in Debug and in Release, 300 of 300 with profiling; every repeat without a failure |
+
+The failure is the assertion of the four-counter termination detector, `tpm->state > PARSEC_TERMDET_FOURCOUNTER_NOT_READY` (`parsec/mca/termdet/fourcounter/termdet_fourcounter_module.c:596`): a message of the detector reached a rank that had not yet marked its taskpool ready. It is a race of the runtime, known since 2026-11-27 (this test failed on it about once in 100 runs beside other tests, and the detector's own test once in 2,037 runs on 4 ranks), in code M14 does not touch; a fix is in the fork's draft PR 34, not on this branch. It is not counted against M14.
+
+### Does a test notice
+
+30 deliberate bugs in the code of M14 (`exp_qpu/checks/m14/mutate_m14.py`: the circuit, the parameters, the task graph, the reference, the baseline, the sizes and the checks of `testing_qaoa`; five of them the review's), each built into a copy of copy 2 and run against every test of the application but the one through Aer, twice (methane, Slurm job 69195). **29 are noticed; 1 is not**: the check that a block kept one circuit, taken out. It is the only check of that in a run; the math test checks the same property of the circuit itself.
+
+On copy 1, 19 of 23 were noticed; of the 4 not noticed there (all in the checks of `testing_qaoa`), copy 2's tests notice 3: no circuit recorded, the references of both kinds made the same, and `-N` ignored. The review's parameter one ulp off is noticed by the math test alone, and a rotation left out where a field is 0 by the math test, `apps/qaoa:fields:zero` and the grids.
+
+### Sanitizers
+
+Copy 2, on serotonin (Slurm job 69194), builds without MPI with GCC 12.4:
+
+- **Address and undefined behaviour** on every QPU and QAOA test: 241 of 241 (43 of them the application's), no error. By hand, 11 runs with leaks counted (the application with both kinds of circuit, a grid, a grid with `finish` on three QPUs, 3 layers, the patience rule, tasks that share jobs, fields that reach 0; the reference with both kinds; the math test): no error. Each run of the application reports 16 to 24 leaks (stacks), all of memory allocated by the runtime for a task's new data (`parsec_arena_get_new_copy`, from `data_lookup_of_qaoa_*`), the same stacks as with M13 (copy 1's leaks compared with M13's runs); the only function of M14 in their stacks is the call of `run_one` that waits for the runtime.
+- **Threads**: the same 11 runs. The reports are in the runtime and its generated code (`complete_hook_of_*`, `release_deps_of_*`, termination detection), as before this milestone; no access in a function M14 wrote or changed.
+- **Copy 1's job** (histamine3, Slurm job 69141) read the leak reports from a log that AddressSanitizer did not write, so its count of 0 counted nothing, and it counted thread reports whose first four frames named a function of M14's list, which were the wait and the allocation of the taskpool, not accesses; copy 2's job reads the output and counts accesses only.
+- **Tasks that share jobs with two places at the backend** (`-C`, a run by hand of copy 1's job, which failed: no task shared a job): HEAD fails it the same way, 5 runs of 5 under AddressSanitizer, as copy 2 does. Tasks share a job only when more of them wait than there are places to submit to (`device_qpu_progress.c:1539-1553`), and with two places they did not. The tests of shared jobs give one place (`apps/qaoa:coalesce*`), as copy 2's run by hand does: passed.
+
+### E16 on GPU-simulated QPUs
+
+E14's part B on guyot's eight A100 (Slurm jobs 69143 and 69144, 14 and 3 minutes), with copy 1: each setting starts its adapters (CUDA-Q, GPU simulator) once, then a first run (cold) and two more (warm, the median). Copy 2 changes nothing that runs in these runs but the bound on a job's parameters (the runs give `-c 0`: no reference). Seconds; "before" is E13 (`any`, `turn`) and E14 (`finish`), the circuits of before; the model's are section 10.10's predictions (`checks/e16/predictions_gpu.md`), written before any run.
+
+| Qubits | QPUs | rule | before: cold | warm | first jobs | one per block: cold | warm | first jobs | model: cold | warm | cold / before | warm / before |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | any | 28.71 | 21.75 | 78 | 24.55 | 21.66 | 32 | 23.89 | 21.34 | 0.855 | 0.996 |
+| 28 | 2 | turn | 25.83 | 22.01 | 39 | 23.37 | 21.89 | 16 | 22.61 | 21.34 | 0.905 | 0.994 |
+| 28 | 2 | finish | 27.14 | 22.54 | 60 | 23.83 | 21.88 | 23 | 22.61 | 21.34 | 0.878 | 0.971 |
+| 28 | 3 | any | 21.55 | 14.44 | 117 | 17.51 | 14.51 | 48 | 16.80 | 14.26 | 0.812 | 1.005 |
+| 28 | 3 | turn | 23.41 | 18.80 | 39 | 19.92 | 18.54 | 16 | 18.54 | 18.76 | 0.851 | 0.986 |
+| 28 | 3 | finish | 18.58 | 15.93 | 68 | 16.64 | 14.55 | 34 | 16.28 | 14.26 | 0.895 | 0.913 |
+| 28 | 4 | any | 18.03 | 10.91 | 154 | 13.82 | 10.86 | 64 | 12.26 | 10.67 | 0.766 | 0.995 |
+| 28 | 4 | turn | 13.40 | 10.98 | 39 | 11.85 | 11.03 | 16 | 11.31 | 10.67 | 0.884 | 1.004 |
+| 28 | 4 | finish | 14.37 | 12.79 | 74 | 12.40 | 10.99 | 29 | 11.31 | 10.67 | 0.863 | 0.860 |
+| 28 | 6 | any | 14.48 | 7.37 | 228 | 10.31 | 7.28 | 96 | 9.67 | 7.13 | 0.712 | 0.988 |
+| 28 | 6 | turn | 13.15 | 10.42 | 39 | 10.68 | 10.01 | 16 | 10.31 | 10.84 | 0.812 | 0.961 |
+| 28 | 6 | finish | 10.51 | 9.66 | 88 | 8.82 | 7.37 | 39 | 8.64 | 7.21 | 0.839 | 0.763 |
+| 28 | 8 | any | 13.64 | 5.82 | 293 | 8.65 | 5.48 | 128 | 7.72 | 5.34 | 0.634 | 0.941 |
+| 28 | 8 | turn | 13.34 | 10.78 | 39 | 11.58 | 10.76 | 16 | 11.06 | 10.42 | 0.868 | 0.998 |
+| 28 | 8 | finish | 8.97 | 8.65 | 102 | 6.98 | 6.34 | 28 | 5.65 | 5.34 | 0.778 | 0.734 |
+| 24 | 2 | any | 9.09 | 3.07 | 76 | 5.63 | 2.96 | 32 | 5.26 | 3.01 | 0.619 | 0.965 |
+| 24 | 2 | turn | 6.41 | 3.03 | 38 | 4.38 | 3.08 | 16 | 4.14 | 3.01 | 0.683 | 1.016 |
+| 24 | 2 | finish | 7.89 | 3.69 | 59 | 4.88 | 2.93 | 24 | 4.14 | 3.01 | 0.619 | 0.793 |
+| 24 | 4 | any | 8.11 | 1.50 | 152 | 4.25 | 1.49 | 64 | 2.91 | 1.51 | 0.524 | 0.995 |
+| 24 | 4 | turn | 3.53 | 1.53 | 38 | 2.28 | 1.57 | 16 | 2.07 | 1.51 | 0.647 | 1.030 |
+| 24 | 4 | finish | 4.66 | 3.28 | 70 | 2.92 | 1.56 | 30 | 2.07 | 1.51 | 0.626 | 0.476 |
+| 24 | 8 | any | 8.82 | 1.36 | 280 | 4.33 | 0.77 | 128 | 3.10 | 0.75 | 0.491 | 0.569 |
+| 24 | 8 | turn | 3.63 | 1.48 | 38 | 2.30 | 1.48 | 16 | 2.03 | 1.47 | 0.634 | 0.998 |
+| 24 | 8 | finish | 3.74 | 4.04 | 85 | 2.21 | 0.83 | 44 | 1.03 | 0.75 | 0.591 | 0.205 |
+
+- **Circuits**: 16 in every run. **First jobs** of a first run: 16 with `turn`, as many as circuits; with `any` the circuits times the QPUs (32 to 128); with `finish` 23 to 44.
+- **The control** (the circuits of before, `-N`, in the same build and job, 28 qubits on 8 QPUs): `any` 13.22 s cold and 5.81 warm, 288 first jobs, 39 circuits; `finish` 9.02 and 5.86, 106 first jobs, 39 circuits. The cold runs are within 3% of E13's and E14's (13.64; 8.97), and `finish`'s warm runs near M13's in E15 (5.95).
+- **Warm runs** made no first job but with `finish`: 0 to 2 each at 28 qubits on 2 to 6 QPUs, and 10 and 16 at 28 qubits on 8 QPUs (6.11 and 6.58 s, against 5.48 for `any`, whose first run had compiled every circuit on every QPU).
+
+### E16 on the mock
+
+E14's mock instance (16 blocks of 8 qubits, 1,024 jobs of 20 ms on average), first jobs 80 or 500 ms longer, one circuit per block against the circuits of before (`-N`) in the same build (serotonin, Slurm job 69145, copy 1, 120 runs, all passed). Seconds, the median of two seeds of the job times.
+
+| First job adds | QPUs | CV | rule | before: time | circuits | one per block: time | circuits | one per block / before | model: before | one per block | ratio |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 80 ms | 2 | 0 | any | 12.83 | 32 | 11.54 | 16 | 0.900 | 12.80 | 11.52 | 0.900 |
+| 80 ms | 2 | 0 | turn | 11.63 | 32 | 10.91 | 16 | 0.938 | 11.60 | 10.88 | 0.938 |
+| 80 ms | 2 | 0 | finish | 11.99 | 32 | 11.07 | 16 | 0.923 | 11.84 | 10.88 | 0.919 |
+| 80 ms | 2 | 1 | any | 12.90 | 32 | 11.62 | 16 | 0.901 | 12.88 | 11.60 | 0.901 |
+| 80 ms | 2 | 1 | turn | 12.10 | 32 | 11.52 | 16 | 0.952 | 12.08 | 11.48 | 0.950 |
+| 80 ms | 2 | 1 | finish | 12.70 | 32 | 11.58 | 16 | 0.912 | 12.53 | 11.58 | 0.924 |
+| 80 ms | 4 | 0 | any | 7.68 | 32 | 6.41 | 16 | 0.835 | 7.04 | 5.92 | 0.841 |
+| 80 ms | 4 | 0 | turn | 5.93 | 32 | 5.45 | 16 | 0.919 | 5.92 | 5.44 | 0.919 |
+| 80 ms | 4 | 0 | finish | 6.42 | 32 | 5.87 | 16 | 0.914 | 6.14 | 5.44 | 0.886 |
+| 80 ms | 4 | 1 | any | 7.72 | 32 | 6.46 | 16 | 0.836 | 7.73 | 6.45 | 0.835 |
+| 80 ms | 4 | 1 | turn | 6.46 | 32 | 6.16 | 16 | 0.954 | 6.41 | 6.08 | 0.948 |
+| 80 ms | 4 | 1 | finish | 6.72 | 32 | 5.97 | 16 | 0.889 | 6.70 | 6.02 | 0.898 |
+| 80 ms | 8 | 0 | any | 5.14 | 32 | 3.88 | 16 | 0.755 | 4.16 | 3.76 | 0.904 |
+| 80 ms | 8 | 0 | turn | 5.85 | 32 | 5.37 | 16 | 0.918 | 5.76 | 5.32 | 0.924 |
+| 80 ms | 8 | 0 | finish | 3.61 | 32 | 3.04 | 16 | 0.842 | 3.46 | 2.72 | 0.786 |
+| 80 ms | 8 | 1 | any | 5.31 | 32 | 4.06 | 16 | 0.764 | 5.40 | 4.04 | 0.748 |
+| 80 ms | 8 | 1 | turn | 6.43 | 32 | 6.09 | 16 | 0.947 | 6.27 | 5.86 | 0.934 |
+| 80 ms | 8 | 1 | finish | 4.01 | 32 | 3.62 | 16 | 0.903 | 4.08 | 3.63 | 0.890 |
+| 500 ms | 4 | 0 | any | 20.76 | 32 | 13.13 | 16 | 0.633 | 17.12 | 10.12 | 0.591 |
+| 500 ms | 4 | 0 | turn | 10.13 | 32 | 7.13 | 16 | 0.704 | 10.12 | 7.12 | 0.704 |
+| 500 ms | 4 | 0 | finish | 12.16 | 32 | 9.01 | 16 | 0.741 | 11.30 | 7.12 | 0.630 |
+| 500 ms | 4 | 1 | any | 21.22 | 32 | 13.18 | 16 | 0.621 | 21.22 | 13.17 | 0.621 |
+| 500 ms | 4 | 1 | turn | 10.35 | 32 | 7.84 | 16 | 0.758 | 10.33 | 7.76 | 0.751 |
+| 500 ms | 4 | 1 | finish | 13.17 | 32 | 9.05 | 16 | 0.687 | 13.35 | 9.43 | 0.707 |
+| 500 ms | 8 | 0 | any | 22.07 | 32 | 12.62 | 16 | 0.572 | 12.00 | 10.66 | 0.888 |
+| 500 ms | 8 | 0 | turn | 10.07 | 32 | 7.03 | 16 | 0.698 | 9.96 | 7.00 | 0.703 |
+| 500 ms | 8 | 0 | finish | 8.84 | 32 | 5.26 | 16 | 0.595 | 7.46 | 3.56 | 0.477 |
+| 500 ms | 8 | 1 | any | 21.84 | 32 | 11.78 | 16 | 0.540 | 20.16 | 12.02 | 0.598 |
+| 500 ms | 8 | 1 | turn | 10.29 | 32 | 7.77 | 16 | 0.755 | 10.19 | 7.54 | 0.740 |
+| 500 ms | 8 | 1 | finish | 9.96 | 32 | 7.32 | 16 | 0.736 | 9.45 | 7.81 | 0.824 |
+
+### The acceptance criteria of section 10.10
+
+| Criterion | Result |
+|---|---|
+| The whole suite as before | **Met**: copy 2, 468 of 468 in Debug and in Release, 301 of 301 with profiling; one failure in the repeats, the runtime's termination race (above) |
+| The same final states with the old and the new circuits, bit for bit | **Met**: every application test runs the reference both ways and compares them (and the run with the reference); `apps/qaoa:numbers` and the others run the application with the old circuits; the math test compares the angles, states and counts of both kinds |
+| E16: as many circuits as blocks in every run | **Met**: 16 in each of the 72 runs |
+| E16: every cold run at least 5% shorter than the same rule's with the circuits of before | **Met**: 0.634 to 0.905 at 28 qubits, 0.491 to 0.683 at 24 |
+| E16: `finish` no more than 5% slower than `turn` on the first run at 2 and 4 QPUs | **Failed** at 24 qubits: 1.115 on 2 QPUs, 1.278 on 4 (at 28 qubits 1.020 and 1.046) |
+| E16: warm runs within 5% of before (`finish`: of `any`'s) | **Failed** at 28 qubits on 8 QPUs with `finish`: 6.34 s against 5.82 (every other point within 5%, or shorter) |
+
+### Against the predictions
+
+- **The gain.** The model's ratio of one circuit per block to the circuits of before (both its own) is within 0.05 of the measured ratio (E16 against E13 and E14) at 20 of the 24 points. On 8 QPUs with `any` the measured gain is larger (0.634 against 0.792 at 28 qubits, 0.491 against 0.762 at 24): there the model was already well short of `any`'s first runs with the circuits of before (9.75 s against 13.64 measured at 28 qubits; 4.07 against 8.82 at 24). With `finish` at 24 qubits it is smaller on 8 QPUs (0.591 against 0.479) and larger on 2 (0.619 against 0.678).
+- **The times.** As in sections 9.12 and 9.13, the model is short of the measured first runs, by 2 to 19% at 28 qubits and 5 to 53% at 24, most with `finish` and on more QPUs: it knows from the start what a job and a first job take, and its `finish` compiles each circuit once at 2 and 4 QPUs (16 first jobs), where the measured runs made 23 to 30.
+- **The warm runs** are within 8% of the model's but two, both with `finish` on 8 QPUs: 11% over at 24 qubits, 19% over at 28. The model has no first job in a warm run; those runs made up to 16.
+- **The mock.** The measured ratio is within 0.05 of the model's at 23 of 30 settings. The others are on 8 QPUs with `any` and `finish`, and with `finish` on 4 QPUs with first jobs of 500 ms; with `any` on 8 QPUs the model's time of before is short by up to half (12.00 s against 22.07 at 500 ms and no spread of job times), so the measured gain is the larger.
+
+### Departures from the plan
+
+- **The plan's unit test** ("the angles of a job equal what the old circuit's coefficients give") was first written in a weaker form, the counts of 1,000 shots on at most 64 outcomes; a parameter one ulp off passed it (the review's planted bug). Copy 2 compares each rotation's angle as a double, the state of the simulator byte for byte, and the counts whole.
+- **The plan's application check** ("a run's distinct circuits are its blocks that ran a job") is not what is checked: two blocks of the same shape, as in a grid, can have the same circuit, so a run can have fewer circuits than blocks. `testing_qaoa` checks that each block kept one circuit and that the run's circuits are the reference's, update by update, and it prints how many differ.
+- **A bound on the parameters of a job** (`theta_room`; `qaoa_job_params` is given its room), not in the plan: without it, a difference between the rule that sizes the buffers and the one that fills them would have written past their end before anything noticed (the review).
+- **The local problem's header grows** to 192 bytes, for the boundary mask; the plan did not say.
+- **For the tests**: the three programs say which circuits they ran; `testing_qaoa` puts together the circuits of all ranks; the reference records its circuits.
+- **What is the same "bit for bit"** is narrower than the plan wrote: with PaRSEC's sampler it is checked; other simulators may differ in the last bits (the README says so).
+- **E16** ran on copy 1. Copy 2 changes nothing that runs in it but the bound.
+
+### What is open
+
+- **`finish` with few circuits.** It compiles a circuit on the QPU where a task of it first runs, and moves a task that waited for that QPU as long as a first job costs. With 16 circuits this cost it the first run at 24 qubits on 2 and 4 QPUs (24 and 30 first jobs against `turn`'s 16) and the warm runs at 28 qubits on 8 QPUs (10 and 16 first jobs where `any`, whose first run compiled every circuit on every QPU, makes none). No rule is best everywhere now: on the first run `turn` at 2 and 4 QPUs and `finish` at 3, 6 and 8; on the warm runs `any` (or within 1% of the best). M12's rule is not touched; changing it would be a plan of its own.
+- **The same numbers on the GPU simulator** were not compared: E16 runs without the reference (`-c 0`), and the review's replays were on CPUs.
+- **Several layers on GPUs**: not measured, as the plan said.
+- **The planted bug no test notices**, above.
+- **The four-counter detector's race** (`termination:dynamic:mp:4`), above: the runtime's, fixed outside this branch.
+- **Tasks that share jobs with two places at the backend** under AddressSanitizer share none, before M14 as with it (above).
+
 ---
 
 # 10. Design revision: several QPUs, NVQLink, Qiskit (2026-11-26)
@@ -4949,7 +5115,88 @@ The model of the schedule has had this all along: its rerun knows where the firs
 - **An adapter started again** keeps nothing, as now: what it compiled is gone, and the table says so.
 - **A provider's compiling** (M4b): whether a provider keeps transpiled circuits behind its API, and would say, is unknown; `held` is the adapter's own.
 - **M12's losses at 2 and 4 QPUs on the first run**, and its untested paths (section 9.12): not touched.
-- **The application's one circuit per block**: its own proposal, and it would make this matter less.
+- **The application's one circuit per block**: its own proposal, and it would make this matter less: section 10.10 (M14) plans it.
+
+## 10.10 M14: one circuit per block (plan)
+
+Written on 2026-12-01, on "Write the plan", after M13 was committed and pushed (section 9.13). It was built on "Approve, start M14": section 9.14 has what was built, how it departs from this plan, and E16. Source references are to `50637c5dc`.
+
+**What it is for.** On the GPU-simulated QPUs the time a run loses is the first job of a circuit on a QPU, which CUDA-Q spends compiling it: 0.09 to 0.18 s, 2 to 25 jobs' worth (sections 9.11, 9.12). The application makes a new circuit at almost every update, so a run has 38 or 39 circuits for 16 blocks, and every rule pays for them: 285 to 293 first jobs on 8 QPUs with the rule that exists, 39 with blocks naming their QPU, 85 to 102 with M12's (E14, E15). M12's first-run losses at 2 and 4 QPUs, and the first jobs M13's reruns still make, come from the same cause. If a block kept one circuit for the whole run, a run would have 16, whatever rule binds the tasks. M14 changes the application, not the runtime.
+
+### Measured for this plan
+
+- **Why the circuit changes.** A block's circuit has two parameters per layer, γ and β (`tests/apps/qaoa/qaoa_core.c:188`). Its terms are the edges inside the block, which do not change, and one rotation per qubit for the field the neighbouring blocks put on it, `RZ` with γ as its parameter and −2·h as its coefficient (`:203-206`). The fields follow the neighbours' states, so the coefficients change from update to update, and with them the bytes of the circuit, which is what names it to a QPU. A field that is exactly 0 has no rotation at all (`:204`), so the shape changes too.
+- **How many.** In E15's first runs (the application's `-L` log, the digest of every job's circuit): 39 circuits at 28 qubits and 38 at 24, 1 to 4 per block, for 64 updates.
+- **The fields' qubits are few.** A qubit has a field only if it has an edge to another block. In E14's instances (`grid:16:28:14:2` and `grid:16:24:12:2`) a block has 3 to 7 such qubits, 86 and 85 in all (counted from the instance generator, `exp_qpu/checks/m14_plan`).
+- **The format takes it.** An operation's angle is its coefficient times one parameter (`parsec/mca/device/qpu/device_qpu.h:111-125`); the parameter's index is 16 bits wide. Both adapters and the component's OpenQASM 3 writer name inputs `p0`, `p1` and so on, as many as there are (`device_qpu_qasm.c:115`, `tools/qpu/parsec_qpu_adapter_cudaq.py:105`).
+- **But not a product of two parameters.** The angle of a field's rotation is −2·γ·h, and both γ and h change. So each such qubit gets a parameter of its own, whose value the host computes from γ and the field before the job is submitted.
+- **The same numbers, bit for bit.** The sampler computes coefficient × parameter, today (−2·h) × γ. With a coefficient of 1 and a parameter of (−2·h) × γ computed by the host, it computes 1 × that, the same double: floating-point multiplication is commutative and exact by 1. A field of 0 adds a rotation by 0, which leaves every probability as it was. So the counts, and the final states, should not change at all; the plan checks it rather than assumes it.
+- **A circuit's later jobs cost no compiling.** Within a run, the jobs of one circuit with other values of γ and β already reuse its compiled kernel on CUDA-Q (E13: only the first job of a circuit on a QPU is slower); the Qiskit adapter transpiles once per circuit (E11: reading and transpiling were 1.3 s of 1.5 s on `ring64`). More parameters per circuit do not change that.
+- **Where the angles are made.** `BUILD` and `STEP` write a job's angles (`tests/apps/qaoa/qaoa.jdf:296`, `:324`), sized for 2·p doubles (`qaoa_data.c:202`). `STEP` does not read the block's local problem, which holds the fields (`qaoa.jdf:303`). The sequential reference and the MPI baseline make the same circuits and angles (`qaoa_seq.c:91`, `:98`; `qaoa_mpi.c:359`, `:399`).
+
+### What it changes
+
+- **The circuit**: for each layer, a rotation `RZ` on every qubit that has an edge to another block, field 0 or not, each with a parameter of its own and coefficient 1, after the 2·p parameters of γ and β. Its bytes then depend on the block and the number of layers only.
+- **The angles of a job**: γ, β, and for each layer and each such qubit (−2·h) × γ, computed by one function of `qaoa_core.c` that the taskpool, the reference and the baseline share. `STEP` reads the block's local problem (`P`), on its own rank, to have the fields.
+- **The sizes**: the angles of a job take 2·p + p·(the most such qubits in a block) doubles.
+- **The old circuits stay**, behind an option of `testing_qaoa`, of the reference and of the baseline, so that one build can measure both. The new circuits are the default.
+- **Nothing in `parsec/`, the adapters or the protocol.**
+
+### What the model says it gives
+
+`exp_qpu/analysis/predict_m14.py` (output in `exp_qpu/checks/m14_plan/predictions_model.md`): E14's part B settings with E13's job and first-job times, the circuits of today (as E13 recorded them) against one per block. Seconds, cold (adapters that compiled nothing) and warm (a second run against them).
+
+| Qubits | QPUs | `any`: now, cold | one per block | `turn`: now | one per block | `finish`: now | one per block | `finish`, first jobs: now / one per block |
+|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | 27.55 | 23.89 | 24.76 | 22.61 | 25.17 | 22.61 | 48 / 16 |
+| 28 | 3 | 20.46 | 16.80 | 21.18 | 18.54 | 18.13 | 16.28 | 73 / 36 |
+| 28 | 4 | 15.69 | 12.26 | 12.74 | 11.31 | 13.41 | 11.31 | 63 / 16 |
+| 28 | 6 | 13.29 | 9.67 | 12.91 | 10.31 | 9.87 | 8.64 | 84 / 42 |
+| 28 | 8 | 9.75 | 7.72 | 12.49 | 11.06 | 7.76 | 5.65 | 84 / 16 |
+| 24 | 2 | 8.36 | 5.26 | 5.91 | 4.14 | 6.11 | 4.14 | 44 / 16 |
+| 24 | 4 | 5.44 | 2.91 | 3.16 | 2.07 | 3.47 | 2.07 | 53 / 16 |
+| 24 | 8 | 4.07 | 3.10 | 3.14 | 2.03 | 2.15 | 1.03 | 54 / 16 |
+
+- **Every cold run is shorter**: by 9 to 27% at 28 qubits and 24 to 52% at 24, whatever the rule.
+- **`finish` no longer loses to `turn`**: the same time at 2 and 4 QPUs, shorter at 3, 6 and 8. With today's circuits the model had `finish` 2 to 10% behind `turn` at 2 and 4 QPUs (measured: 4 to 32%).
+- **Warm runs do not change** for `any` and `turn` (within 1%); `finish`'s come down to `any`'s, by 1 to 7% (at 28 qubits on 6 and 8 QPUs 7.21 and 5.34 against 7.77 and 5.67 now).
+- **The model is short of the measured first runs**, by 2 to 16% at 28 qubits and 29 to 74% at 24 in E14 (section 9.12): it knows what a job and a first job take from the start. The ratios between today's circuits and one per block are what it says more firmly than the times.
+
+### Alternatives
+
+| Way | For it | Against it |
+|---|---|---|
+| The fields as parameters, their angles computed by the host (above) | The application alone; the same numbers bit for bit; one circuit per block | A job carries up to 9 parameters at one layer, where it carried 2 |
+| A product of two parameters in the circuit format (angle = c · p_a · p_b) | γ, β and the fields as they are; fewer values to send | A change to the format, its two readers and its writer, the sampler, and both adapter programs, for the same circuits |
+| The fields rounded to a few values | Fewer circuits, without parameters | Changes the results; still several circuits per block |
+| An adapter that compiles the shape of a circuit once and takes its numbers as inputs | No change to the application | The adapter would have to tell numbers that change from those that do not; it is the same change, made blind |
+| Nothing | No work | The first jobs of E13 to E15 stand |
+
+### The milestone
+
+| Item | Description |
+|---|---|
+| Objective | Every block of the QAOA application keeps one circuit for the whole run: its fields are parameters, their angles computed by the host. The same final states as before, bit for bit. The old circuits behind an option |
+| Files | `tests/apps/qaoa/qaoa_core.c` and `.h` (the circuit; the angles of a job), `qaoa_data.c` and `.h` (sizes), `qaoa.jdf` (`STEP` reads `P`; `BUILD` and `STEP` write the angles of a job), `qaoa_seq.c`, `qaoa_mpi.c`, `testing_qaoa.c` and `qaoa_reference.c` (the option, a count of circuits), `qaoa_math_test.c`, `Testings.cmake`; the application's part of `tools/qpu/README.md`. Nothing in `parsec/` or `tools/qpu/*.py` |
+| Parameters | None of the runtime. An option of the three programs for the old circuits |
+| Dependencies | M6 (the application), M8 (the reference and the baseline), E13's harness for E16 |
+| Difficulty | Small. What needs care: the order of the parameters, the same in the circuit and in the angles; a qubit whose field is 0 keeps its rotation; `STEP` gets `P` on its own rank; the patience rule, which skips a block's circuit, as before |
+| Risks | A floating-point difference where the argument above says there is none: the tests compare the final states with the old circuits' on every fixed instance and setting, bit for bit, before anything else. More parameters per job for the adapter programs (a few doubles) |
+| Tests | Unit: the angles of a job equal what the old circuit's coefficients give, on every fixed instance; a block's circuit has the same bytes in every update. The application: every test as before, with the new circuits by default; with the old ones too; the final states of the two equal on every fixed instance and setting; a run's distinct circuits are its blocks that ran a job (a new check of `testing_qaoa`). The adapter programs: the application through both, as now. The sanitizers; deliberate bugs; an independent review |
+| Acceptance criteria | The whole suite as before; the same final states with the old and the new circuits, bit for bit. E16: as many circuits as blocks in every run; every cold run at least 5% shorter than the same rule's with today's circuits measured in E13 and E14, at every point of E14's part B; `finish` no more than 5% slower than `turn` on the first run at 2 and 4 QPUs; warm runs within 5% of today's (`finish`: of `any`'s). A criterion that fails is reported as failed, with the measurement |
+
+### E16: the measurement
+
+- **On guyot's eight A100, about 20 minutes in two jobs of at most 30** (E15 took 5 minutes for six settings at 28 qubits): E14's part B (28 qubits on 2, 3, 4, 6 and 8 QPUs; 24 qubits on 2, 4 and 8), with `any`, `turn` and `finish`, the new circuits, start 0, a first run and two reruns against the same adapters; the old circuits again at 28 qubits on 8 QPUs as the control, in the same build.
+- **On the mock**, no node needed: E14's mock settings with the new circuits against the old, first jobs of 80 and 500 ms.
+- **Predictions first**: the table above is the prediction for the GPUs; the mock's are written before its runs.
+
+### What is not in it
+
+- **Applications other than QAOA**: the format already takes parameters; how an application uses them is its own.
+- **A product of parameters in the format**, above: not needed for this.
+- **Several layers on GPUs**: the plan measures one layer, as E13 to E15 did; more layers add p parameters per boundary qubit and no circuit.
+- **M12's rule and M13's protocol**: not touched. What the reruns' moves and the losses at 2 and 4 QPUs become with fewer circuits is part of what E16 measures.
 
 ## Sources for section 10
 
