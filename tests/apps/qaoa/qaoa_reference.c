@@ -30,6 +30,9 @@
  *                  a ring (default), a square grid, all pairs (complete) or
  *                  a ring with random pairs added (rand)
  *   -p LAYERS  -T STEPS  -R ROUNDS  -s SHOTS  -P PATIENCE  -S SEED
+ *   -N             the circuits of before: a block's fields are numbers in
+ *                  its circuit, which changes with them (by default they are
+ *                  parameters, and a block keeps one circuit); the same results
  *   -b             every job through the mock backend, one at a time, each
  *                  taking the time the mock is set to: a blocking quantum
  *                  call. This is the sequential baseline.
@@ -314,7 +317,7 @@ int main(int argc, char *argv[])
     qaoa_config_t cfg;
     qaoa_instance_t inst;
     const char *name = NULL, *generated = NULL, *delay = "const:0";
-    int blocking = 0, timers = 0, chosen = 0, partition = 0;
+    int blocking = 0, timers = 0, chosen = 0, partition = 0, numbers = 0;
 
     qaoa_config_default(&cfg);
     for( int i = 1; i < argc; i++ ) {
@@ -322,6 +325,7 @@ int main(int argc, char *argv[])
         if( 0 == strcmp(argv[i], "-t") ) { timers = 1; chosen = 1; continue; }
         if( 0 == strcmp(argv[i], "-G") ) { partition = 1; chosen = 1; continue; }
         if( 0 == strcmp(argv[i], "-v") ) { verbose = 1; continue; }
+        if( 0 == strcmp(argv[i], "-N") ) { numbers = cfg.fields_as_numbers = 1; continue; }
         if( i + 1 >= argc ) { fprintf(stderr, "qaoa_reference: %s needs a value\n", argv[i]); return 1; }
         chosen = 1;
         if(      0 == strcmp(argv[i], "-i") ) name = argv[++i];
@@ -361,6 +365,7 @@ int main(int argc, char *argv[])
         }
         rc = single_run(&inst, &cfg, blocking, delay, timers);
         qaoa_instance_free(&inst);
+        printf("qaoa_reference: the fields were %s in the circuits\n", cfg.fields_as_numbers ? "numbers" : "parameters");
         printf("qaoa_reference: %s\n", rc ? "FAILED" : "passed");
         return rc;
     }
@@ -380,6 +385,7 @@ int main(int argc, char *argv[])
         }
         for( size_t s = 0; s < sizeof(settings) / sizeof(settings[0]); s++ ) {
             qaoa_config_default(&cfg);
+            cfg.fields_as_numbers = numbers;
             cfg.layers   = settings[s].layers;
             cfg.steps    = settings[s].steps;
             cfg.rounds   = settings[s].rounds;
@@ -399,6 +405,7 @@ int main(int argc, char *argv[])
     }
     printf("with one job in five failing: %ld of %ld jobs failed, and every check held\n", total_failed, total_asked);
 
+    printf("qaoa_reference: the fields were %s in the circuits\n", numbers ? "numbers" : "parameters");
     printf("qaoa_reference: %s\n", nb_errors ? "FAILED" : "passed");
     return nb_errors ? 1 : 0;
 }

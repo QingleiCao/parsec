@@ -50,7 +50,7 @@ int qaoa_sequential_run(const qaoa_instance_t *inst, const qaoa_config_t *cfg,
     qaoa_local_t *P = NULL;
     parsec_qpu_circuit_t *circuit = NULL;
     parsec_qpu_result_t *result[2] = { NULL, NULL };
-    double theta[2][2 * QAOA_MAX_LAYERS];
+    double theta[2][2 * QAOA_MAX_LAYERS], params[2][QAOA_MAX_JOB_PARAMS];
     double cut;
     int rc = -1;
 
@@ -61,12 +61,13 @@ int qaoa_sequential_run(const qaoa_instance_t *inst, const qaoa_config_t *cfg,
     run->nb_blocks       = K;
     run->x               = (qaoa_state_t*)calloc((size_t)K, sizeof(qaoa_state_t));
     run->cut_after_round = (double*)calloc((size_t)(cfg->rounds > 0 ? cfg->rounds : 1), sizeof(double));
+    run->circuit_of      = (uint64_t*)calloc((size_t)(cfg->rounds > 0 ? cfg->rounds : 1) * (size_t)K, sizeof(uint64_t));
     h         = (qaoa_boundary_t*)malloc(qaoa_boundary_size(p->max_block));
     P         = (qaoa_local_t*)malloc(qaoa_local_size(p->max_block, p->max_internal));
     circuit   = (parsec_qpu_circuit_t*)malloc(circuit_room);
     result[0] = (parsec_qpu_result_t*)malloc(parsec_qpu_result_size(max_entries));
     result[1] = (parsec_qpu_result_t*)malloc(parsec_qpu_result_size(max_entries));
-    if( (NULL == run->x) || (NULL == run->cut_after_round) || (NULL == h) || (NULL == P) ||
+    if( (NULL == run->x) || (NULL == run->cut_after_round) || (NULL == run->circuit_of) || (NULL == h) || (NULL == P) ||
         (NULL == circuit) || (NULL == result[0]) || (NULL == result[1]) ) goto done;
 
     for( int b = 0; b < K; b++ ) qaoa_state_init(&run->x[b], inst, cfg, b);
@@ -89,13 +90,18 @@ int qaoa_sequential_run(const qaoa_instance_t *inst, const qaoa_config_t *cfg,
                 TIMED(run, QAOA_T_BUILD, {
                     qaoa_local_build(P, inst, cfg, r, b, &run->x[b], h);
                     if( 0 != qaoa_circuit_build(circuit, circuit_room, P, cfg) ) goto done;
+                    if( !P->skip ) run->circuit_of[(size_t)r * K + b] = parsec_qpu_circuit_digest(circuit, NULL);
                     qaoa_opt_init(&S, cfg, &run->x[b], P);
                 });
 
                 for( int t = 0; t < cfg->steps; t++ ) {
                     qaoa_eval_t F[2];
 
-                    TIMED(run, QAOA_T_STEP, qaoa_opt_propose(&S, cfg, theta[0], theta[1]));
+                    TIMED(run, QAOA_T_STEP, {
+                        qaoa_opt_propose(&S, cfg, theta[0], theta[1]);
+                        if( (qaoa_job_params(params[0], QAOA_MAX_JOB_PARAMS, P, cfg, theta[0]) < 0) ||
+                            (qaoa_job_params(params[1], QAOA_MAX_JOB_PARAMS, P, cfg, theta[1]) < 0) ) goto done;
+                    });
                     for( int e = 0; e < 2; e++ ) {
                         if( P->skip ) {
                             /* An empty job: it reaches no backend and says nothing. */
@@ -104,7 +110,7 @@ int qaoa_sequential_run(const qaoa_instance_t *inst, const qaoa_config_t *cfg,
                         }
                         TIMED(run, QAOA_T_SAMPLE, {
                             memset(result[e], 0, sizeof(parsec_qpu_result_t));
-                            if( 0 != sample(circuit, theta[e], (uint32_t)cfg->shots, qaoa_key(r, b, t, e),
+                            if( 0 != sample(circuit, params[e], (uint32_t)cfg->shots, qaoa_key(r, b, t, e),
                                             result[e], max_entries, arg) ) goto done;
                         });
                         run->jobs++;
@@ -148,8 +154,10 @@ void qaoa_run_free(qaoa_run_t *run)
 {
     free(run->x);
     free(run->cut_after_round);
+    free(run->circuit_of);
     run->x = NULL;
     run->cut_after_round = NULL;
+    run->circuit_of = NULL;
 }
 
 int qaoa_sample_direct(const parsec_qpu_circuit_t *circuit, const double *params, uint32_t shots,

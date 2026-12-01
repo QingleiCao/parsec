@@ -19,6 +19,10 @@ if(PARSEC_HAVE_QPU)
 
   # The sequential reference on every fixed instance, with its invariants.
   qaoa_addtest(apps/qaoa/reference ${SHM_TEST_CMD_LIST} apps/qaoa/qaoa_reference)
+  # The same with the circuits of before, the fields as numbers (-N). The
+  # programs say which they ran, and a test of -N fails if it was not that.
+  qaoa_addtest(apps/qaoa/reference:numbers ${SHM_TEST_CMD_LIST} apps/qaoa/qaoa_reference -N)
+  set_tests_properties(apps/qaoa/reference:numbers PROPERTIES FAIL_REGULAR_EXPRESSION "fields were parameters")
 
   # The same program as it is run for a measurement: a generated graph, two
   # layers, timers; and every job a blocking call of one millisecond through
@@ -34,6 +38,15 @@ if(PARSEC_HAVE_QPU)
   # that is not the one they were submitted in.
   set(_qaoa -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay uniform:0:2000)
   qaoa_addtest(apps/qaoa ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa})
+  # Every run checks that its updates ran the reference's circuits, and that
+  # a block kept one circuit for the whole run; and it runs the reference
+  # with the fields as numbers too, which has to end in the same states.
+  # Here the application with the circuits of before.
+  qaoa_addtest(apps/qaoa:numbers ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -N ${_qaoa})
+  set_tests_properties(apps/qaoa:numbers PROPERTIES FAIL_REGULAR_EXPRESSION "fields were parameters")
+  # Fields that reach 0 and leave it, which a circuit that drops a rotation
+  # by 0 would show; and three layers.
+  qaoa_addtest(apps/qaoa:fields:zero ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g rand:6:12:6:2 -p 3 -T 2 -R 3 -P 1 ${_qaoa})
   # Other seeds of the mock: other samples, and other job times.
   qaoa_addtest(apps/qaoa:seed2 ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa} --mca device_qpu_mock_seed 2)
   qaoa_addtest(apps/qaoa:seed3 ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa} --mca device_qpu_mock_seed 3)
@@ -134,6 +147,9 @@ if(PARSEC_HAVE_QPU)
       qaoa_addtest(apps/qaoa/mpi:${_np} ${MPI_TEST_CMD_LIST} ${_np} apps/qaoa/qaoa_mpi ${_qaoa})
     endforeach()
     qaoa_addtest(apps/qaoa/mpi:rand ${MPI_TEST_CMD_LIST} 3 apps/qaoa/qaoa_mpi -g rand:12:6:2:2 -T 3 -R 6 -P 1 ${_qaoa})
+    # The baseline with the circuits of before (-N), as the reference has them.
+    qaoa_addtest(apps/qaoa/mpi:numbers ${MPI_TEST_CMD_LIST} 2 apps/qaoa/qaoa_mpi -N ${_qaoa})
+    set_tests_properties(apps/qaoa/mpi:numbers PROPERTIES FAIL_REGULAR_EXPRESSION "fields were parameters")
     # More ranks than blocks: a rank with no block takes part in every exchange.
     qaoa_addtest(apps/qaoa/mpi:spare ${MPI_TEST_CMD_LIST} 4 apps/qaoa/qaoa_mpi -i rand12 ${_qaoa})
     # C-sync with more ranks than blocks, and a complete block graph (a colour per block).

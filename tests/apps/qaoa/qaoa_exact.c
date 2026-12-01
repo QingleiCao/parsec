@@ -86,7 +86,7 @@ double qaoa_exact_local(const qaoa_local_t *P, uint64_t *best_bits)
     return best_value;
 }
 
-int qaoa_exact_expectation(const qaoa_local_t *P, const parsec_qpu_circuit_t *circuit, const double *theta,
+int qaoa_exact_expectation(const qaoa_local_t *P, const parsec_qpu_circuit_t *circuit, const double *params,
                            double *mean, double *variance)
 {
     parsec_qpu_sampler_t *sampler = parsec_qpu_sampler_new();
@@ -95,7 +95,7 @@ int qaoa_exact_expectation(const qaoa_local_t *P, const parsec_qpu_circuit_t *ci
     int rc;
 
     if( NULL == sampler ) return PARSEC_ERR_OUT_OF_RESOURCE;
-    rc = parsec_qpu_sampler_state(sampler, circuit, theta, NULL, &amp);
+    rc = parsec_qpu_sampler_state(sampler, circuit, params, NULL, &amp);
     if( PARSEC_SUCCESS == rc ) {
         for( uint64_t x = 0; x < (((uint64_t)1) << P->n); x++ ) {
             const double p = amp[2 * x] * amp[2 * x] + amp[2 * x + 1] * amp[2 * x + 1];

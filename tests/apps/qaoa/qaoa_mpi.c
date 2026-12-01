@@ -35,6 +35,9 @@
  *   -i NAME | -g [TOPO:]K:N:C:X  the instance, as testing_qaoa takes it
  *   -p LAYERS  -T STEPS  -R ROUNDS  -s SHOTS  -P PATIENCE  -S SEED
  *   -c 0        do not run the reference, compare nothing
+ *   -N          the circuits of before: a block's fields are numbers in its
+ *               circuit, which changes with them (by default they are
+ *               parameters, and a block keeps one circuit); the same results
  *   -L PREFIX   write the timestamps of every job (rank 0) and every update
  *               (each rank) to PREFIX.<rank>.jobs and PREFIX.<rank>.updates,
  *               in the format of testing_qaoa
@@ -263,6 +266,8 @@ typedef struct block_s {
     parsec_qpu_circuit_t *circuit;
     qaoa_opt_t            S;
     double                theta[2][2 * QAOA_MAX_LAYERS];
+    double                params[2][QAOA_MAX_JOB_PARAMS];
+    int                   nb_params;      /* of the jobs of the step in flight */
     qaoa_eval_t           F[2];
     parsec_qpu_result_t  *result[2];
     int                   t, waiting;     /* step, results still expected */
@@ -316,7 +321,7 @@ static void job_received(run_t *run)
 static void send_job(run_t *run, block_t *blk, int e)
 {
     const size_t circuit_bytes = parsec_qpu_circuit_size(blk->circuit);
-    const uint32_t nb_params = (uint32_t)(2 * run->cfg->layers);
+    const uint32_t nb_params = (uint32_t)blk->nb_params;
     const size_t bytes = sizeof(job_head_t) + circuit_bytes + nb_params * sizeof(double);
     job_head_t head;
 
@@ -343,7 +348,7 @@ static void send_job(run_t *run, block_t *blk, int e)
         char *buf = (char*)malloc(bytes);
         memcpy(buf, &head, sizeof(head));
         memcpy(buf + sizeof(head), blk->circuit, circuit_bytes);
-        memcpy(buf + sizeof(head) + circuit_bytes, blk->theta[e], nb_params * sizeof(double));
+        memcpy(buf + sizeof(head) + circuit_bytes, blk->params[e], nb_params * sizeof(double));
         run->send_bufs[run->sends_n] = buf;
         MPI_Isend(buf, (int)bytes, MPI_BYTE, 0, TAG_JOB, run->comm, &run->sends[run->sends_n++]);
     }
@@ -357,6 +362,11 @@ static void finish_step(run_t *run, block_t *blk);
 static void begin_step(run_t *run, block_t *blk)
 {
     qaoa_opt_propose(&blk->S, run->cfg, blk->theta[0], blk->theta[1]);
+    blk->nb_params = qaoa_job_params(blk->params[0], QAOA_MAX_JOB_PARAMS, blk->P, run->cfg, blk->theta[0]);
+    if( (blk->nb_params < 0) || (blk->nb_params != qaoa_job_params(blk->params[1], QAOA_MAX_JOB_PARAMS, blk->P, run->cfg, blk->theta[1])) ) {
+        fprintf(stderr, "qaoa_mpi: the parameters of the jobs of block %u do not fit\n", blk->P->block);
+        MPI_Abort(run->comm, 1);
+    }
     if( blk->P->skip ) {
         memset(blk->F, 0, sizeof(blk->F));
         finish_step(run, blk);
@@ -549,6 +559,7 @@ int main(int argc, char *argv[])
     for( int i = 1; i < test_argc; i++ ) {
         if( 0 == strcmp(argv[i], "-v") ) { verbose = 1; continue; }
         if( 0 == strcmp(argv[i], "-M") ) { machine = 1; continue; }
+        if( 0 == strcmp(argv[i], "-N") ) { cfg.fields_as_numbers = 1; continue; }
         if( i + 1 >= test_argc ) { if( 0 == rank ) fprintf(stderr, "qaoa_mpi: %s needs a value\n", argv[i]); MPI_Abort(MPI_COMM_WORLD, 1); }
         if(      0 == strcmp(argv[i], "-i") ) name = argv[++i];
         else if( 0 == strcmp(argv[i], "-g") ) generated = argv[++i];
@@ -586,7 +597,7 @@ int main(int argc, char *argv[])
         run.world        = world;
         run.circuit_room = qaoa_circuit_size(p->max_block, p->max_internal, cfg.layers);
         run.max_entries  = qaoa_result_entries(&cfg, p->max_block);
-        run.job_bytes    = sizeof(job_head_t) + run.circuit_room + 2 * QAOA_MAX_LAYERS * sizeof(double);
+        run.job_bytes    = sizeof(job_head_t) + run.circuit_room + QAOA_MAX_JOB_PARAMS * sizeof(double);
         run.x            = (qaoa_state_t*)calloc((size_t)K, sizeof(qaoa_state_t));
         run.h            = (qaoa_boundary_t*)malloc(qaoa_boundary_size(p->max_block));
         run.blocks       = (block_t*)calloc((size_t)K, sizeof(block_t));
@@ -791,7 +802,10 @@ int main(int argc, char *argv[])
     {
         int all_errors = 0;
         MPI_Allreduce(&errors, &all_errors, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-        if( 0 == rank ) printf("qaoa_mpi: %s\n", all_errors ? "FAILED" : "passed");
+        if( 0 == rank ) {
+            printf("qaoa_mpi: the fields were %s in the circuits\n", cfg.fields_as_numbers ? "numbers" : "parameters");
+            printf("qaoa_mpi: %s\n", all_errors ? "FAILED" : "passed");
+        }
         MPI_Finalize();
         return all_errors ? 1 : 0;
     }

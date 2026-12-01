@@ -131,6 +131,9 @@ static qaoa_job_record_t    *qaoa_job_log = NULL;
 static qaoa_update_record_t *qaoa_update_log = NULL;
 #define JOB_RECORD(r, b, t, e)  (&qaoa_job_log[((((size_t)(r) * K + (b)) * T) + (t)) * 2 + (e)])
 #define UPDATE_RECORD(r, b)     (&qaoa_update_log[(size_t)(r) * K + (b)])
+/* The digest of the circuit of every update of this process that evaluates
+ * something, 0 for the others (qaoa_taskpool_circuits). */
+static uint64_t *qaoa_circuit_of = NULL;
 
 /* The blocks of colour c in block order: how many, the i-th, and the place
  * of block b among those of its colour. */
@@ -180,6 +183,7 @@ K              [ type = int ]
 R              [ type = int ]
 T              [ type = int ]
 circuit_bytes  [ type = int ]
+theta_room     [ type = int ]
 colour_sync    [ type = int ]
 NQ             [ type = int ]
 qpus           [ type = "const int*" ]
@@ -256,6 +260,7 @@ READ  x   <- (r == 0) ? x INIT(b) : x UPDATE(r-1, b)
 READ  h   <- (dg > 0) ? h GATHER(r, b, dg-1) : E(b)
 WRITE P   <- NEW                                    [ type = LOCAL ]
           -> P EVAL(r, b, 0 .. T-1, 0 .. 1)
+          -> P STEP(r, b, 1 .. T)
           -> P UPDATE(r, b)
 WRITE C   <- NEW                                    [ type = CIRCUIT ]
           -> C QEXEC(r, b, 0 .. T-1, 0 .. 1)        [ type_remote = CIRCUIT ]
@@ -291,9 +296,20 @@ BODY
         fprintf(stderr, "qaoa: the circuit of block %d does not fit in %d bytes\n", b, circuit_bytes);
         return PARSEC_HOOK_RETURN_ERROR;
     }
+    if( (NULL != qaoa_circuit_of) && !((const qaoa_local_t*)P)->skip ) {
+        qaoa_circuit_of[(size_t)r * K + b] = parsec_qpu_circuit_digest((const parsec_qpu_circuit_t*)C, NULL);
+    }
     qaoa_opt_init((qaoa_opt_t*)S, cfg, (const qaoa_state_t*)x, (const qaoa_local_t*)P);
-    /* Step 0: its two sets of angles. */
-    qaoa_opt_propose((qaoa_opt_t*)S, cfg, (double*)TH0, (double*)TH1);
+    {
+        /* Step 0: its two sets of angles, and the parameters of their jobs. */
+        double plus[2 * QAOA_MAX_LAYERS], minus[2 * QAOA_MAX_LAYERS];
+        qaoa_opt_propose((qaoa_opt_t*)S, cfg, plus, minus);
+        if( (qaoa_job_params((double*)TH0, theta_room, (const qaoa_local_t*)P, cfg, plus) < 0) ||
+            (qaoa_job_params((double*)TH1, theta_room, (const qaoa_local_t*)P, cfg, minus) < 0) ) {
+            fprintf(stderr, "qaoa: the parameters of the jobs of block %d do not fit in %d\n", b, theta_room);
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
+    }
 }
 END
 
@@ -312,6 +328,7 @@ RW    S   <- (t == 1) ? S BUILD(r, b) : S STEP(r, b, t-1)
           -> (t < T) ? S STEP(r, b, t+1) : S UPDATE(r, b)
 READ  F0  <- F EVAL(r, b, t-1, 0)
 READ  F1  <- F EVAL(r, b, t-1, 1)
+READ  P   <- P BUILD(r, b)
 WRITE TH0 <- NEW                                    [ type = THETA ]
           -> (t < T) ? TH QEXEC(r, b, t, 0)         [ type_remote = THETA ]
 WRITE TH1 <- NEW                                    [ type = THETA ]
@@ -321,7 +338,17 @@ BODY
 {
     TRACE("STEP(%d, %d, %d)", r, b, t);
     qaoa_opt_absorb((qaoa_opt_t*)S, cfg, (const qaoa_eval_t*)F0, (const qaoa_eval_t*)F1);
-    if( t < T ) qaoa_opt_propose((qaoa_opt_t*)S, cfg, (double*)TH0, (double*)TH1);
+    if( t < T ) {
+        /* The angles of step t, and the parameters of their jobs, which take
+         * the fields of the local problem. */
+        double plus[2 * QAOA_MAX_LAYERS], minus[2 * QAOA_MAX_LAYERS];
+        qaoa_opt_propose((qaoa_opt_t*)S, cfg, plus, minus);
+        if( (qaoa_job_params((double*)TH0, theta_room, (const qaoa_local_t*)P, cfg, plus) < 0) ||
+            (qaoa_job_params((double*)TH1, theta_room, (const qaoa_local_t*)P, cfg, minus) < 0) ) {
+            fprintf(stderr, "qaoa: the parameters of the jobs of block %d do not fit in %d\n", b, theta_room);
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
+    }
 }
 END
 
@@ -591,13 +618,16 @@ parsec_taskpool_t *qaoa_taskpool_new(const qaoa_instance_t *instance, const qaoa
         (config->layers < 1) || (config->layers > QAOA_MAX_LAYERS) ) return NULL;
 
     tp = parsec_qaoa_new(instance, config, dcX, dcQ, dcA, dcG, dcE,
-                         instance->part.nb_blocks, config->rounds, config->steps, (int)sizes->circuit, !!colour_sync,
+                         instance->part.nb_blocks, config->rounds, config->steps, (int)sizes->circuit,
+                         (int)(sizes->theta / sizeof(double)), !!colour_sync,
                          (nb_qpu_ranks > 0) ? nb_qpu_ranks : 1, qpus);
 
     /* One taskpool at a time: what these point to is of the last one made. */
     free(qaoa_phase_done); qaoa_phase_done = NULL;
     free(qaoa_job_log);    qaoa_job_log    = NULL;
     free(qaoa_update_log); qaoa_update_log = NULL;
+    free(qaoa_circuit_of); qaoa_circuit_of = NULL;
+    qaoa_circuit_of = (uint64_t*)calloc((size_t)config->rounds * instance->part.nb_blocks, sizeof(uint64_t));
     if( colour_sync ) {
         qaoa_phase_done = (int32_t*)calloc((size_t)config->rounds * (size_t)instance->part.nb_colours, sizeof(int32_t));
     }
@@ -643,12 +673,18 @@ void qaoa_taskpool_free(parsec_taskpool_t *taskpool)
     free(qaoa_phase_done); qaoa_phase_done = NULL;
     free(qaoa_job_log);    qaoa_job_log    = NULL;
     free(qaoa_update_log); qaoa_update_log = NULL;
+    free(qaoa_circuit_of); qaoa_circuit_of = NULL;
 }
 
 void qaoa_taskpool_log(const qaoa_job_record_t **jobs, const qaoa_update_record_t **updates)
 {
     *jobs    = qaoa_job_log;
     *updates = qaoa_update_log;
+}
+
+const uint64_t *qaoa_taskpool_circuits(void)
+{
+    return qaoa_circuit_of;
 }
 
 %}

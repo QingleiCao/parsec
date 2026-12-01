@@ -59,6 +59,14 @@ typedef struct qaoa_config_s {
     /* First angles of a block, before it has any of its own. gamma0 is
      * divided by the largest coefficient of the block's local problem. */
     double   gamma0, beta0;
+    /* The fields of a block's boundary in its circuit: 0 (the default), as
+     * parameters, so that a block keeps one circuit for the whole run; 1, as
+     * numbers, as before, so that the circuit changes with the fields. Each
+     * rotation is by the same double either way, so the counts and the
+     * results are the same with PaRSEC's sampler (the mock and the loopback
+     * adapter); other simulators may group the gates otherwise and differ in
+     * the last bits. */
+    int      fields_as_numbers;
 } qaoa_config_t;
 
 /** One layer, 4 steps, 2 rounds, 256 shots, no skipping, seed 1. */
@@ -126,6 +134,9 @@ typedef struct qaoa_local_s {
     uint32_t skip;                          /**< this update evaluates nothing */
     uint32_t nb_nbr;
     uint32_t nbr_version[QAOA_MAX_NBR];     /**< the versions of the neighbours it was built from */
+    uint64_t boundary;                      /**< the qubits with an edge to another block, one bit each:
+                                             *   the only ones that can have a field (an edge of
+                                             *   weight 0 counts, and gives none) */
     double   constant;                      /**< c_S */
     double   current;                       /**< C_S of the assignment the block enters the update with */
     double   weight;                        /**< sum of |w| and 2|h|: the scale of C_S, at least 1/16 */
@@ -152,10 +163,35 @@ double qaoa_local_value(const qaoa_local_t *P, uint64_t bits);
 
 /* ------------------------------------------------------------------------
  * The circuit of a local problem (section 3.3): Hadamards; per layer,
- * RZZ(-gamma w_ij) on every edge, RZ(-2 gamma h_i) on every qubit with a
- * field, RX(2 beta) on every qubit; measurement of all. Its parameters are
- * gamma_1, beta_1, gamma_2, beta_2, ...
+ * RZZ(-gamma w_ij) on every edge, RZ(-2 gamma h_i) for the fields, RX(2 beta)
+ * on every qubit; measurement of all. Its parameters are gamma_1, beta_1,
+ * gamma_2, beta_2, ..., and then, unless cfg->fields_as_numbers, the angle
+ * of each field's rotation: for layer 1 the qubits of the boundary in
+ * increasing order, then for layer 2, and so on. A field's rotation is then
+ * on every qubit of the boundary, a field of 0 included, with coefficient 1,
+ * and the bytes of the circuit depend on the block and the number of layers
+ * only. With cfg->fields_as_numbers the field is the coefficient of gamma, a
+ * qubit with no field has no rotation, and the circuit changes with the
+ * fields.
  * --------------------------------------------------------------------- */
+
+/** The most parameters a job of any block may have: 2 per layer, and one
+ *  per layer and qubit of the boundary, of which there are at most 64. */
+#define QAOA_MAX_JOB_PARAMS  (QAOA_MAX_LAYERS * (2 + 64))
+
+/** The qubits of block b with an edge to another block. */
+int qaoa_boundary_qubits(const qaoa_instance_t *inst, int b);
+
+/** The most parameters a job of this instance has. */
+int qaoa_job_params_max(const qaoa_instance_t *inst, const qaoa_config_t *cfg);
+
+/** The parameters of one job of a local problem at the angles theta
+ *  (gamma_1, beta_1, ...), in the order of the circuit: theta, and the angle
+ *  of each field's rotation, (-2 h_i) * gamma_l, the very product the
+ *  sampler forms with the fields as numbers. params has room for `room`
+ *  doubles. Returns how many there are, or -1, with nothing written, when
+ *  they do not fit. */
+int qaoa_job_params(double *params, int room, const qaoa_local_t *P, const qaoa_config_t *cfg, const double *theta);
 
 /** Bytes that hold the circuit of any block of n qubits and m edges. */
 static inline size_t qaoa_circuit_size(int n, int m, int layers)
@@ -221,7 +257,7 @@ double qaoa_state_update(qaoa_state_t *x, const qaoa_local_t *P, const qaoa_opt_
  * sizes are part of what the processes of a run have to agree on. */
 typedef char qaoa_state_is_232_bytes[(232 == sizeof(qaoa_state_t)) ? 1 : -1];
 typedef char qaoa_boundary_header_is_144_bytes[(144 == sizeof(qaoa_boundary_t)) ? 1 : -1];
-typedef char qaoa_local_header_is_184_bytes[(184 == sizeof(qaoa_local_t)) ? 1 : -1];
+typedef char qaoa_local_header_is_192_bytes[(192 == sizeof(qaoa_local_t)) ? 1 : -1];
 typedef char qaoa_local_edge_is_16_bytes[(16 == sizeof(qaoa_local_edge_t)) ? 1 : -1];
 typedef char qaoa_eval_is_32_bytes[(32 == sizeof(qaoa_eval_t)) ? 1 : -1];
 typedef char qaoa_opt_is_264_bytes[(264 == sizeof(qaoa_opt_t)) ? 1 : -1];
@@ -255,9 +291,10 @@ double qaoa_exact_maxcut(const qaoa_graph_t *g, unsigned char *best);
 /** The largest C_S of a local problem of at most 30 qubits. */
 double qaoa_exact_local(const qaoa_local_t *P, uint64_t *best_bits);
 
-/** The exact mean and variance of C_S over the outcomes of the circuit at
- *  the given angles. Returns 0, or a PaRSEC error from the sampler. */
-int qaoa_exact_expectation(const qaoa_local_t *P, const parsec_qpu_circuit_t *circuit, const double *theta,
+/** The exact mean and variance of C_S over the outcomes of the circuit for
+ *  the given values of its parameters (qaoa_job_params). Returns 0, or a
+ *  PaRSEC error from the sampler. */
+int qaoa_exact_expectation(const qaoa_local_t *P, const parsec_qpu_circuit_t *circuit, const double *params,
                            double *mean, double *variance);
 
 /* ------------------------------------------------------------------------
@@ -283,6 +320,9 @@ typedef struct qaoa_run_s {
     long          updates, accepted, skipped;
     long          jobs;              /**< jobs asked of the sampler */
     long          failed_jobs;       /**< of which gave no counts */
+    uint64_t     *circuit_of;        /**< [rounds * nb_blocks] the digest of the circuit of round r,
+                                      *   block b, at r * nb_blocks + b; 0 for an update that
+                                      *   evaluates nothing */
     int           violations;        /**< updates after which the cut of the whole graph was not
                                       *   the one before plus the improvement, or went down */
     int64_t       ns[QAOA_NB_TIMERS];     /**< time spent in each kind of step */

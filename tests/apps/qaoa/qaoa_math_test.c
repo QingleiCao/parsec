@@ -18,7 +18,10 @@
  *   - the enumerations agree with plain loops.
  *
  * Parts in floating point, to 1e-12:
- *   - the circuit of a local problem prepares the state of the exact layers;
+ *   - the circuit of a local problem prepares the state of the exact layers,
+ *     with the fields as numbers and as parameters; and the two give the same
+ *     counts, bit for bit (exact); with the fields as parameters a block's
+ *     circuit has the same bytes whatever its neighbours are (exact);
  *   - the expected cut of one edge, and of one vertex in a field, have their
  *     closed forms, and the marginal of each qubit is that of its own field;
  *   - the optimizer does what its formulas say.
@@ -472,55 +475,183 @@ static double complex *exact_layers(const qaoa_local_t *P, int layers, const dou
     return psi;
 }
 
+/* The angle an operation turns by for these values of the parameters, as the
+ * sampler forms it (device_qpu_sampler.c, sampler_apply); 0 for an operation
+ * that is not a rotation. */
+static double op_angle(const parsec_qpu_op_t *op, const double *params)
+{
+    if( ((op->opcode >= PARSEC_QPU_OP_RX)  && (op->opcode <= PARSEC_QPU_OP_RZ)) ||
+        ((op->opcode >= PARSEC_QPU_OP_RXX) && (op->opcode <= PARSEC_QPU_OP_RZZ)) ) {
+        return (PARSEC_QPU_NO_PARAM == op->param) ? op->angle : op->angle * params[op->param];
+    }
+    return 0.0;
+}
+
 static void test_circuit(void)
 {
     static const char *names[] = { "tri", "c4", "c4-cross", "rand12", "rand12neg", "rand16", "ring64", NULL };
     parsec_qpu_sampler_t *sampler = parsec_qpu_sampler_new();
     qaoa_config_t cfg;
     double worst = 0.0;
-    int compared = 0;
+    int compared = 0, same_counts = 0, same_bytes = 0, same_angles = 0, same_states = 0;
+    long rotations = 0, by_zero = 0;
 
     qaoa_config_default(&cfg);
     for( int i = 0; NULL != names[i]; i++ ) {
         qaoa_instance_t inst;
         const qaoa_partition_t *p;
-        qaoa_state_t *states;
+        qaoa_state_t *states, *others;
         unsigned char *x;
 
         if( 0 != qaoa_instance_named(&inst, names[i]) ) { EXPECT(0, "%s could not be built", names[i]); continue; }
         p = &inst.part;
         x = (unsigned char*)calloc((size_t)inst.graph.n, 1);
         states = (qaoa_state_t*)calloc((size_t)p->nb_blocks, sizeof(qaoa_state_t));
+        others = (qaoa_state_t*)calloc((size_t)p->nb_blocks, sizeof(qaoa_state_t));
         for( int v = 0; v < inst.graph.n; v++ ) x[v] = (unsigned char)(rnd() & 1);
         states_from_vertices(&inst, x, states);
+        for( int v = 0; v < inst.graph.n; v++ ) x[v] = (unsigned char)(rnd() & 1);
+        states_from_vertices(&inst, x, others);
 
         for( int b = 0; b < p->nb_blocks; b++ ) {
-            for( int layers = 1; layers <= 3; layers++ ) {
+            for( int layers = 1; layers <= QAOA_MAX_LAYERS; layers++ ) {
                 qaoa_local_t *P = local_new(&inst, &cfg, b, states);
                 const double *h = qaoa_local_h(P);
                 const size_t room = qaoa_circuit_size((int)P->n, (int)P->m, layers);
                 parsec_qpu_circuit_t *circuit = (parsec_qpu_circuit_t*)malloc(room);
-                double theta[2 * QAOA_MAX_LAYERS];
+                parsec_qpu_circuit_t *numbers = (parsec_qpu_circuit_t*)malloc(room);
+                /* Room for every outcome of 1,000 shots: the counts are compared whole. */
+                parsec_qpu_result_t *r1 = (parsec_qpu_result_t*)calloc(1, parsec_qpu_result_size(1000));
+                parsec_qpu_result_t *r2 = (parsec_qpu_result_t*)calloc(1, parsec_qpu_result_size(1000));
+                double theta[2 * QAOA_MAX_LAYERS], params[QAOA_MAX_JOB_PARAMS];
                 const double *amp = NULL;
                 double complex *psi, overlap = 0.0;
                 const char *why = NULL;
-                uint32_t fields = 0;
+                uint32_t fields = 0, boundary = 0;
+                int nb_params;
 
                 cfg.layers = layers;
                 for( int j = 0; j < 2 * layers; j++ ) theta[j] = rnd_angle();
+                /* With an even number of layers, the first qubit of the
+                 * boundary has a field of +0 and the last one of -0: the form
+                 * with parameters turns by 0 there, the other not at all. */
+                if( 0 == (layers & 1) ) {
+                    double *hw = qaoa_local_h(P);
+                    int lo = -1, hi = -1;
+                    for( uint32_t q = 0; q < P->n; q++ ) {
+                        if( (P->boundary >> q) & 1 ) { if( lo < 0 ) lo = (int)q; hi = (int)q; }
+                    }
+                    if( lo >= 0 ) hw[lo] = 0.0;
+                    if( hi > lo ) hw[hi] = -0.0;
+                }
+                for( uint32_t q = 0; q < P->n; q++ ) {
+                    fields   += (0.0 != h[q]);
+                    boundary += (uint32_t)((P->boundary >> q) & 1);
+                    /* A field only where there is an edge to another block. */
+                    EXPECT((0.0 == h[q]) || ((P->boundary >> q) & 1), "%s, block %d: qubit %u has a field and no edge out of the block", names[i], b, q);
+                }
+                EXPECT(boundary == (uint32_t)qaoa_boundary_qubits(&inst, b), "%s, block %d: %u qubits of the boundary in the local problem, %d in the instance",
+                       names[i], b, boundary, qaoa_boundary_qubits(&inst, b));
+
+                /* The fields as numbers: one rotation per field there is, 2 parameters per layer. */
+                cfg.fields_as_numbers = 1;
+                EXPECT(0 == qaoa_circuit_build(numbers, room, P, &cfg), "%s, block %d: the circuit does not fit in the size it is said to need", names[i], b);
+                EXPECT(numbers->nb_ops == 2 * P->n + (uint32_t)layers * (P->m + fields + P->n),
+                       "%s, block %d: %u operations for %u qubits, %u edges, %u fields and %d layers", names[i], b,
+                       numbers->nb_ops, P->n, P->m, fields, layers);
+                EXPECT(numbers->nb_params == (uint32_t)(2 * layers), "%u parameter slots for %d layers", numbers->nb_params, layers);
+                EXPECT(2 * layers == qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta), "the jobs of the fields as numbers take other than 2 parameters per layer");
+
+                /* The fields as parameters: one rotation per qubit of the boundary, and a parameter for each. */
+                cfg.fields_as_numbers = 0;
                 EXPECT(0 == qaoa_circuit_build(circuit, room, P, &cfg), "%s, block %d: the circuit does not fit in the size it is said to need", names[i], b);
                 EXPECT(PARSEC_SUCCESS == parsec_qpu_circuit_check(circuit, room, &why), "%s, block %d: the circuit is not well-formed: %s", names[i], b, why);
-                /* One gate per term: an edge of weight 0 and a vertex with no field have none. */
-                for( uint32_t q = 0; q < P->n; q++ ) fields += (0.0 != h[q]);
-                EXPECT(circuit->nb_ops == 2 * P->n + (uint32_t)layers * (P->m + fields + P->n),
-                       "%s, block %d: %u operations for %u qubits, %u edges, %u fields and %d layers", names[i], b,
-                       circuit->nb_ops, P->n, P->m, fields, layers);
-                EXPECT(circuit->nb_params == (uint32_t)(2 * layers), "%u parameter slots for %d layers", circuit->nb_params, layers);
+                EXPECT(circuit->nb_ops == 2 * P->n + (uint32_t)layers * (P->m + boundary + P->n),
+                       "%s, block %d: %u operations for %u qubits, %u edges, %u qubits of the boundary and %d layers", names[i], b,
+                       circuit->nb_ops, P->n, P->m, boundary, layers);
+                nb_params = qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta);
+                EXPECT((uint32_t)nb_params == circuit->nb_params && nb_params == layers * (2 + (int)boundary),
+                       "%u parameter slots, %d parameters of a job, for %d layers and %u qubits of the boundary", circuit->nb_params, nb_params, layers, boundary);
+                EXPECT(nb_params <= qaoa_job_params_max(&inst, &cfg), "%d parameters, more than the most a job of %s has, %d", nb_params, names[i], qaoa_job_params_max(&inst, &cfg));
+                /* One place less is too little, and nothing is written then. */
+                {
+                    double few[QAOA_MAX_JOB_PARAMS];
+                    for( int j = 0; j < QAOA_MAX_JOB_PARAMS; j++ ) few[j] = 42.0;
+                    EXPECT(-1 == qaoa_job_params(few, nb_params - 1, P, &cfg, theta), "%d parameters fit in %d places", nb_params, nb_params - 1);
+                    EXPECT(42.0 == few[0], "the parameters that did not fit were written");
+                }
                 /* One byte less is too little; then build it whole again. */
                 EXPECT(0 != qaoa_circuit_build(circuit, parsec_qpu_circuit_size(circuit) - 1, P, &cfg), "the circuit fit in one byte less than it has");
                 EXPECT(0 == qaoa_circuit_build(circuit, room, P, &cfg), "the circuit could not be built a second time");
 
-                if( PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, circuit, theta, NULL, &amp) ) {
+                /* Whatever the neighbours are, the same bytes. */
+                {
+                    qaoa_local_t *P2 = local_new(&inst, &cfg, b, others);
+                    parsec_qpu_circuit_t *again = (parsec_qpu_circuit_t*)malloc(room);
+                    EXPECT(0 == qaoa_circuit_build(again, room, P2, &cfg), "the circuit for other neighbours does not fit");
+                    EXPECT((parsec_qpu_circuit_size(again) == parsec_qpu_circuit_size(circuit)) &&
+                           (0 == memcmp(again, circuit, parsec_qpu_circuit_size(circuit))),
+                           "%s, block %d, %d layers: another circuit for other neighbours, with the fields as parameters", names[i], b, layers);
+                    same_bytes++;
+                    free(again);
+                    free(P2);
+                }
+
+                /* Rotation by rotation, the same angle, the very double: the
+                 * form with parameters also turns by 0 where a field is 0,
+                 * which the other leaves out. */
+                {
+                    const parsec_qpu_op_t *o1 = parsec_qpu_circuit_ops(numbers), *o2 = parsec_qpu_circuit_ops(circuit);
+                    uint32_t i1 = 0, i2 = 0, zeros = 0;
+
+                    while( i2 < circuit->nb_ops ) {
+                        const double a2 = op_angle(&o2[i2], params);
+                        if( i1 < numbers->nb_ops ) {
+                            const double a1 = op_angle(&o1[i1], theta);
+                            if( (o1[i1].opcode == o2[i2].opcode) && (o1[i1].q0 == o2[i2].q0) && (o1[i1].q1 == o2[i2].q1) &&
+                                (0 == memcmp(&a1, &a2, sizeof(double))) ) {
+                                rotations += (0.0 != a1);
+                                i1++; i2++;
+                                continue;
+                            }
+                        }
+                        if( (PARSEC_QPU_OP_RZ != o2[i2].opcode) || (0.0 != a2) ) break;
+                        zeros++; i2++;
+                    }
+                    EXPECT((i1 == numbers->nb_ops) && (i2 == circuit->nb_ops) && (zeros == (uint32_t)layers * (boundary - fields)),
+                           "%s, block %d, %d layers: the circuits part at operation %u (fields as numbers) and %u (as parameters), "
+                           "after %u rotations by 0 where %u were due", names[i], b, layers, i1, i2, zeros, (uint32_t)layers * (boundary - fields));
+                    by_zero += zeros;
+                    same_angles++;
+                }
+
+                /* So the same state, byte for byte. */
+                {
+                    const size_t bytes = (((size_t)1) << P->n) * 2 * sizeof(double);
+                    const double *a1 = NULL, *a2 = NULL;
+                    double *first = (double*)malloc(bytes);
+
+                    if( (NULL != first) && (PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, numbers, theta, NULL, &a1)) ) {
+                        memcpy(first, a1, bytes);
+                        EXPECT((PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, circuit, params, NULL, &a2)) && (0 == memcmp(first, a2, bytes)),
+                               "%s, block %d, %d layers: another state with the fields as parameters than as numbers", names[i], b, layers);
+                        same_states++;
+                    } else {
+                        EXPECT(0, "%s, block %d: the sampler refused the circuit with the fields as numbers", names[i], b);
+                    }
+                    free(first);
+                }
+
+                /* And the same counts, all of them. */
+                EXPECT((PARSEC_SUCCESS == parsec_qpu_sampler_run(sampler, numbers, theta, 1000, 7, 0x1234 + (uint64_t)b, r1, 1000, NULL)) &&
+                       (PARSEC_SUCCESS == parsec_qpu_sampler_run(sampler, circuit, params, 1000, 7, 0x1234 + (uint64_t)b, r2, 1000, NULL)),
+                       "%s, block %d: the sampler refused a circuit", names[i], b);
+                EXPECT((r1->nb_entries == r2->nb_entries) && (r1->shots_returned == r2->shots_returned) && (1000 == r1->shots_returned) &&
+                       (0 == memcmp(r1 + 1, r2 + 1, (size_t)r1->nb_entries * PARSEC_QPU_ENTRY_SIZE)),
+                       "%s, block %d, %d layers: other counts with the fields as parameters than as numbers", names[i], b, layers);
+                same_counts++;
+
+                if( PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, circuit, params, NULL, &amp) ) {
                     psi = exact_layers(P, layers, theta);
                     /* Equal up to a phase: the overlap has modulus one, and so the probabilities agree too. */
                     for( uint64_t y = 0; y < (((uint64_t)1) << P->n); y++ ) overlap += conj(psi[y]) * (amp[2 * y] + I * amp[2 * y + 1]);
@@ -532,6 +663,9 @@ static void test_circuit(void)
                 } else {
                     EXPECT(0, "%s, block %d: the sampler refused the circuit", names[i], b);
                 }
+                free(r1);
+                free(r2);
+                free(numbers);
                 free(circuit);
                 free(P);
             }
@@ -539,8 +673,12 @@ static void test_circuit(void)
         cfg.layers = 1;
         free(x);
         free(states);
+        free(others);
         qaoa_instance_free(&inst);
     }
+    printf("circuits with the fields as parameters: %d of the same bytes for other neighbours; against the fields as numbers, "
+           "%d with the same angles (%ld rotations, and %ld by 0 of their own), %d with the same state, byte for byte, %d with the same counts\n",
+           same_bytes, same_angles, rotations, by_zero, same_states, same_counts);
     printf("circuit against the exact layers: %d states, overlap off one by at most %.2e\n", compared, worst);
 
     /* An edge of weight 0 is no term and no gate. One block of three
@@ -639,8 +777,11 @@ static void test_closed_forms(void)
         const double theta[2] = { rnd_angle(), rnd_angle() }, w = inst.graph.ew[0];
         double mean = 0.0, variance = 0.0;
 
+        double params[QAOA_MAX_JOB_PARAMS];
+
         (void)qaoa_circuit_build(circuit, room, P, &cfg);
-        EXPECT(0 == qaoa_exact_expectation(P, circuit, theta, &mean, &variance), "the exact expectation could not be had");
+        (void)qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta);
+        EXPECT(0 == qaoa_exact_expectation(P, circuit, params, &mean, &variance), "the exact expectation could not be had");
         EXPECT(fabs(mean - 0.5 * w * (1 + sin(4 * theta[1]) * sin(theta[0] * w))) < TOLERANCE,
                "one edge at gamma=%g beta=%g: expected cut %.15f, closed form %.15f", theta[0], theta[1], mean,
                0.5 * w * (1 + sin(4 * theta[1]) * sin(theta[0] * w)));
@@ -668,8 +809,11 @@ static void test_closed_forms(void)
             P = local_new(&inst, &cfg, 0, states);
             EXPECT((0 == P->m) && (qaoa_local_h(P)[0] == field) && (P->constant == 0.5 * w), "a block of one vertex: %u edges, field %g, constant %g",
                    P->m, qaoa_local_h(P)[0], P->constant);
+            double params[QAOA_MAX_JOB_PARAMS];
+
             (void)qaoa_circuit_build(circuit, room, P, &cfg);
-            (void)qaoa_exact_expectation(P, circuit, theta, &mean, NULL);
+            (void)qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta);
+            (void)qaoa_exact_expectation(P, circuit, params, &mean, NULL);
             EXPECT(fabs(mean - (0.5 * w + field * sin(2 * theta[0] * field) * sin(2 * theta[1]))) < TOLERANCE,
                    "one vertex in a field %g: expected %.15f, closed form %.15f", field, mean,
                    0.5 * w + field * sin(2 * theta[0] * field) * sin(2 * theta[1]));
@@ -696,8 +840,11 @@ static void test_closed_forms(void)
         P = local_new(&inst, &cfg, 0, states);
         h = qaoa_local_h(P);
         EXPECT((0 == P->m) && (fabs(h[0]) != fabs(h[1])), "c4-cross: %u edges inside, fields %g and %g", P->m, h[0], h[1]);
+        double params[QAOA_MAX_JOB_PARAMS];
+
         (void)qaoa_circuit_build(circuit, room, P, &cfg);
-        if( PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, circuit, theta, NULL, &amp) ) {
+        (void)qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta);
+        if( PARSEC_SUCCESS == parsec_qpu_sampler_state(sampler, circuit, params, NULL, &amp) ) {
             for( int q = 0; q < 2; q++ ) {
                 double one = 0.0;
                 for( int y = 0; y < 4; y++ ) if( (y >> q) & 1 ) one += amp[2 * y] * amp[2 * y] + amp[2 * y + 1] * amp[2 * y + 1];
@@ -1039,13 +1186,16 @@ static void test_statistics(void)
             const double theta[2] = { 0.37 / P->largest, 0.41 };
             double mean = 0.0, variance = 0.0;
 
+            double params[QAOA_MAX_JOB_PARAMS];
+
             (void)qaoa_circuit_build(circuit, room, P, &cfg);
-            (void)qaoa_exact_expectation(P, circuit, theta, &mean, &variance);
+            (void)qaoa_job_params(params, QAOA_MAX_JOB_PARAMS, P, &cfg, theta);
+            (void)qaoa_exact_expectation(P, circuit, params, &mean, &variance);
             for( int k = 0; k < 5; k++ ) {
                 qaoa_eval_t F;
                 double z;
                 memset(result, 0, sizeof(*result));
-                EXPECT(0 == qaoa_sample_direct(circuit, theta, (uint32_t)cfg.shots, qaoa_key(0, b, k, 0), result, max_entries, &direct), "the sampler failed");
+                EXPECT(0 == qaoa_sample_direct(circuit, params, (uint32_t)cfg.shots, qaoa_key(0, b, k, 0), result, max_entries, &direct), "the sampler failed");
                 qaoa_eval(&F, P, result);
                 EXPECT(F.valid && ((uint32_t)cfg.shots == F.shots), "a job gave %u shots of %d", F.shots, cfg.shots);
                 /* Six standard errors; the small term is for a circuit whose outcomes all have one value. */

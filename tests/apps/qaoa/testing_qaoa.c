@@ -45,11 +45,19 @@
  *   -L PREFIX      write the timestamps of every job and every update of
  *                  this rank to PREFIX.<rank>.jobs and PREFIX.<rank>.updates
  *                  (one run only)
- *   -M             print one line per run that a script can read
+ *   -M             print one line per run that a script can read (distinct=:
+ *                  the circuits of the run's updates that differ, all ranks)
  *   -C             tasks are to share jobs in this run (to be given with a
  *                  device_qpu_max_batch above one and fewer places at the
  *                  backend than tasks that wait): it is an error if none did
  *   -c 0           do not run the reference, compare nothing
+ *   -N             the circuits of before: a block's fields are numbers in
+ *                  its circuit, which changes with them. By default they are
+ *                  parameters, a block keeps one circuit for the whole run,
+ *                  and that is checked. Unless -c 0, the reference is run
+ *                  with both kinds of circuit, and its final states have to
+ *                  be the same, bit for bit; and the updates of the run have
+ *                  to have run the reference's circuits
  *   -A N           with an instance named (-i or -g): run it N times, the QPU
  *                  service stopped in between, as an application started
  *                  again against backends that stay up
@@ -169,7 +177,8 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
     int elapsed_us = 0, joins_before;
     struct rusage ru0, ru1;
     const int violations = qaoa_taskpool_violations();
-    int errors = 0, rc, owner, have_ref = 0;
+    int errors = 0, rc, owner, have_ref = 0, circuits_built = 0;
+    long run_skipped = 0;           /* the updates of the run that evaluated nothing, on rank 0 */
     /* The QPUs of the run, the ranks that own one, each once, and whether
      * this rank does. */
     const int nb_qpus = parsec_qpu_count();
@@ -230,6 +239,39 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         parsec_qpu_sampler_free(direct.sampler);
         EXPECT(have_ref, "the sequential reference could not run");
         if( !have_ref ) return errors;
+        /* The other kind of circuit gives the same counts, and so the same
+         * final states, bit for bit: the fields as parameters whose values
+         * are the products the sampler forms with the fields as numbers. */
+        {
+            qaoa_config_t other = *cfg;
+            qaoa_run_t ref2;
+            qaoa_direct_t direct2 = { NULL, (uint64_t)parsec_qpu_params.mock_seed };
+
+            other.fields_as_numbers = !cfg->fields_as_numbers;
+            if( 0 == qaoa_sequential_run(inst, &other, (FAIL_KEYS == fail_mode) ? sample_by_key : qaoa_sample_direct,
+                                         &direct2, 0, &ref2) ) {
+                int same = 0;
+
+                EXPECT((0 == memcmp(ref.x, ref2.x, (size_t)K * sizeof(qaoa_state_t))) && (ref.cut_final == ref2.cut_final) &&
+                       (ref.jobs == ref2.jobs) && (ref.accepted == ref2.accepted),
+                       "the reference ends in other states with the fields as %s than as %s",
+                       other.fields_as_numbers ? "numbers" : "parameters", cfg->fields_as_numbers ? "numbers" : "parameters");
+                /* And it ran the other circuits: those of a block with a
+                 * boundary are not the same bytes. */
+                for( int r = 0; r < R; r++ ) {
+                    for( int b = 0; b < K; b++ ) {
+                        const uint64_t c1 = ref.circuit_of[(size_t)r * K + b], c2 = ref2.circuit_of[(size_t)r * K + b];
+                        same += ((0 == c1) != (0 == c2)) || ((0 != c1) && (c1 == c2) && (qaoa_boundary_qubits(inst, b) > 0));
+                    }
+                }
+                EXPECT(0 == same, "%d update(s) of the reference ran the same circuit with the fields as numbers and as parameters, "
+                       "or skipped with one and not the other", same);
+                qaoa_run_free(&ref2);
+            } else {
+                EXPECT(0, "the sequential reference could not run with the other kind of circuit");
+            }
+            parsec_qpu_sampler_free(direct2.sampler);
+        }
     }
 
     X = qaoa_tiles_new(rank, world, -1, K, sizes.state);        /* the state of block b, on rank b mod P */
@@ -338,6 +380,7 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
                "the final cut %.4f is not the initial cut %.4f plus the improvements the updates reported, %.4f",
                cut_final, cut_initial, total.improvement);
         EXPECT(total.updates == (uint32_t)(R * K), "%u updates reported for %d rounds of %d blocks", total.updates, R, K);
+        run_skipped = (long)total.skipped;
         EXPECT((long)total.evaluations + (long)total.failed + 2L * T * total.skipped == evaluations,
                "%u evaluations gave counts, %u failed and %u updates were skipped, of %ld evaluations",
                total.evaluations, total.failed, total.skipped, evaluations);
@@ -415,6 +458,54 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         }
     }
 
+    /* ---- the circuits of the updates, from every rank ----
+     * Each update is built on one rank, which recorded the digest of its
+     * circuit, 0 for one that evaluates nothing: a sum over the ranks puts
+     * them all together, on every rank. Every update that evaluates
+     * something has one; they are the circuits of the reference; and with
+     * the fields as parameters every update of a block has the same. */
+    {
+        const uint64_t *circ = qaoa_taskpool_circuits();
+        int64_t *here = (int64_t*)calloc((size_t)R * K, sizeof(int64_t));
+        int64_t *all  = (int64_t*)calloc((size_t)R * K, sizeof(int64_t));
+        int distinct = 0, recorded = 0, other = 0, moved = 0;
+
+        if( (NULL != circ) && (NULL != here) ) memcpy(here, circ, (size_t)R * K * sizeof(int64_t));
+        if( (NULL == here) || (NULL == all) ||
+            (PARSEC_SUCCESS != parsec_tests_allreduce(parsec, here, all, R * K, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM)) ) {
+            EXPECT(0, "the circuits of the updates could not be put together");
+        } else if( 0 == rank ) {
+            const uint64_t *c_of = (const uint64_t*)all;
+
+            for( int b = 0; b < K; b++ ) {
+                uint64_t first = 0;
+                for( int r = 0; r < R; r++ ) {
+                    const uint64_t c = c_of[(size_t)r * K + b];
+                    int seen = 0;
+                    if( have_ref ) other += (c != ref.circuit_of[(size_t)r * K + b]);
+                    if( 0 == c ) continue;
+                    recorded++;
+                    if( 0 == first ) first = c;
+                    moved += !cfg->fields_as_numbers && (c != first);
+                    for( int b2 = 0; (b2 <= b) && !seen; b2++ ) {
+                        for( int r2 = 0; r2 < R; r2++ ) {
+                            if( ((b2 < b) || (r2 < r)) && (c_of[(size_t)r2 * K + b2] == c) ) { seen = 1; break; }
+                        }
+                    }
+                    distinct += !seen;
+                }
+            }
+            EXPECT((long)recorded == (long)R * K - run_skipped, "%d updates recorded a circuit; %ld evaluated something",
+                   recorded, (long)R * K - run_skipped);
+            EXPECT(0 == other, "%d update(s) ran another circuit than the reference's", other);
+            EXPECT(0 == moved, "%d update(s) of a block ran another circuit than its first, with the fields as parameters", moved);
+            circuits_built = distinct;
+            if( verbose ) printf("  %s [%s]: %d distinct circuit(s) in %d updates\n", inst->name, setting, distinct, recorded);
+        }
+        free(here);
+        free(all);
+    }
+
     /* ---- one line for a script, from rank 0 ---- */
     if( machine && (0 == rank) ) {
         parsec_qpu_stats_t s1;
@@ -422,12 +513,13 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         parsec_qpu_service_stats(&s1);
         parsec_qpu_mock_stats(&m1);
         printf("qaoa_result system=%s instance=%s blocks=%d colours=%d ranks=%d rounds=%d steps=%d layers=%d shots=%d "
-               "time_ms=%.3f cpu_s=%.3f jobs=%lld circuits=%lld late=%lld owner=%d qpus=%d\n",
+               "time_ms=%.3f cpu_s=%.3f jobs=%lld circuits=%lld late=%lld owner=%d qpus=%d fields=%s distinct=%d\n",
                colour_sync ? "C-sync" : ((info.max_batch > 1) ? "D" : "C"), inst->name, K, inst->part.nb_colours, world,
                R, T, cfg->layers, cfg->shots, elapsed_us * 1e-3, cpu_us * 1e-6,
                ((1 == nq) && (0 == owner)) ? (long long)(s1.jobs_submitted - before.jobs_submitted) : -1LL,
                ((1 == nq) && (0 == owner)) ? (long long)(m1.circuits - mock_before.circuits) : -1LL,
-               ((1 == nq) && (0 == owner)) ? (long long)(m1.late - mock_before.late) : -1LL, owner, nb_qpus);
+               ((1 == nq) && (0 == owner)) ? (long long)(m1.late - mock_before.late) : -1LL, owner, nb_qpus,
+               cfg->fields_as_numbers ? "numbers" : "params", circuits_built);
     }
 
     /* ---- the QPUs, on the ranks that own one and on the others ----
@@ -584,6 +676,7 @@ int main(int argc, char *argv[])
         if( 0 == strcmp(argv[i], "-Q") ) { name_qpus = 1; continue; }
         if( 0 == strcmp(argv[i], "-y") ) { colour_sync = 1; continue; }
         if( 0 == strcmp(argv[i], "-M") ) { machine = 1; continue; }
+        if( 0 == strcmp(argv[i], "-N") ) { cfg.fields_as_numbers = 1; continue; }
         if( i + 1 >= test_argc ) { fprintf(stderr, "testing_qaoa: %s needs a value\n", argv[i]); return 1; }
         if(      0 == strcmp(argv[i], "-i") ) { name = argv[++i]; chosen = 1; }
         else if( 0 == strcmp(argv[i], "-g") ) { generated = argv[++i]; chosen = 1; }
@@ -649,7 +742,9 @@ int main(int argc, char *argv[])
                 continue;
             }
             for( size_t s = 0; s < sizeof(settings) / sizeof(settings[0]); s++ ) {
+                const int numbers = cfg.fields_as_numbers;
                 qaoa_config_default(&cfg);
+                cfg.fields_as_numbers = numbers;
                 cfg.layers   = settings[s].layers;
                 cfg.steps    = settings[s].steps;
                 cfg.rounds   = settings[s].rounds;
@@ -725,6 +820,10 @@ int main(int argc, char *argv[])
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
 
-    if( 0 == rank ) printf("testing_qaoa: %s\n", out ? "FAILED" : "passed");
+    if( 0 == rank ) {
+        /* What -N asked for, for the tests to see. */
+        printf("testing_qaoa: the fields were %s in the circuits\n", cfg.fields_as_numbers ? "numbers" : "parameters");
+        printf("testing_qaoa: %s\n", out ? "FAILED" : "passed");
+    }
     return out ? 1 : 0;
 }

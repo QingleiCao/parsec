@@ -71,7 +71,7 @@ typedef struct qaoa_sizes_s {
     size_t local;       /**< for the largest block with the most edges inside one */
     size_t circuit;     /**< for the same */
     size_t opt;         /**< qaoa_opt_t */
-    size_t theta;       /**< the angles of one job */
+    size_t theta;       /**< the parameters of one job (qaoa_job_params) */
     size_t result;      /**< with room for every outcome the largest block can give */
     size_t eval;        /**< qaoa_eval_t */
     size_t report;      /**< qaoa_report_t */
@@ -144,6 +144,12 @@ typedef struct qaoa_update_record_s {
 /** The log of the last taskpool made with log set, until it is freed; NULL
  *  otherwise. */
 void qaoa_taskpool_log(const qaoa_job_record_t **jobs, const qaoa_update_record_t **updates);
+
+/** The digest of the circuit of every update this process built, round by
+ *  round and block by block (r * K + b), 0 for an update that evaluates
+ *  nothing or that another process built: of the last taskpool made, until it
+ *  is freed. */
+const uint64_t *qaoa_taskpool_circuits(void);
 
 /** Tasks of this process, since it started, that read the state of a block
  *  after another number of updates than their place in the graph implies:

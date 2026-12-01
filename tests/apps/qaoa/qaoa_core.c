@@ -29,6 +29,7 @@ void qaoa_config_default(qaoa_config_t *cfg)
     cfg->spsa_gamma = 0.101;
     cfg->gamma0     = 0.5;
     cfg->beta0      = 0.35;
+    cfg->fields_as_numbers = 0;
 }
 
 /* ------------------------------------------------------------------------
@@ -123,12 +124,14 @@ void qaoa_local_build(qaoa_local_t *P, const qaoa_instance_t *inst, const qaoa_c
     }
 
     /* The edges inside the block, each once, in the order of their smaller
-     * end and then of the adjacency list. An edge of weight 0 is no term. */
+     * end and then of the adjacency list. An edge of weight 0 is no term.
+     * And the qubits with an edge to another block, which can have a field. */
     edges = qaoa_local_edges(P);
     for( int i = 0; i < n; i++ ) {
         const int u = qaoa_block_vertex(p, b, i);
         for( int a = g->adj_off[u]; a < g->adj_off[u + 1]; a++ ) {
             const int v = g->adj_v[a];
+            if( p->block_of[v] != b ) P->boundary |= ((uint64_t)1) << i;
             if( (p->block_of[v] != b) || (v < u) || (0.0 == g->adj_w[a]) ) continue;
             edges[P->m].i   = (uint16_t)i;
             edges[P->m].j   = (uint16_t)p->local_of[v];
@@ -177,15 +180,69 @@ double qaoa_local_value(const qaoa_local_t *P, uint64_t bits)
  * Circuit
  * --------------------------------------------------------------------- */
 
+static inline int qaoa_popcount(uint64_t bits)
+{
+    int n = 0;
+    for( ; 0 != bits; bits &= bits - 1 ) n++;
+    return n;
+}
+
+int qaoa_boundary_qubits(const qaoa_instance_t *inst, int b)
+{
+    const qaoa_graph_t *g = &inst->graph;
+    const qaoa_partition_t *p = &inst->part;
+    int count = 0;
+
+    for( int i = 0; i < qaoa_block_size(p, b); i++ ) {
+        const int u = qaoa_block_vertex(p, b, i);
+        int out = 0;
+        for( int a = g->adj_off[u]; a < g->adj_off[u + 1]; a++ ) out |= (p->block_of[g->adj_v[a]] != b);
+        count += out;
+    }
+    return count;
+}
+
+int qaoa_job_params_max(const qaoa_instance_t *inst, const qaoa_config_t *cfg)
+{
+    int most = 0;
+
+    if( cfg->fields_as_numbers ) return 2 * cfg->layers;
+    for( int b = 0; b < inst->part.nb_blocks; b++ ) {
+        const int nb = qaoa_boundary_qubits(inst, b);
+        if( nb > most ) most = nb;
+    }
+    return cfg->layers * (2 + most);
+}
+
+int qaoa_job_params(double *params, int room, const qaoa_local_t *P, const qaoa_config_t *cfg, const double *theta)
+{
+    const double *h = qaoa_local_h(P);
+    int k = 2 * cfg->layers;
+
+    if( (cfg->fields_as_numbers ? k : k + cfg->layers * qaoa_popcount(P->boundary)) > room ) return -1;
+    memcpy(params, theta, (size_t)k * sizeof(double));
+    if( cfg->fields_as_numbers ) return k;
+    for( int l = 0; l < cfg->layers; l++ ) {
+        for( uint32_t q = 0; q < P->n; q++ ) {
+            if( !((P->boundary >> q) & 1) ) continue;
+            /* The coefficient times the parameter, as the sampler forms it
+             * when the field is the coefficient: the same double. */
+            params[k++] = (-2.0 * h[q]) * theta[2 * l];
+        }
+    }
+    return k;
+}
+
 int qaoa_circuit_build(parsec_qpu_circuit_t *circuit, size_t room, const qaoa_local_t *P, const qaoa_config_t *cfg)
 {
     const double *h = qaoa_local_h(P);
     const qaoa_local_edge_t *edges = qaoa_local_edges(P);
     const int n = (int)P->n;
+    const int nb = cfg->fields_as_numbers ? 0 : qaoa_popcount(P->boundary);
     int rc = 0;
 
     if( room < sizeof(parsec_qpu_circuit_t) ) return -1;
-    parsec_qpu_circuit_init(circuit, P->n, (uint32_t)(2 * cfg->layers));
+    parsec_qpu_circuit_init(circuit, P->n, (uint32_t)(cfg->layers * (2 + nb)));
     if( P->skip ) {
         circuit->flags |= PARSEC_QPU_CIRCUIT_EMPTY;
         return 0;
@@ -200,9 +257,19 @@ int qaoa_circuit_build(parsec_qpu_circuit_t *circuit, size_t room, const qaoa_lo
         for( uint32_t e = 0; e < P->m; e++ ) {
             rc |= parsec_qpu_circuit_add(circuit, room, PARSEC_QPU_OP_RZZ, edges[e].i, edges[e].j, 2 * l, -edges[e].w);
         }
-        for( int q = 0; q < n; q++ ) {
-            if( 0.0 == h[q] ) continue;
-            rc |= parsec_qpu_circuit_add(circuit, room, PARSEC_QPU_OP_RZ, q, 0, 2 * l, -2.0 * h[q]);
+        if( cfg->fields_as_numbers ) {
+            for( int q = 0; q < n; q++ ) {
+                if( 0.0 == h[q] ) continue;
+                rc |= parsec_qpu_circuit_add(circuit, room, PARSEC_QPU_OP_RZ, q, 0, 2 * l, -2.0 * h[q]);
+            }
+        } else {
+            /* Every qubit of the boundary, its angle a parameter of its own
+             * (qaoa_job_params), whatever its field is now. */
+            int k = 2 * cfg->layers + l * nb;
+            for( int q = 0; q < n; q++ ) {
+                if( !((P->boundary >> q) & 1) ) continue;
+                rc |= parsec_qpu_circuit_add(circuit, room, PARSEC_QPU_OP_RZ, q, 0, k++, 1.0);
+            }
         }
         /* exp(-i beta X) on every qubit */
         for( int q = 0; q < n; q++ ) {

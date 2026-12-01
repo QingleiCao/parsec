@@ -199,7 +199,7 @@ void qaoa_sizes(qaoa_sizes_t *sizes, const qaoa_instance_t *inst, const qaoa_con
     sizes->local    = qaoa_local_size(p->max_block, p->max_internal);
     sizes->circuit  = qaoa_circuit_size(p->max_block, p->max_internal, cfg->layers);
     sizes->opt      = sizeof(qaoa_opt_t);
-    sizes->theta    = (size_t)(2 * cfg->layers) * sizeof(double);
+    sizes->theta    = (size_t)qaoa_job_params_max(inst, cfg) * sizeof(double);
     sizes->result   = parsec_qpu_result_size(qaoa_result_entries(cfg, p->max_block));
     sizes->eval     = sizeof(qaoa_eval_t);
     sizes->report   = sizeof(qaoa_report_t);
