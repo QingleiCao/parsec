@@ -495,6 +495,19 @@ to whichever QPU of their rank has a place; `-Q` makes every block name its
 own QPU. With QPUs on several ranks, the blocks' quantum tasks go to those
 ranks in turn.
 
+A block keeps one circuit for the whole run: the fields its neighbours put on
+its qubits are parameters of the circuit, one per layer and qubit of the
+boundary, whose values each job carries beside gamma and beta. So a simulator
+that compiles a circuit at its first job compiles each block's once per QPU,
+however often the neighbours change. `-N` (all three programs) gives the
+circuits of before, where a field is a number in the circuit and the circuit
+changes with it. Each rotation is by the same double either way. With
+PaRSEC's sampler (the mock, the loopback adapter) the counts, and so every
+result, are the same: unless given `-c 0`, `testing_qaoa` runs the reference
+both ways and compares them bit for bit. They were the same in the tests made
+with Aer and with CUDA-Q on the CPU; a simulator that groups the gates
+otherwise may differ in the last bits.
+
 ```bash
 mpiexec -n 4 tests/apps/qaoa/testing_qaoa -g grid:16:10:4:2 -T 8 -R 4 -- \
     --mca device_qpu_enabled 1 --mca device_qpu_mock_delay lognormal:14142:0.8326 \
