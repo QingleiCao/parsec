@@ -530,10 +530,29 @@ parsec_dtd_release_data_copy(parsec_data_copy_t *copy)
  * writers. Keep all DTD-side updates atomic because the same counter can also
  * be touched by device and remote-dependency paths.
  */
+/*
+ * The gate lives on the host copy of the data. A flow can be handed the copy
+ * an accelerator wrote, and the readers field of that copy belongs to the
+ * device that manages it (reservations, transfers in flight): counting DTD
+ * readers there too would make a writer wait on users that are not DTD
+ * readers. Every copy of a data leads to the same host copy, so readers and
+ * writers of the data meet on the same counter whichever copy each was given.
+ */
+static inline parsec_data_copy_t *
+parsec_dtd_data_copy_gate(parsec_data_copy_t *data)
+{
+    assert(NULL != data);
+    if( (NULL != data->original) && (NULL != data->original->device_copies[0]) ) {
+        return data->original->device_copies[0];
+    }
+    return data;
+}
+
 static inline int32_t
 parsec_dtd_data_copy_reader_count(parsec_data_copy_t *data)
 {
     assert(NULL != data);
+    data = parsec_dtd_data_copy_gate(data);
     return parsec_atomic_fetch_add_int32(&data->readers, 0);
 }
 
@@ -542,6 +561,7 @@ parsec_dtd_data_copy_reader_retain(parsec_data_copy_t *data)
 {
     int32_t previous;
     assert(NULL != data);
+    data = parsec_dtd_data_copy_gate(data);
     previous = parsec_atomic_fetch_inc_int32(&data->readers);
     assert(previous >= 0);
     return previous + 1;
@@ -552,6 +572,7 @@ parsec_dtd_data_copy_reader_release(parsec_data_copy_t *data)
 {
     int32_t previous;
     assert(NULL != data);
+    data = parsec_dtd_data_copy_gate(data);
     previous = parsec_atomic_fetch_dec_int32(&data->readers);
     assert(previous > 0);
     return previous - 1;

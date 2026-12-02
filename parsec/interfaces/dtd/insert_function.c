@@ -2193,7 +2193,19 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
                          "No dependency tracking is performed for a flow when NULL is passed as as INPUT for that flow.\n");
         }
         if( NULL != current_task->super.data[current_dep].data_in ) {
-            /* printf("[output_data_of_dtd_task] %s, data_in = %p, data_out = %p\n", current_task->super.task_class->name, current_task->super.data[current_dep].data_in, current_task->super.data[current_dep].data_out); */
+            /* A task that ran on an accelerator comes back with the copy its
+             * successors must be given already in data_out: the copy on the
+             * device for a flow it wrote (the host copy once that flow has been
+             * pushed out), and the host copy for a flow it only read. Replacing
+             * it with data_in would hand the successors the copy the task
+             * started from, which a write on the device has made stale; a
+             * successor running on another accelerator would then compute on
+             * the old version. */
+            if( (NULL != current_task->super.data[current_dep].data_out) &&
+                (NULL != this_task->selected_device) &&
+                PARSEC_DEV_IS_GPU(this_task->selected_device->type) ) {
+                continue;
+            }
             current_task->super.data[current_dep].data_out = current_task->super.data[current_dep].data_in;
         }
     }
