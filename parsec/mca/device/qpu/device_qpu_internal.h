@@ -249,6 +249,15 @@ typedef struct parsec_qpu_stats_s {
     uint64_t bind_left;         /**< looks of a QPU with a free place that took none of the tasks it
                                  *   could have run: each cost more on it than elsewhere, and had not
                                  *   waited for that long */
+    uint64_t bind_moved_idle;   /**< of bind_moved, those a QPU took for the time it had stood idle
+                                 *   beside tasks it left, while the QPUs that had their circuit were
+                                 *   expected to be busy for at least the first job it took */
+    uint64_t bind_idle_held;    /**< looks at which a QPU's idle time would have paid for a task and
+                                 *   did not, once per wake-up: a QPU that had its circuit, and on which
+                                 *   it cost less, was expected to be free sooner than the first job
+                                 *   the task would cost on this one (both weighted as first jobs are) */
+    uint64_t bind_idle_escaped; /**< tasks a QPU took for idle time it had held back that way, once it
+                                 *   was six first jobs (and then spent whole) */
     uint64_t first_circuits;    /**< circuits of the jobs a QPU took that it had not run before,
                                  *   named tasks included */
     int64_t  est_job_ns;        /**< what a job is expected to take on a QPU whose circuit it has,

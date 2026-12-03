@@ -174,6 +174,12 @@
 /* The most later jobs of a circuit that keeping it on a slower QPU is taken
  * to cost: enough for a first job of a thousand times a job's difference. */
 #define QPU_BIND_LATER    1024
+/* Idle time a QPU held back, because a QPU that has the circuit was about to
+ * be free, pays for a task all the same once it is this many times the first
+ * job, and is then spent whole (qpu_verdict()). A holder that is never far
+ * from free can still be one that is never short of tasks: beside it a QPU
+ * that stands idle for that long takes its share. */
+#define QPU_BIND_HELD     6
 /* What a look makes of a task that waits. */
 #define QPU_TAKE_NOT      0     /* not for this QPU yet */
 #define QPU_TAKE_NOW      1     /* it costs no more here than anywhere */
@@ -313,7 +319,9 @@ typedef struct qpu_service_s {
                                               * submission is being asked again */
     int64_t                     submit_at;   /* device_qpu_bind = finish: it submits nothing before this; */
     int32_t                     conc;        /* ... and the jobs its backend runs at once, once a job was seen
-                                              * to wait there; 0 before */
+                                              * to wait there; 0 before; */
+    int64_t                     free_at;     /* ... and when it is expected to have a place free again, 0 for
+                                              * now (qpu_publish_free_at()) */
     int32_t                     down;        /* its backend took nothing for too long */
     qpu_heap_t                  pinned;      /* tasks that named it and wait; under the lock of the pool */
     /* device_qpu_bind = finish. The circuits this QPU ran, or runs, the
@@ -348,6 +356,7 @@ typedef struct qpu_service_s {
     int64_t                     tasks_moved;
     int64_t                     tasks_executed;
     int64_t                     bind_home, bind_new, bind_moved, bind_waited, bind_left, first_circuits;
+    int64_t                     bind_moved_idle, bind_idle_held, bind_idle_escaped;
     int64_t                     held_circuits, held_lost, first_said;
 } qpu_service_t;
 
@@ -558,6 +567,10 @@ typedef struct qpu_look_s {
     int      kind;        /* QPU_TOOK_*, of the task it returns */
     int      probe;       /* device_qpu_bind = finish: it is taken to find out what a job takes here */
     int64_t  paid;        /* ... the idle time of this QPU it is taken for; 0: it is taken for itself */
+    int      held;        /* ... the idle time would have paid for a task, and did not: a QPU that
+                           *     has its circuit was about to be free (qpu_verdict()) */
+    int      escaped;     /* ... it is taken for idle time held back that reached QPU_BIND_HELD
+                           *     first jobs, all of which it spends */
     int64_t  credit;      /* ... how long this QPU stood idle beside tasks that waited, since its last look, */
     int64_t  seen;        /* and for how long tasks have waited in all, so far */
     uint32_t left;        /* ... tasks it could have run and leaves for now, */
@@ -703,6 +716,68 @@ static int64_t qpu_first_adds(const qpu_service_t *s, int64_t job)
     return (least > 0) ? least : 0;
 }
 
+/* device_qpu_bind = finish: what a job and what a first job are expected to
+ * take on this QPU, for when it will be free (qpu_publish_free_at()): its
+ * own estimates, completed as qpu_view_init() completes them for any QPU,
+ * not weighted. What nothing says yet: a job as on the fastest QPU that
+ * knows, a first job what it adds on average where it is known. A job told
+ * by first jobs only is taken without what a first job adds. */
+static void qpu_free_estimates(const qpu_service_t *s, int64_t *job, int64_t *first)
+{
+    int64_t fast = 0, sum = 0;
+    int known = 0;
+
+    *job   = QPU_LOAD(&s->est_job_ns);
+    *first = QPU_LOAD(&s->est_first_ns);
+    for( int i = 0; i < pool.nb; i++ ) {
+        const int64_t j = QPU_LOAD(&pool.svc[i].est_job_ns), f = QPU_LOAD(&pool.svc[i].est_first_ns);
+
+        if( (j > 0) && ((0 == fast) || (j < fast)) ) fast = j;
+        if( f >= 0 ) { sum += f; known++; }
+    }
+    if( *first < 0 ) *first = (known > 0) ? sum / known : 0;
+    if( *job <= 0 ) *job = fast;
+    else if( QPU_LOAD(&s->est_from_first) && (known > 0) ) *job = (*job > sum / known + 1) ? *job - sum / known : 1;
+}
+
+/* device_qpu_bind = finish: when this QPU is expected to have a place free
+ * again, for the others (qpu_weigh()). 0 while it has one and may submit;
+ * otherwise the earliest expected end of its jobs in flight, and of `taken`,
+ * a job put together and not yet given to the backend (NULL for none), each
+ * from when the backend took it (or now): a job for each task it carries
+ * and what a first job adds for each circuit that was new here
+ * (qpu_free_estimates()); and in any case not before it may submit again. A
+ * job that runs longer than expected has an end in the past: the QPU is
+ * taken to be about to be free. By its thread, whenever one of these
+ * changes. */
+static void qpu_publish_free_at(qpu_service_t *s, const qpu_job_t *taken)
+{
+    const uint32_t busy = s->in_flight_n + ((NULL != taken) ? 1 : 0);
+    int64_t at = 0;
+
+    if( QPU_BIND_FINISH != pool.bind ) return;
+    if( (NULL != s->deferred) || (busy >= s->max_outstanding) ) {
+        int64_t job, first;
+
+        qpu_free_estimates(s, &job, &first);
+        at = INT64_MAX;
+        for( uint32_t i = 0; i <= s->in_flight_n; i++ ) {
+            const qpu_job_t *j = (i < s->in_flight_n) ? s->in_flight[i] : taken;
+            int64_t end;
+
+            if( NULL == j ) continue;
+            end = ((j == taken) ? parsec_qpu_now_ns() : j->t_taken) + (int64_t)j->nb * job + (int64_t)j->first * first;
+            if( end < at ) at = end;
+        }
+        /* A submission asked again, and nothing in flight: not before it may
+         * submit, below. (With a place free besides, that is when it has
+         * one, as below.) */
+        if( INT64_MAX == at ) at = 0;
+    }
+    if( s->t_next_submit > at ) at = s->t_next_submit;
+    QPU_STORE(&s->free_at, at);
+}
+
 /* Say what a job is expected to take here, and what a first job adds. By
  * its thread.
  *   What a job takes is the moving average of the jobs whose circuit was
@@ -747,6 +822,7 @@ static void qpu_publish_estimates(qpu_service_t *s)
     QPU_STORE(&s->est_dev_ns, dev);
     QPU_STORE(&s->est_first_ns, first);
     QPU_STORE(&s->est_from_first, from_first);
+    qpu_publish_free_at(s, NULL);
 }
 
 /* What the backend of this QPU holds (its held()): circuits that ran there,
@@ -910,6 +986,7 @@ typedef struct qpu_view_s {
     int64_t  job[QPU_MAX_QPUS];         /* what a job is expected to take there; 0: not known */
     int64_t  dev[QPU_MAX_QPUS];         /* and by how much its jobs vary */
     int64_t  first[QPU_MAX_QPUS];       /* what a first job is taken to add there, weighted */
+    int64_t  free_at[QPU_MAX_QPUS];     /* when it is expected to have a place free (qpu_publish_free_at()) */
 } qpu_view_t;
 
 static void qpu_view_init(const qpu_service_t *s, qpu_view_t *v)
@@ -925,6 +1002,7 @@ static void qpu_view_init(const qpu_service_t *s, qpu_view_t *v)
         v->job[i]   = QPU_LOAD(&pool.svc[i].est_job_ns);
         v->dev[i]   = QPU_LOAD(&pool.svc[i].est_dev_ns);
         v->first[i] = QPU_LOAD(&pool.svc[i].est_first_ns);
+        v->free_at[i] = QPU_LOAD(&pool.svc[i].free_at);
         if( v->first[i] >= 0 ) {
             sum_all += v->first[i];
             known_all++;
@@ -977,7 +1055,10 @@ static void qpu_view_init(const qpu_service_t *s, qpu_view_t *v)
  * sooner there. The slower QPU does not count that against itself: while
  * the faster ones have no place, it goes on with the circuit.
  *   Also: as what the task would be taken, and the other QPUs on which it
- * costs least. With the lock of the pool. */
+ * costs least; and, of the other QPUs that could run it and have its
+ * circuit, or are compiling it, when the first is expected to have a place
+ * free (*free_at, INT64_MAX for none), with what a job costs there
+ * (*free_job). With the lock of the pool. */
 /* What a new job waits at QPU o before it runs: the jobs its backend holds
  * beyond those it runs at once, each for its share of a job, once o was
  * seen to hold jobs it did not run (qpu_note_concurrency()); and the time
@@ -1000,10 +1081,12 @@ static int64_t qpu_ahead(const qpu_service_t *s, const qpu_view_t *v, int o, int
 }
 
 static void qpu_weigh(const qpu_service_t *s, const qpu_view_t *v, const qpu_task_t *item,
-                      int64_t *more, int64_t *once, int *kind, uint16_t *best, int64_t *ready)
+                      int64_t *more, int64_t *once, int *kind, uint16_t *best, int64_t *ready,
+                      int64_t *free_at, int64_t *free_job)
 {
     const uint16_t could = (uint16_t)((item->may_run & v->up & ~((item->avoid >= 0) ? (uint16_t)(1u << item->avoid) : 0)) | v->me);
     int64_t fast = INT64_MAX, least = INT64_MAX, here = 0, here_first = 0, job_of[QPU_MAX_QPUS], each[QPU_MAX_QPUS], mine = 0;
+    int64_t held_cost[QPU_MAX_QPUS];
     int here_has = 0, elsewhere = 0;
 
     for( int o = 0; o < pool.nb; o++ ) {
@@ -1019,8 +1102,10 @@ static void qpu_weigh(const qpu_service_t *s, const qpu_view_t *v, const qpu_tas
 
         each[o] = job_of[o] + ahead;
     }
-    mine  = each[s->index];
-    *best = 0;
+    mine      = each[s->index];
+    *best     = 0;
+    *free_at  = INT64_MAX;
+    *free_job = 0;
     for( int o = 0; o < pool.nb; o++ ) {
         int64_t cost;
         int has, at;
@@ -1043,6 +1128,7 @@ static void qpu_weigh(const qpu_service_t *s, const qpu_view_t *v, const qpu_tas
         } else if( has ) {
             elsewhere = 1;
         }
+        held_cost[o] = has ? cost : -1;
         if( cost < least ) {
             least = cost;
             *best = (uint16_t)(1u << o);
@@ -1052,6 +1138,20 @@ static void qpu_weigh(const qpu_service_t *s, const qpu_view_t *v, const qpu_tas
     }
     *more = here - least;
     *once = (*more < here_first) ? *more : here_first;
+    /* Of the other QPUs that have the circuit, those on which it costs less
+     * than here, which it waits for: when the first of them is expected to
+     * have a place free, and a new job not wait behind others there. */
+    for( int o = 0; o < pool.nb; o++ ) {
+        int64_t when;
+
+        if( (o == s->index) || !(could & (1u << o)) || (held_cost[o] < 0) || (held_cost[o] >= here) ) continue;
+        when = v->free_at[o];
+        if( v->now + (each[o] - job_of[o]) > when ) when = v->now + (each[o] - job_of[o]);
+        if( when < *free_at ) {
+            *free_at  = when;
+            *free_job = job_of[o];
+        }
+    }
     /* When the first of the QPUs on which it costs least may submit: until
      * then what it costs there goes down as time goes, and what it costs
      * more here up. */
@@ -1076,32 +1176,61 @@ static void qpu_weigh(const qpu_service_t *s, const qpu_view_t *v, const qpu_tas
  *     the first job costs, and the task has waited for what it costs more
  *     at every job: no task is done sooner for it, but a QPU that leaves
  *     every task does none of the work. That idle time is spent then
- *     (*paid);
+ *     (*paid). Only while every other QPU that has the circuit, and on
+ *     which it costs less, is expected to be busy for at least as long
+ *     (free_at, qpu_weigh(); that time weighted as a first job is,
+ *     device_qpu_bind_first_weight): the first job here then costs no more
+ *     time than waiting for one of them, where with one about to be free it
+ *     would cost a first job of QPU time for a few milliseconds of the
+ *     task's (*held). Idle time held back that way
+ *     pays all the same once it is QPU_BIND_HELD times the first job, and
+ *     is spent whole (*escaped): the holders are about to be free, but
+ *     never short of tasks;
  *   - or, a slower QPU, once it has stood idle for QPU_BIND_PROBE times
  *     what a job costs more on it: one job, to measure again (*probe).
- * Otherwise *when says when the first of these comes. */
+ * Otherwise *when says when the first of these comes: for idle time that
+ * was held back, when the first of those QPUs is expected to be free, or,
+ * one that is free or late already, a job there from now; and no later
+ * than when the idle time would reach QPU_BIND_HELD first jobs. */
 static int qpu_verdict(const qpu_view_t *v, const qpu_task_t *item, int64_t more, int64_t once,
-                       int64_t *paid, int *probe, int64_t *when)
+                       int64_t free_at, int64_t free_job, int64_t *paid, int *probe, int *held, int *escaped,
+                       int64_t *when)
 {
     const int64_t waited = v->now - item->t_wait, every = more - once;
     int64_t t;
 
-    *paid  = 0;
-    *probe = 0;
-    *when  = INT64_MAX;
+    *paid    = 0;
+    *probe   = 0;
+    *held    = 0;
+    *escaped = 0;
+    *when    = INT64_MAX;
     if( 0 == more ) return QPU_TAKE_NOW;
     if( waited >= more ) return QPU_TAKE_DUE;
     if( (once > 0) && (v->idle >= once) && (waited >= every) ) {
-        *paid = once;
-        return QPU_TAKE_DUE;
+        if( (INT64_MAX == free_at) || ((double)(free_at - v->now) * pool.first_weight >= (double)once) ) {
+            *paid = once;
+            return QPU_TAKE_DUE;
+        }
+        if( v->idle >= QPU_BIND_HELD * once ) {
+            *paid    = v->idle;
+            *escaped = 1;
+            return QPU_TAKE_DUE;
+        }
+        *held = 1;
     }
     if( (every > 0) && (v->idle >= QPU_BIND_PROBE * every + once) ) {
         *paid  = (v->idle > 0) ? v->idle : 1;
         *probe = 1;
+        *held  = 0;
         return QPU_TAKE_DUE;
     }
     *when = item->t_wait + more;
-    if( once > 0 ) {
+    if( *held ) {
+        t = (free_at > v->now) ? free_at : v->now + ((free_job > QPU_LEFT_MIN_NS) ? free_job : QPU_LEFT_MIN_NS);
+        if( t < *when ) *when = t;
+        t = v->now + QPU_BIND_HELD * once - v->idle;
+        if( t < *when ) *when = t;
+    } else if( once > 0 ) {
         t = v->now + once - v->idle;
         if( t < item->t_wait + every ) t = item->t_wait + every;
         if( t < *when ) *when = t;
@@ -1153,14 +1282,15 @@ static inline int qpu_taken_before(const qpu_task_t *a, int64_t a_at, const qpu_
  * least, which are woken (qpu_looked_in_vain()), and the moment this QPU
  * may take it. */
 static int qpu_look_at(const qpu_service_t *s, const qpu_view_t *v, const qpu_task_t *item, qpu_look_t *look,
-                       int64_t *more, int64_t *paid, int *probe, int *kind)
+                       int64_t *more, int64_t *paid, int *probe, int *escaped, int *kind)
 {
-    int64_t once, when, ready;
+    int64_t once, when, ready, free_at, free_job;
     uint16_t best;
-    int verdict;
+    int verdict, held;
 
-    qpu_weigh(s, v, item, more, &once, kind, &best, &ready);
-    verdict = qpu_verdict(v, item, *more, once, paid, probe, &when);
+    qpu_weigh(s, v, item, more, &once, kind, &best, &ready, &free_at, &free_job);
+    verdict = qpu_verdict(v, item, *more, once, free_at, free_job, paid, probe, &held, escaped, &when);
+    if( held ) look->held = 1;
     if( QPU_TAKE_NOT == verdict ) {
         /* Not before the QPU it is left for may submit: that one takes it
          * then, and until then the moment this one may take it moves on as
@@ -1178,7 +1308,7 @@ static qpu_task_t *waiting_next_finish(qpu_service_t *s, qpu_task_t *first, uint
     const uint32_t n = (pool.shared.n < QPU_BIND_WINDOW) ? pool.shared.n : QPU_BIND_WINDOW;
     qpu_task_t *chosen = NULL;
     int64_t more, paid, chosen_at = 0;
-    int kind, probe, verdict;
+    int kind, probe, escaped, verdict;
     qpu_view_t v;
 
     qpu_view_init(s, &v);
@@ -1191,7 +1321,7 @@ static qpu_task_t *waiting_next_finish(qpu_service_t *s, qpu_task_t *first, uint
         look->credit = (look->seen > s->left_seen) ? look->seen - s->left_seen : 0;
         v.idle += look->credit;
     }
-    verdict = qpu_look_at(s, &v, first, look, &more, &paid, &probe, &kind);
+    verdict = qpu_look_at(s, &v, first, look, &more, &paid, &probe, &escaped, &kind);
     if( QPU_TAKE_NOW == verdict ) {
         *pos       = first_at;
         look->kind = kind;
@@ -1201,25 +1331,27 @@ static qpu_task_t *waiting_next_finish(qpu_service_t *s, qpu_task_t *first, uint
         chosen      = first;
         chosen_at   = first->t_wait + more;
         *pos        = first_at;
-        look->kind  = kind;
-        look->paid  = paid;
-        look->probe = probe;
+        look->kind    = kind;
+        look->paid    = paid;
+        look->probe   = probe;
+        look->escaped = escaped;
     }
     for( uint32_t i = 0; i < n; i++ ) {
         qpu_task_t *item = pool.shared.items[i];
         int64_t at;
 
         if( (item == first) || !qpu_may_take(s, item, v.up) ) continue;
-        verdict = qpu_look_at(s, &v, item, look, &more, &paid, &probe, &kind);
+        verdict = qpu_look_at(s, &v, item, look, &more, &paid, &probe, &escaped, &kind);
         if( QPU_TAKE_NOT == verdict ) continue;
         at = item->t_wait + more;
         if( (NULL != chosen) && !qpu_taken_before(item, at, chosen, chosen_at) ) continue;
         chosen      = item;
         chosen_at   = at;
         *pos        = i;
-        look->kind  = kind;
-        look->paid  = paid;
-        look->probe = probe;
+        look->kind    = kind;
+        look->paid    = paid;
+        look->probe   = probe;
+        look->escaped = escaped;
     }
     return chosen;
 }
@@ -1238,6 +1370,8 @@ static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *p
     look->kind     = QPU_TOOK_NAMED;
     look->probe    = 0;
     look->paid     = 0;
+    look->held     = 0;
+    look->escaped  = 0;
     look->credit   = 0;
     look->seen     = 0;
     look->left     = 0;
@@ -1265,9 +1399,10 @@ static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *p
     if( (NULL != mine) && ((NULL == any) || task_before(mine, any)) ) {
         *heap = &s->pinned;
         *pos  = 0;
-        look->kind  = QPU_TOOK_NAMED;
-        look->probe = 0;
-        look->paid  = 0;
+        look->kind    = QPU_TOOK_NAMED;
+        look->probe   = 0;
+        look->paid    = 0;
+        look->escaped = 0;
         return mine;
     }
     if( NULL != any ) {
@@ -1514,6 +1649,8 @@ static inline void qpu_count_taken(qpu_service_t *s, const qpu_look_t *look)
     else if( QPU_TOOK_NEW == look->kind )   ctr_add(&s->bind_new, 1);
     else if( QPU_TOOK_MOVED == look->kind ) ctr_add(&s->bind_moved, 1);
     if( look->paid > 0 ) ctr_add(&s->bind_waited, 1);
+    if( (look->paid > 0) && !look->probe && !look->escaped && (QPU_TOOK_MOVED == look->kind) ) ctr_add(&s->bind_moved_idle, 1);
+    if( look->escaped ) ctr_add(&s->bind_idle_escaped, 1);
 }
 
 /* Put the next job of this QPU together, from the tasks it may take; NULL
@@ -1535,6 +1672,7 @@ static qpu_job_t *qpu_job_form(qpu_service_t *s, qpu_look_t *look)
     }
     (void)waiting_take(heap, pos);
     qpu_count_taken(s, look);
+    if( look->held ) ctr_add(&s->bind_idle_held, 1);
     waiting = s->pinned.n + pool.shared.n;
     if( (s->max_batch > 1) && (0 == lead->attempts) && (waiting > 0) ) {
         /* The jobs that can be submitted right now: one per free place at
@@ -1577,6 +1715,9 @@ static qpu_job_t *qpu_job_form(qpu_service_t *s, qpu_look_t *look)
             }
         }
         job->probe = look->probe;
+        /* The others see from now on when it will be free again: its backend
+         * may take a while to take the job. */
+        qpu_publish_free_at(s, job);
         /* The time it stood idle beside tasks that waited ends here, and
          * what this task was taken for comes off it: that time is spent
          * once. */
@@ -1684,6 +1825,7 @@ static void qpu_job_event(qpu_service_t *s, const parsec_qpu_event_t *event)
         return;
     }
     ctr_add(&s->c_in_flight, -1);
+    qpu_publish_free_at(s, NULL);
 
     if( PARSEC_QPU_JOB_DONE == event->state ) {
         for( uint32_t i = 0; i < job->nb; i++ ) {
@@ -1751,6 +1893,7 @@ static void qpu_check_deadlines(qpu_service_t *s)
         if( job->deadline > now ) { i++; continue; }
         s->in_flight[i] = s->in_flight[--s->in_flight_n];
         ctr_add(&s->c_in_flight, -1);
+        qpu_publish_free_at(s, NULL);
         qpu_job_circuits(s, job, 0);
         /* From here on the job is not in flight: if the backend reports its
          * end all the same, the report finds nothing and is ignored. */
@@ -1998,6 +2141,7 @@ static void qpu_looked_in_vain(qpu_service_t *s, const qpu_look_t *look, int64_t
     int64_t again;
 
     s->idle_ns += look->credit;
+    if( look->held && !counted ) ctr_add(&s->bind_idle_held, 1);
     if( 0 == look->left ) {
         s->left_since = 0;
         return;
@@ -2143,8 +2287,9 @@ static void qpu_admit(qpu_service_t *s)
             ctr_add(&s->c_in_flight, 1);
             ctr_max(&s->max_in_flight, (int64_t)s->in_flight_n);
             /* The others count the places that are left when they put their
-             * own jobs together. */
+             * own jobs together, and see when it will have one again. */
             (void)qpu_note_places(s);
+            qpu_publish_free_at(s, NULL);
             continue;
         }
 
@@ -2153,6 +2298,9 @@ static void qpu_admit(qpu_service_t *s)
         qpu_job_circuits(s, job, 0);
         qpu_job_failed(s, job, PARSEC_QPU_STATUS_FAILED);
     }
+    /* A submission asked again, given up on, or refused, and the next moment
+     * it may submit. */
+    qpu_publish_free_at(s, NULL);
 }
 
 /* How long the progress thread may sleep: until the next thing it has to do
@@ -2412,6 +2560,7 @@ static void qpu_service_reset(qpu_service_t *s)
     s->t_next_submit   = 0;
     QPU_STORE(&s->submit_at, 0);
     QPU_STORE(&s->conc, 0);
+    QPU_STORE(&s->free_at, 0);
     s->t_retry         = INT64_MAX;
     s->t_unavailable   = 0;
     s->latency_ns      = 0;
@@ -2445,6 +2594,9 @@ static void qpu_service_reset(qpu_service_t *s)
     QPU_STORE(&s->bind_moved, 0);
     QPU_STORE(&s->bind_waited, 0);
     QPU_STORE(&s->bind_left, 0);
+    QPU_STORE(&s->bind_moved_idle, 0);
+    QPU_STORE(&s->bind_idle_held, 0);
+    QPU_STORE(&s->bind_idle_escaped, 0);
     QPU_STORE(&s->first_circuits, 0);
     QPU_STORE(&s->held_circuits, 0);
     QPU_STORE(&s->held_lost, 0);
@@ -2728,6 +2880,9 @@ static void qpu_stats_add(qpu_service_t *s, parsec_qpu_stats_t *stats)
     stats->bind_moved      += (uint64_t)ctr_get(&s->bind_moved);
     stats->bind_waited     += (uint64_t)ctr_get(&s->bind_waited);
     stats->bind_left       += (uint64_t)ctr_get(&s->bind_left);
+    stats->bind_moved_idle += (uint64_t)ctr_get(&s->bind_moved_idle);
+    stats->bind_idle_held  += (uint64_t)ctr_get(&s->bind_idle_held);
+    stats->bind_idle_escaped += (uint64_t)ctr_get(&s->bind_idle_escaped);
     stats->first_circuits  += (uint64_t)ctr_get(&s->first_circuits);
     stats->held_circuits   += (uint64_t)ctr_get(&s->held_circuits);
     stats->held_lost       += (uint64_t)ctr_get(&s->held_lost);

@@ -256,10 +256,14 @@ static void qpu_module_print_statistics(const parsec_device_qpu_module_t *qpu)
     if( stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_left + stats.first_circuits > 0 ) {
         /* device_qpu_bind = finish */
         printf("    of the tasks that named no QPU it took %"PRIu64" whose circuit it had, %"PRIu64" whose circuit no QPU had "
-               "and %"PRIu64" whose circuit other QPUs had, %"PRIu64" of them because it had waited long enough; %"PRIu64
+               "and %"PRIu64" whose circuit other QPUs had (%"PRIu64" of these for the time it had stood idle); %"PRIu64
+               " of all of them before they had waited what they cost more here, for that time or to measure again; "
+               "its idle time was held back %"PRIu64" time(s), a QPU with the circuit being about to be free, and paid "
+               "all the same %"PRIu64" time(s), once it was six first jobs; %"PRIu64
                " circuit(s) were new to it; it left the tasks that "
                "waited to other QPUs %"PRIu64" time(s); a job is taken for %.3f ms here, and a first job for %.3f ms more\n",
-               stats.bind_home, stats.bind_new, stats.bind_moved, stats.bind_waited, stats.first_circuits, stats.bind_left,
+               stats.bind_home, stats.bind_new, stats.bind_moved, stats.bind_moved_idle, stats.bind_waited,
+               stats.bind_idle_held, stats.bind_idle_escaped, stats.first_circuits, stats.bind_left,
                (double)stats.est_job_ns * 1e-6, (double)((stats.est_first_ns > 0) ? stats.est_first_ns : 0) * 1e-6);
         if( stats.held_circuits + stats.held_lost + stats.first_said > 0 ) {
             printf("    its backend said it held %"PRIu64" circuit(s), lost what it held %"PRIu64" time(s), and said %"PRIu64
