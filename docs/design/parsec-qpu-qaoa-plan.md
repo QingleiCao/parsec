@@ -4397,12 +4397,155 @@ E14's mock instance (16 blocks of 8 qubits, 1,024 jobs of 20 ms on average), fir
 
 ### What is open
 
-- **`finish` with few circuits.** It compiles a circuit on the QPU where a task of it first runs, and moves a task that waited for that QPU as long as a first job costs. With 16 circuits this cost it the first run at 24 qubits on 2 and 4 QPUs (24 and 30 first jobs against `turn`'s 16) and the warm runs at 28 qubits on 8 QPUs (10 and 16 first jobs where `any`, whose first run compiled every circuit on every QPU, makes none). No rule is best everywhere now: on the first run `turn` at 2 and 4 QPUs and `finish` at 3, 6 and 8; on the warm runs `any` (or within 1% of the best). M12's rule is not touched; changing it would be a plan of its own.
+- **`finish` with few circuits.** It compiles a circuit on the QPU where a task of it first runs, and moves a task that waited for that QPU as long as a first job costs. With 16 circuits this cost it the first run at 24 qubits on 2 and 4 QPUs (24 and 30 first jobs against `turn`'s 16) and the warm runs at 28 qubits on 8 QPUs (10 and 16 first jobs where `any`, whose first run compiled every circuit on every QPU, makes none). No rule is best everywhere now: on the first run `turn` at 2 and 4 QPUs and `finish` at 3, 6 and 8; on the warm runs `any` (or within 1% of the best). M12's rule is not touched; changing it would be a plan of its own. Section 10.11 (M15) plans the change for the warm runs, after E17 measured what two settings that exist give.
 - **The same numbers on the GPU simulator** were not compared: E16 runs without the reference (`-c 0`), and the review's replays were on CPUs.
 - **Several layers on GPUs**: not measured, as the plan said.
 - **The planted bug no test notices**, above.
 - **The four-counter detector's race** (`termination:dynamic:mp:4`), above: the runtime's, fixed outside this branch.
 - **Tasks that share jobs with two places at the backend** under AddressSanitizer share none, before M14 as with it (above).
+
+## 9.15 M15: idle time that pays only for a wait that would last (2026-12-02)
+
+Approved with "Approve, start M15", on the plan of section 10.11. Built on `f4fdfba49`; nothing of it is committed. It changes `parsec/mca/device/qpu` (`device_qpu_progress.c`, `device_qpu_internal.h`, `device_qpu_module.c`), `tests/runtime/qpu` (`qpu_bind.jdf`, `Testings.cmake`) and `tools/qpu/README.md`; nothing in the adapters, the protocol or the application. The mock, and the CUDA-Q adapter program with its GPU simulator on guyot for E18: no provider was contacted, and nothing in the change can reach a quantum device.
+
+**The reruns at 28 qubits on 8 QPUs no longer move tasks, and every run on the mock is as fast as before or faster; but the plan's rule alone broke two tests, and what makes them pass is a departure.** As planned, a QPU's idle time pays for a task only while the QPUs that hold its circuit will stay busy for at least the first job the move costs. That turned the clause off beside a holder that is never far from free but never short of tasks, and `bind:back` and `bind:first:long` failed: the QPU beside it ran nothing. So idle time held back pays all the same once it reaches six first jobs, and is then spent whole (the *escape*). In E18 the reruns at 28 qubits on 8 QPUs made no move in 8 reruns, where the control made 14, all paid by idle time; three of the four criteria are met, and the third fails at 2 of 16 comparisons, both at 24 qubits.
+
+### What exists now
+
+- **Each QPU says when it will next have a place free** (`free_at`, `qpu_publish_free_at()`): 0 while it has one and may submit; otherwise the earliest expected end of its jobs in flight, and of a job it has put together and not yet given to its backend, each a job per task and a first job per circuit new to it by its own estimates, not weighted (those it lacks taken from the other QPUs', `qpu_free_estimates()`); never before it may submit again. Its thread writes it when a job is put together, taken, ended or given up, at the end of each turn at its backend, and when its estimates change; the others read it without the lock.
+- **The clause** (`qpu_verdict()`): the idle time pays for a task only while every other QPU that holds its circuit, or is compiling it, that is up and could run it, and on which it costs less than here, is expected to be busy for at least `once`. A holder's moment is its `free_at`, or later when a new job would wait behind others at its backend (`qpu_ahead()`); its time is weighted as first jobs are (`device_qpu_bind_first_weight`), as `once` is. With no such QPU the clause is as before.
+- **The escape**: idle time held back pays all the same once it is `QPU_BIND_HELD` (6) times `once`, and is spent whole.
+- **The next look** after the clause was held back: when the first of those holders is expected to be free, or, one that is free or late already, a job there later (100 µs at least); and no later than when the idle time reaches six first jobs.
+- **Unchanged**: the bound `waited >= more`, the probe of a slower QPU, how a task is weighed, how idle time is counted.
+- **Counters**: `bind_moved_idle` (moves the idle time paid for while the holders were busy), `bind_idle_held` (looks at which it was held back, once per wake-up), `bind_idle_escaped` (tasks taken by the escape). `bind_waited` is as before. The statistics line says what each counts: its "W of them because it had waited long enough", which counted tasks of every kind, is gone.
+- **Tests**: 4 new. `bind:idle:held` (a holder 2 ms from free, the idle time held back, the other QPU runs nothing, and looks again when the holder is to be free, not every 100 µs: `-K 1500`), `bind:idle:paid` (a holder compiling for 100 ms: the idle time pays), `bind:idle:paid:weight` (the same at weight 2, where only the weighted holder time pays), `bind:idle:escape` (a holder never short of tasks: the escape pays). `qpu_bind` checks the three counters (`-M`, `-P`, `-B`, `-S`, `-Y`) and that moves for idle time and escapes are moves taken before they had waited. The comments of `bind:back` and `bind:first:long` give their new measurements.
+- **`tools/qpu/README.md`**: the clause, the escape and the next look; the statistics line; where it loses (a QPU back from an outage takes its share later; in a long enough run a QPU beside holders about to be free still moves a task per six first jobs of idle time); the two settings of E17, for QPUs whose job times hardly vary, measured before M15.
+
+### How it departs from the plan
+
+- **The escape**, not in the plan. Copy 1, the plan as written, failed `bind:back` (the QPU back from an outage ran 0 of 600 jobs; 1.35 s, where the clause before M15 gives 245 jobs and 0.87 s) and `bind:first:long` (2.05 s against its limit of 2.0; 1.61 before). The plan's alternative `bank`, which counts the tasks queued at the holder, would not have passed either: five tasks of 2 ms are short of a first job of 20. The value was chosen by trial (`exp_qpu/checks/m15/status_escape*`, every `bind` test once and the four that matter five times each) and in the model of section 10.11 (`exp_qpu/checks/m15/model/`):
+
+  | Escape at | Spent | `bind` tests | `bind:back`: jobs of the QPU back, time | `bind:first:long` | Model: moves in 10 reruns at 28 qubits on 8 QPUs, from E16's placement |
+  |---|---|---|---|---|---|
+  | none (the plan) | | 2 fail | 0 of 600, 1.35 s | 2.05 s | 0 |
+  | 2 first jobs | whole | `bind:idle:held` (copy 1's form) fails in 5 of 6 runs | 226, 0.89 s | 1.66 s | 52 |
+  | 4 | whole | the same, in 2 of 6 | 192, 0.96 s | 1.79 s | 7 |
+  | 5 | whole | the same, in 2 of 6 | 177 to 197, 0.99 s | 1.93 s | 0 |
+  | 6 | whole | all pass, 6 of 6 | 167, 1.01 s | 1.86 s | 0 |
+  | 8 | whole | `bind:back` fails in 5 of 6 (148 jobs, its floor 150) | 148, 1.05 s | 1.91 s | 0 |
+  | 8 | one first job | all pass, 6 of 6 | 211, 0.92 s | 1.84 s | not modelled |
+
+  Spending one first job passes the tests at 8 but leaves the idle time to grow for the whole run, which is the defect M15 removes; spent whole, it stays under six first jobs. At five and six the model gives the same numbers as the plan's rule at every GPU point of E14's part B and every mock setting but one (80 ms first jobs, a coefficient of variation of 1, 8 QPUs: at six the first run 0.858 of the better of `any` and `turn` and the rerun 1.093 of `any`, without the escape 0.832 and 1.105).
+- **The holders' time is weighted** as first jobs are. The plan compared it unweighted, which at weight 2 would have turned the clause off against a compiling holder (the first review).
+- **A holder's queue at its backend counts**; **`free_at` is also published when a job is put together**, before the backend takes it; **estimates a holder lacks are the others'**; **only holders on which the task costs less than here count**. The plan had none of these; the first review found each case.
+- **The next look** is a job after a holder that is free or late, not the bound: with the bound only, a QPU that saw the holder free a moment before it started compiling would look again only when the task's wait had moved it anyway.
+- **Three counters**, not two, and **four tests**, not two.
+- **E18's criterion 1** counts escapes as moves paid by idle time (`exp_qpu/checks/e18/criteria_note.md`, written before E18's results were read).
+
+### Copies, reviews, jobs
+
+| Copy | What | Its checks |
+|---|---|---|
+| 1 | The plan as written | 2 `bind` tests fail; the rest of every QPU and QAOA test passes (Debug). **Independent review**: one defect (the two tests), risks (the weighting, a backend's queue, the moment before the backend takes a job and a holder that knows nothing, holders on which the task costs more, the next look, the idle time growing while held) and nits |
+| 2 | The escape at six first jobs, spent whole; its counter; a test of it | Every `bind` test passes, `bind:back` and `bind:first:long` 20 times, but the new escape test, which was wrong (tasks waited out the bound while the holder compiled six circuits) |
+| 3 | The review's risks and nits; the escape test with one circuit; `bind:idle:paid` with a wider window | Every `bind` test in Debug and Release, the new tests and the two old ones 20 times, every QPU and QAOA test; the clause as before M15, never paying, and without the escape each fail the tests they should |
+| 4 | `README.md` only | The jobs below. **Second independent review**: two defects (an escape counted for a task that named its QPU; `bind:back` fails one check under the thread sanitizer, below), the escape's rate in long runs (below), the tests' margins, four of copy 3's changes with no test that fails without them |
+| 5 | The first defect fixed; the tests' margins widened; `bind:idle:paid:weight`; a check that escapes are moves | Every `bind` test, the new and the two old 20 times, in Debug and Release; the clause unweighted fails `bind:idle:paid:weight` |
+| 6 | `-K 1500` on `bind:idle:held` | The jobs below |
+
+The working tree is copy 6 (`/home/qcao3/qpu_m15_tmp/src6`; `sha256` of its difference to `f4fdfba49` in `parsec`, `tests` and `tools` starts `de5bb36492d5c762`). Copies 5 and 6 change nothing E18 runs (the counter of the first defect counts tasks that name their QPU; E18's name none). Scripts, status files and logs: `exp_qpu/checks/m15/` (`jobids`, the reviews in `review/`); E18's in `exp_qpu/checks/e18/` and `exp_qpu/e18_gpu/`.
+
+### Verification
+
+| What | Where | Result |
+|---|---|---|
+| Debug with `PARSEC_DEBUG_PARANOID` and MPI, both Pythons: the whole suite | histamine3, exclusive (Slurm job 69418, copy 6) | 471 of 472: `collections/redistribute_random:mp` failed once (below) |
+| Release, shared: the whole suite | same | 472 of 472 |
+| Release with profiling: every QPU and QAOA test | same | 305 of 305 |
+| The component off | same | configured, 168 tests |
+| The 75 `bind` tests, 20 times each, Debug and Release | same | no failure |
+| Every QPU and QAOA test 3 times, Debug | same | no failure in 915 runs |
+| Copy 4: the same | histamine3 (69398) | 471 of 471 in Debug and in Release, 304 of 304 with profiling; every repeat without a failure |
+
+`collections/redistribute_random:mp` is a test of the runtime's data collections, which do not use the component. It failed once in copy 6's Debug suite, which kept no output of it; 30 runs more each of copy 6 and of `f4fdfba49` in Debug (caffeine, Slurm job 69619) did not fail.
+
+### Does a test notice
+
+28 deliberate bugs in M15's code (`exp_qpu/checks/m15/mutate_m15.py`: the clause, the escape, what a QPU publishes, which QPUs are holders, the next look, the counters), each built into a copy of copy 6 and run against every `bind` test and every test of the application but the adapters', twice (methane, Slurm job 69420). **14 are noticed; 14 are not**:
+- **noticed**: the clause always paying (the rule before M15) or never; the holders' time unweighted, or against twice the first job; no escape, or at one first job, or at thirty; `free_at` without first jobs, or never read; the next look at once; the moves paid not counted, escapes counted as such moves, or not counted; held looks not counted.
+- **not noticed**: the escape spending one first job; `free_at` of the last job, busy with a place free, not published when a job is put together or when it ends, without the others' estimates; holders at any cost, without their backend's queue, or the latest of them; the next look at the bound only, or without the escape's moment; held looks counted twice, not reset; the probe leaving a look held. Each changes when, or how often, a move happens in cases no mock test sets up (several places with a queue, a slower holder, a backend that takes long to take a job), or only a count.
+
+On copy 4, four of these were noticed by tests whose margins copy 5 widened (`bind:idle:paid` and `bind:idle:escape` failed now and then); they are counted as not noticed. In the run without a bug at the end of the job, `bind:back` failed once in two (below).
+
+### Sanitizers
+
+Copy 6, on caffeine (Slurm job 69419), builds without MPI with GCC 12.4. Every count is read from what the programs printed; `ctest -V` keeps the output of the tests that pass (sections 9.12 to 9.14 counted from logs that were not written, or from failed tests only).
+
+- **Address and undefined behaviour** on every QPU and QAOA test: 245 of 245, no error of AddressSanitizer; 213 reports of the undefined-behaviour sanitizer, all at `parsec/parsec.c:2057`, the runtime's report of section 9.9, none in the component. By hand, 7 runs with leaks counted (the four new tests and `bind:back`, places with a queue, the application with `finish` once and twice against the same mocks): no error; 6 leak records in each `qpu_bind` run and 23 to 24 in each run of the application, none with a frame in the component.
+- **Threads**, the same 7 runs: the reports are the runtime's (`parsec_release_local_OUT_dependencies`, the LIFOs, atomics, `parsec_obj_init`); none has a frame at a line M15 wrote. The component's frames in them are callers that were there before (handing a task to its device, completing it, starting the service).
+- **`bind:back` under the thread sanitizer** fails its check that a task was taken for idle time (`-W 1`), in copy 4's job and copy 6's. Its QPU back from the outage ran 310 of 600 jobs: under the sanitizer's slowness it got its share as new circuits and by the bound, and the clause, held back, paid nothing. The runs of M12 to M14 passed it.
+
+### E18 on GPU-simulated QPUs
+
+E14's part B on guyot's eight A100 (Slurm jobs 69402 and 69403, 12 and 7 minutes), each job building the control (`f4fdfba49`, M14's `finish`) and copy 4: each setting starts its adapters once, then a first run and two reruns. Seconds; where repeated (28 qubits on 8 QPUs four times, 24 qubits twice), the mean of the first runs and of all the reruns.
+
+| Qubits | QPUs | Control: first, reruns | M15: first, reruns | M15 / control | M15 reruns / `any`'s before M14 (E13) | M15 with E17's settings: first, reruns |
+|---|---|---|---|---|---|---|
+| 28 | 8 | 7.31, 5.70 | 6.60, 5.61 | 0.904, 0.984 | 0.964 | 6.15, 5.66 |
+| 28 | 6 | 8.85, 7.38 | 8.54, 7.42 | 0.966, 1.006 | 1.008 | 10.63, 8.27 |
+| 28 | 4 | 12.18, 10.94 | 12.32, 10.93 | 1.011, 0.999 | 1.001 | 11.73, 10.94 |
+| 28 | 3 | 16.54, 14.47 | 16.49, 14.59 | 0.997, 1.008 | 1.011 | 16.17, 14.89 |
+| 28 | 2 | 23.94, 21.91 | 24.00, 21.88 | 1.002, 0.998 | 1.006 | 23.25, 21.76 |
+| 24 | 8 | 2.31, 0.83 | 1.82, 0.87 | 0.787, **1.057** | 0.643 | 1.47, 0.84 |
+| 24 | 4 | 2.96, 1.55 | 2.91, 1.56 | 0.983, 1.003 | 1.038 | 2.55, 1.68 |
+| 24 | 2 | 4.59, 3.02 | 4.86, 3.06 | **1.059**, 1.010 | 0.996 | 4.46, 3.02 |
+
+- **Failure B is gone.** At 28 qubits on 8 QPUs the control's 8 reruns moved 14 tasks, all paid by idle time (4, 0, 6, 0, 0, 0, 3, 1); M15's moved none. Its reruns took 5.54 to 5.67 s, the control's 5.52 to 5.95; `any` on the day 5.49 and 5.54. Its first runs are 10% shorter (4 to 16 moves where the control made 25 to 32).
+- **24 qubits on 8 QPUs**: no rerun of either moved a task. M15's first runs made 9 and 14 moves where the control made 24 and 21, and are 21% shorter; each circuit is left on fewer QPUs, and the reruns take 5.7% longer, the trade E17 measured with the two settings (section 10.11).
+- **24 qubits on 2 QPUs**: M15's first runs made 6 and 7 moves, the control's 1 and 3, all by the bound, which M15 does not touch. E16's and E17's `finish` made 8 each at this point (4.88 and 5.06 s): the control's were the short ones.
+- **With E17's two settings** every first run but one is shorter than the control's; at 28 qubits on 6 QPUs, one setting, the first run is 20% longer and the reruns 12% (one move in a rerun).
+
+### E18 on the mock
+
+E16's mock settings, four seeds, a first run and a rerun in one process (serotonin, Slurm job 69401, 160 of 160 processes passed). Medians, seconds; ratios to the control.
+
+| First job adds | QPUs | CV | `any`: first, rerun | Control: first, rerun | M15 / control | M15 with E17's settings / control |
+|---|---|---|---|---|---|---|
+| 80 ms | 2 | 0 | 11.54, 10.27 | 11.19, 10.28 | 1.001, 1.005 | 0.975, 0.999 |
+| 80 ms | 2 | 1 | 11.71, 10.41 | 11.62, 10.51 | 1.007, 0.991 | 0.986, 1.003 |
+| 80 ms | 4 | 0 | 6.41, 5.13 | 5.80, 5.15 | 1.000, 1.004 | 0.940, 0.996 |
+| 80 ms | 4 | 1 | 6.53, 5.23 | 6.04, 5.28 | 1.007, 1.014 | 1.055, 1.071 |
+| 80 ms | 8 | 0 | 3.88, 2.57 | 2.85, 2.72 | 0.993, 0.960 | 0.959, 0.946 |
+| 80 ms | 8 | 1 | 4.13, 2.86 | 3.81, 3.08 | 0.957, 1.012 | 1.046, 1.083 |
+| 500 ms | 4 | 0 | 13.13, 5.13 | 9.33, 5.22 | 0.903, 1.002 | 0.764, 0.983 |
+| 500 ms | 4 | 1 | 13.26, 5.24 | 9.42, 5.40 | 0.954, 1.014 | 0.873, 1.069 |
+| 500 ms | 8 | 0 | 11.44, 2.57 | 4.07, 2.60 | 1.002, 1.008 | 0.878, 0.989 |
+| 500 ms | 8 | 1 | 12.20, 2.85 | 7.07, 3.81 | 0.813, 0.918 | 0.683, 0.979 |
+
+M15 is within 1.4% of the control or shorter everywhere, and 19% and 8% shorter at 500 ms first jobs on 8 QPUs with job times that vary. With E17's two settings the reruns take up to 8% longer where job times vary, as section 10.11 found.
+
+### The acceptance criteria of section 10.11
+
+| Criterion | Result |
+|---|---|
+| The whole suite as before, in Debug and Release and with profiling | **Met** but for one failure outside the component: `collections/redistribute_random:mp`, once in Debug, then 30 runs without a failure, with M15 and without it |
+| E18: at 28 qubits on 8 QPUs, no move paid by idle time in the reruns with M15 | **Met**: none in 8 reruns (the control: 14) |
+| E18: every rerun with M15 within 5% of `any`'s before M14 | **Met**: 0.643 to 1.038 |
+| E18: no first run and no rerun with M15 more than 5% slower than the control's | **Failed** at 2 of 16: the reruns at 24 qubits on 8 QPUs (1.057) and the first run at 24 qubits on 2 QPUs (1.059); the others 0.787 to 1.011 |
+| E18: on the mock, no run with M15 more than 5% slower than the control's | **Met**: 0.813 to 1.014 |
+
+### Against the predictions
+
+- **The GPUs** (section 10.11's table, the model's `bank0`; at six first jobs the model gives the same): first runs at 28 qubits on 8 QPUs 6.46 predicted, 6.60 measured; on 6, 8.40 and 8.54; at 24 qubits on 8, 1.66 and 1.82; elsewhere unchanged as predicted, within 1.1% of the control but at 24 qubits on 2 QPUs (above). Reruns at 28 qubits on 8 QPUs: no move, as predicted; 5.61 s, between the model's 5.57 from its own placement and 5.79 from E16's.
+- **The mock** (the model on E16's mock settings): the model had M15 shorter or the same in 8 of 10 settings and a rerun 4.6% longer at 80 ms, CV 1, 8 QPUs; measured, 1.2% longer there, and no run more than 1.4% longer. At 500 ms, CV 1, 8 QPUs the model gave 0.77 and 0.93 of the control; measured, 0.81 and 0.92.
+
+### What is open
+
+- **The escape bounds bad moves by rate, not to none** (the second review): beside holders that are about to be free, a QPU still moves a task each time its idle time held back reaches six first jobs. In E16's pattern the model has none, at five first jobs too, and E18 measured none; in a run several times as long, or where tasks wait longer beside idle QPUs, there can be some, and idle QPUs reach six first jobs together. Forgetting the idle time held back when the holders stand idle, or when no task waits, would remove it; it is not built.
+- **The test margins**: `bind:first:long` runs at 1.87 s against its limit of 2.0 (1.61 before M15), and `bind:back`'s QPU runs 168 jobs against its floor of 150 (245 before). Under the load of the planted-bug job (Debug, the bind tests and the application's, six at a time) `bind:back` failed once, in the run without a bug at the end of the job, whose output was not kept; 10 rounds more of the same tests under the same load, with copy 6 and with the control (methane and histamine3, Slurm jobs 69617 and 69618), passed every time, as did the suite's 20 repeats in Debug and Release.
+- **`bind:back` under the thread sanitizer**, above.
+- **The 14 planted bugs no test notices**, above: tests with places and a queue, a slower holder and a slow submission would notice some of them.
+- **Failure A** (first runs at 24 qubits on 2 and 4 QPUs) is untouched, as planned: E17's settings close it on steady QPUs.
 
 ---
 
@@ -5197,6 +5340,115 @@ Written on 2026-12-01, on "Write the plan", after M13 was committed and pushed (
 - **A product of parameters in the format**, above: not needed for this.
 - **Several layers on GPUs**: the plan measures one layer, as E13 to E15 did; more layers add p parameters per boundary qubit and no circuit.
 - **M12's rule and M13's protocol**: not touched. What the reruns' moves and the losses at 2 and 4 QPUs become with fewer circuits is part of what E16 measures.
+
+## 10.11 M15: idle time that pays only for a wait that would last (plan)
+
+Written on 2026-12-02, on "Plan M15 (bank0)", after M14 was committed and pushed (section 9.14), a diagnosis of E16's two failures, and E17. It was built on "Approve, start M15": section 9.15 has what was built, how it departs from this plan (above all, an escape the plan did not have), and E18. Source references are to `f4fdfba49`.
+
+**What it is for.** E16 failed two criteria, both with M12's rule (`finish`), and both are moves: a task leaves the QPU that holds its circuit and pays a first job on another one, a few milliseconds before the holder would have taken it. In first runs the task has waited as long as a first job costs (failure A: 24 qubits on 2 and 4 QPUs). In reruns a QPU's idle time pays for the move after a few tens of milliseconds (failure B: 28 qubits on 8 QPUs). E17 showed that two settings that exist close both on the GPU-simulated QPUs, but those settings cost reruns where job times vary, so they cannot be the default. M15 changes one clause of the rule so that, with the default settings, idle time no longer pays for a move while a QPU that holds the circuit is about to be free. It aims at B. A stays as it is with the default settings.
+
+### Measured for this plan
+
+- **B, from E16's logs** (each job matched with its adapter's events; `exp_qpu/checks/e16_diag/REPORT.md`, `first_jobs.txt`): in the reruns at 28 qubits on 8 QPUs, 26 of the 26 moves were taken for the QPU's idle time, after 17 to 38 ms of waiting (medians of the two reruns). Each paid a first job of about 160 ms, while a QPU that held the circuit was free 12 to 24 ms later. After the first run each circuit was held by 1.75 QPUs on average, so most QPUs stood idle at the start of each colour.
+- **Why the idle time pays so soon.** A QPU that stands idle beside tasks it left counts that time (`qpu_looked_in_vain()`, `device_qpu_progress.c:1996-2019`). It keeps it for as long as the service runs, and the count goes down only by what is paid (`:1583-1584`). Once the count reaches a first job, `qpu_verdict()` lets the QPU take any task that costs a first job more here and has waited for what it costs more at every job, which with QPUs alike is nothing (`:1094-1097`). Whether a QPU that holds the circuit is about to be free does not enter.
+- **What a QPU shows the others today**: its estimates (`est_job_ns`, `est_dev_ns`, `est_first_ns`, `:713-750`), when it may next submit (`submit_at`), its jobs in flight and how many its backend runs at once (`c_in_flight`, `conc`), all read without the lock (`qpu_ahead()`, `:989-1000`). Not when the job it runs will end: when the backend took a job (`job->t_taken`, `:2135`) is known to its own thread only.
+- **A**, for what M15 leaves: 81 of the 98 first-run moves of E16 that came from the bound (`waited >= more`, `:1093`) happened while the holder's job ended sooner than the first job the move added (same report). The bound is what keeps a task's delay to twice the best, and M15 does not touch it.
+- **E17** (2026-12-02, guyot's eight A100, a build of `f4fdfba49`, 72 runs, all passed; `exp_qpu/checks/e17/RESULTS.md`). E16's part B was run with `finish` three ways: as built (the control), with `device_qpu_bind_first_weight 2` and `device_qpu_bind_first` set to what a first job adds (150 ms at 24 qubits, 165 at 28), and with the weight alone.
+  - **The two settings close both failures.** First runs are 1.030 and 0.984 of `turn`'s at 24 qubits on 2 and 4 QPUs (E16: 1.115 and 1.278). Reruns at 28 qubits on 8 QPUs are 1.032 of `any`'s, with no move (E16: 1.159). The first run at 24 qubits on 8 QPUs is 42% shorter than the control's.
+  - **One point of eight still misses its 5% criterion**: reruns at 24 qubits on 8 QPUs take 1.082 of `any`'s (0.616 of `any`'s before M14). No task moved there. In the first rerun the blocks' jobs took 5.15 to 6.12 ms (medians), and the QPU whose two blocks were slow was busy 0.784 s where the others were busy 0.668 to 0.746. `any` evens that out; binding a circuit to one QPU cannot.
+  - **The control shows both failures again**: 1.155 and 1.364 of `turn` on the first runs, and reruns at 28 qubits on 8 QPUs 1.064 of `any`, with 2 and 5 moves after a median wait of 39 and 28 ms.
+  - **The weight alone is not enough**: its first run at 28 qubits on 8 QPUs takes 1.164 of E16's `finish`.
+- **The same settings where job times vary.** On E16's own mock settings (jobs of 20 ms with a coefficient of variation of 1, first jobs 80 or 500 ms more; Slurm job 69293, `mock_e16_tables.md`) they make reruns 1.16 times `any`'s at 500 ms on 4 QPUs, and 1.51 times on 8, where `finish` as built gives 1.01 and 1.07. Waiting twice as long leaves each circuit on fewer QPUs. So the settings are advice for QPUs whose job times hardly vary, not a default.
+- **The statistics line misleads.** "W of them because it had waited long enough" prints `bind_waited` (`device_qpu_module.c:256-263`). That counts every task a QPU took for its idle time or as a probe, whatever its kind (`qpu_count_taken()`, `:1511-1517`; `device_qpu_internal.h:246` says so). It is not a part of the moves: in E17's first run at 24 qubits on 8 QPUs with the two settings it is 7, with no move. No count today says how many moves the idle time paid for.
+
+### What it changes
+
+- **Each QPU says when it will next have a free place.** Its thread publishes `free_at` beside its estimates:
+  - **0** while it has a place free and may submit;
+  - **otherwise**, the earliest expected end of its jobs in flight. A job is expected to end a job per task it carries after the backend took it (`t_taken`), plus, for each circuit new to the QPU, what a first job adds, by the QPU's own estimates, unweighted. The result is never earlier than when it may next submit (`submit_at`).
+
+  The thread writes it when a job is taken, when one ends or is given up, and when its estimates change. The others read it without the lock, as they read `submit_at`, so a value may be a moment old.
+- **The idle time pays only for a wait that would last.** In `qpu_verdict()` the clause that lets a QPU take a task for the time it stood idle (`:1094-1097`) applies only when every other QPU that holds the task's circuit, or is compiling it, is expected to be busy for at least `once` from now (`free_at - now >= once`). Only QPUs that are up and could run the task count. With no such QPU, the clause applies as today.
+  - `once` is the rule's own value, weighted by `device_qpu_bind_first_weight`. The holders' time is their unweighted estimate. The model weighed both; at the default weight of 1 the two are the same.
+- **When it does not pay**, the QPU does not look again at once. Today's moment for the clause (`:1104-1108`) is then already past. It looks again when the first such holder is expected to be free, if that is still ahead, or else at the bound (`t_wait + more`) or the probe's moment, whichever comes first. A holder whose job is late gives no earlier look.
+- **Not touched**:
+  - the bound, `waited >= more` (`:1093`): no task waits longer than today;
+  - the probe of a slower QPU (`:1098-1102`);
+  - how a task is weighed (`qpu_weigh()`);
+  - how the idle time is counted and spent.
+- **Two counters, and the statistics line.** `bind_waited` stays as it is. Two counters are added:
+  - the moves the idle time paid for;
+  - the times the idle time would have paid and did not, because a holder was about to be free.
+
+  The line says what each count is.
+- **The README** says when the two settings of E17 help (QPUs whose job times hardly vary, such as the GPU simulators) and when they do not, and what the statistics line counts.
+- **With `free` nothing changes.** No parameter is added. Nothing changes in the adapters, the protocol or the application.
+
+### What the model says it gives
+
+The model of the rule as built (`exp_qpu/checks/e16_diag/model_finish.py`, calibrated on E16; form `bank0`), five seeds; E16's and E17's measurements of `finish` as built beside it. Seconds. "From E16's placement" replays the reruns from where E16's measured first run left the circuits (`warm_from_measured.py`).
+
+| Qubits | QPUs | First run: code (model) | `bank0` (model) | Measured, `finish` (E16; E17) | Rerun: code (model) | `bank0` (model) | `bank0` from E16's placement (model) | Measured, `finish` (E16; E17) | `any`'s rerun before M14 (E13) |
+|---|---|---|---|---|---|---|---|---|---|
+| 28 | 2 | 23.34 | 23.34 | 23.83; 23.99 | 21.55 | 21.55 | 21.53, 21.48 | 21.88; 21.82 | 21.75 |
+| 28 | 3 | 16.05 | 16.05 | 16.64; 16.55 | 14.36 | 14.36 | 14.35, 14.35 | 14.55; 14.56 | 14.44 |
+| 28 | 4 | 11.88 | 11.88 | 12.40; 12.33 | 10.75 | 10.75 | 10.78, 10.78 | 10.99; 11.08 | 10.91 |
+| 28 | 6 | 8.54 | 8.40 | 8.82; 8.72 | 7.33 | 7.33 | 7.23, 7.24 | 7.37; 7.55 | 7.37 |
+| 28 | 8 | 6.87 | 6.46 | 6.98; 6.96 | 5.59 | 5.57 | 5.83, 5.75 | 6.34; 5.83 | 5.82 |
+| 24 | 2 | 4.98 | 4.98 | 4.88; 5.06 | 2.99 | 2.99 | 2.99, 2.99 | 2.93; 3.11 | 3.07 |
+| 24 | 4 | 2.88 | 2.88 | 2.92; 3.11 | 1.50 | 1.50 | 1.50, 1.50 | 1.56; 1.53 | 1.50 |
+| 24 | 8 | 2.05 | 1.66 | 2.21; 2.30 | 0.78 | 0.79 | 0.79, 0.78 | 0.83; 0.79 | 1.36 |
+
+- **B goes.** From E16's placement, the reruns at 28 qubits on 8 QPUs make no move in any of the five seeds, where the code makes 17 to 30 in two reruns. They take 5.83 and 5.75 s, against 6.28 and 5.61 with the code.
+  - **What changes is the cost of the moves and their spread, more than the mean.** E16 measured 6.34 s, E17's control 5.83.
+  - **The reruns stay about 4 to 6% over `any`'s with M14** (5.48 s measured): each circuit is on fewer QPUs, the cost E17 measured at 24 qubits on 8 QPUs.
+- **First runs get shorter where idle time paid for moves**: 2.05 to 1.66 s at 24 qubits on 8 QPUs, 6.87 to 6.46 at 28 qubits on 8, 8.54 to 8.40 on 6. Nothing else changes.
+- **A is not touched**: 4.98 and 2.88 s at 24 qubits on 2 and 4 QPUs, as with the code (`turn`: 4.26 and 2.20 in the model). The model was pessimistic about A with the settings: it gave 1.05 and 1.13 of `turn`, and E17 measured 1.030 and 0.984.
+- **Where job times vary** (the model on E16's mock settings, coefficient of variation 0 and 1, first jobs 80 and 500 ms; `variants_cv.txt`):
+  - the same as the code, or better, in both runs in 8 of 10 settings;
+  - in the other two, one run is longer: a first run by 0.3% (80 ms first jobs, CV 1, 4 QPUs), and a rerun by 4.6% (80 ms, CV 1, 8 QPUs: 1.105 of `any` against 1.056);
+  - at 500 ms, CV 1, 8 QPUs, both runs better: the first run 0.753 of the better of `any` and `turn` against 0.978, the rerun 1.098 of `any` against 1.183. The two settings of E17 make that rerun 1.525 in the model (1.51 measured on the mock).
+
+### Alternatives
+
+| Way | For it | Against it |
+|---|---|---|
+| The idle time pays only when the holders are busy for a first job (`bank0`, above) | One clause; one value per QPU, read as the others are; holds where job times vary (model) | B only: A stays with the default settings |
+| The same, and also count the tasks before this one that only the holder holds (`bank`) | Closer to when the holder would take the task | The same numbers as `bank0` in the model at every point; reads the queue for each holder at every look |
+| Forget the idle time whenever no task waits (`expire`) | One line | In the model, 2 moves still in the reruns at 28 qubits on 8 QPUs (`bank0`: none) |
+| A task does not leave a holder that is about to take it (`peek`) | Closes part of A in the model (24 qubits on 4 QPUs: 2.54 s against 2.88) | In the model, reruns at 28 qubits on 6 and 8 QPUs 15 and 13% longer (8.40 and 6.30 s against 7.33 and 5.59) |
+| The two settings of E17 as the default | Close A and B on the GPU simulators (E17) | Reruns up to 1.51 times `any`'s where job times vary (mock); what a first job adds would have to be given per machine |
+| Nothing: the settings as advice in the README | No code | B stays with the default settings (E16: 1.159 of `any` with M14; E17's control: 1.064) |
+
+### The milestone
+
+| Item | Description |
+|---|---|
+| Objective | With `device_qpu_bind = finish` and the default settings, a QPU's idle time pays for a task only while every QPU that holds its circuit is expected to be busy for at least what the move would cost. Each QPU publishes when it will next have a free place. Two counters say how many moves the idle time paid for and how often it was held back. The README says when the settings of E17 help. With `free` nothing changes |
+| Files | `parsec/mca/device/qpu/device_qpu_progress.c` (`free_at`; the clause; the next look; the counters); `device_qpu_internal.h` (two counters); `device_qpu_module.c` (the statistics line); `tests/runtime/qpu/qpu_bind.jdf` (checks of the two counters); `tests/runtime/qpu/Testings.cmake` (new tests); `tools/qpu/README.md`. Nothing in the adapters, the protocol or `tests/apps/qaoa` |
+| Parameters | None |
+| Dependencies | M12 (the rule), M13 (what an adapter holds and says a first job adds), M14 (one circuit per block, with which B shows). E17's job and harness for E18 |
+| Difficulty | Small. What needs care: the next look when the idle time does not pay (no loop on a moment already past); `free_at` with several places and while a submission is being asked again; values read without the lock |
+| Risks | **A holder's estimate is wrong**: early in a run, before its jobs are timed, a holder looks about to be free, so the idle time pays less often and tasks wait up to the bound, no longer than today. **A holder's job is late**: it counts as about to be free, so a task waits up to the bound; `bind:overrun` has such a job. **Job times that vary a lot**: the expected end is off by that much (the model: one rerun 4.6% longer) |
+| Tests | **Two new tests of `qpu_bind`**, with mocks of fixed times that keep their circuits: a QPU with idle time banked, beside a holder whose job ends sooner than a first job, does not take the task (no move paid by idle time, at least one held back); beside a holder in a first job that lasts longer, it does (a move paid by idle time). **Every `bind` test as it is**; with `free`, nothing counted. **The rest**: the sanitizers, run with `ctest -V` so that the reports of tests that pass are read (sections 9.12 to 9.14); a pass of deliberate bugs; an independent review |
+| Acceptance criteria | The whole suite as before, in Debug and Release and with profiling. E18: (1) at 28 qubits on 8 QPUs, no move paid by idle time in the reruns with M15, over all repeats (E16: 26 in two reruns; E17's control: 7); (2) every rerun with M15 within 5% of `any`'s rerun before M14 (E13), at every point of E14's part B: the criterion of E16 that failed; (3) no first run and no rerun with M15 more than 5% slower than the control's (M14's `finish` in the same job; the repeats averaged); (4) on the mock, E16's settings with job times that vary and that do not, no run with M15 more than 5% slower than M14's `finish`, in the median of four seeds. A criterion that fails is reported as failed, with the measurement |
+
+### E18: the measurement
+
+- **On guyot's eight A100, in two jobs of at most 30 minutes.** Each job builds `f4fdfba49` (the control) and M15 (Release, as E17). Each setting starts its adapters once and makes a first run and two reruns, as E16 and E17.
+  - **Part 1**: 28 qubits on 2, 3, 4, 6 and 8 QPUs, with the control, M15, and M15 with the two settings of E17. The last shows whether the change and the settings go together; it has no criterion.
+  - **Part 2**: 24 qubits on 2, 4 and 8 QPUs, the same three, with the control and M15 twice. Then 28 qubits on 8 QPUs three more times for the control and M15, and `any` once, the rerun on the day.
+  - **Time**: E17's 24 settings took 15 minutes.
+- **On the mock**, on one CPU node: E16's mock settings (first jobs 80 ms on 2, 4 and 8 QPUs and 500 ms on 4 and 8; coefficients of variation 0 and 1) with `any`, the control, M15 and M15 with the two settings, four seeds each, a first run and a rerun in one process. About 40 minutes (the night's job of 120 such processes took 26).
+- **Predictions first**: the table above is the prediction for the GPUs, and the model's rows for the mock (`variants_cv.txt`) are the prediction for the mock. Both were written before anything of M15 was built.
+
+### What is not in it
+
+- **A with the default settings.** The bound that moves a task after it waited a first job is what keeps every delay within twice the best; on QPUs whose job times hardly vary the two settings close A (E17). A change that closes A where job times vary is not known: in the model, `peek` and `own` close part of it and cost reruns or first runs elsewhere.
+- **The two settings as the default**, for the reason above.
+- **An adapter that says what a first job costs before any job ran there**: for example, by compiling a circuit of the right width when it starts. That would give the first run what `device_qpu_bind_first` gives it by hand. It is its own change, to the adapters.
+- **What binding costs when the blocks' jobs differ** (E17 at 24 qubits on 8 QPUs): not touched.
+- **Several places per QPU, several ranks, priorities**: the change covers them, and a test covers several places; none is measured.
 
 ## Sources for section 10
 
