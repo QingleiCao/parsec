@@ -136,7 +136,20 @@ A run has one QPU by default. `device_qpu_devices` lists several:
     costs more beyond the first job. No task is done sooner for it;
     but a QPU that leaves every task does none of the work. That idle time
     is counted only while some task waits, adds up over the run, and is
-    spent once.
+    spent once. It is spent only while every other QPU that has the
+    circuit, or is compiling it, and on which the task costs less, is
+    expected to be busy for at least as long as that first job (that time
+    weighted as first jobs are, `bind_first_weight`): each QPU says when it
+    expects to have a place free again, from when its backend took each
+    job it runs (or the job it is about to give it), what a job and a first
+    job take it, and the jobs its backend holds ahead of a new one. With one of them about to be free, a first
+    job here would cost far more QPU time than the task gains, and the idle
+    time is held back; the QPU looks again when that one is expected to be
+    free, or, one that is free already or late, a job there later. Idle
+    time held back that way pays all the same once it is six first jobs,
+    and is then spent whole: a holder that is never far from free can still
+    be one that is never short of tasks, and a QPU beside it takes its
+    share.
   - A QPU on which every job of a task costs more (slower jobs, jobs ahead
     of it, an interval) and that has stood idle beside tasks for twenty
     times that, and for its first job, takes one, to measure again. A QPU
@@ -188,7 +201,15 @@ A run has one QPU by default. `device_qpu_devices` lists several:
 
   Where it loses, measured on the mock: a QPU that returns from an outage to
   circuits that are all on the others takes its share only for the time it
-  stands idle (6 to 9% slower than `free`); with a QPU that is just under
+  stands idle, and only once that is six first jobs while the others are
+  never far from free (in the test `bind:back`, 168 of 600 jobs and 1.0 s,
+  where paying for one first job of idle time at a time gave 245 and
+  0.87 s; beside a QPU whose first jobs take 100 ms, `bind:first:long`,
+  1.87 s where it was 1.61); and in a run long enough, a QPU beside QPUs
+  that are about to be free still moves a task each time its idle time
+  held back reaches six first jobs, a first job paid a few milliseconds
+  before one of them would have taken the task (one per first job of idle
+  time before); with a QPU that is just under
   twice as slow, a circuit stays where it is (up to 35%); a task waits for a
   busy faster QPU every time, within the bound (up to 39% with five QPUs 2.5
   times slower than one); a QPU that was slow for a while is left alone for
@@ -198,6 +219,18 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   free; a task waits for the QPU that compiles its circuit while that QPU's
   only place holds the first job, for as long as a first job takes (68%
   with first jobs as long as a submission interval of 500 ms).
+
+  Where job times hardly vary, as on GPU simulators, two settings help a
+  first run: `bind_first_weight 2`, with `bind_first` set to what a first
+  job adds. A task then waits twice what a first job adds before it moves,
+  and the first runs know that from the start. Measured before the idle
+  time was held back as above, on eight GPU-simulated QPUs
+  (CUDA-Q, 24 and 28 qubits) they made first runs within 3% of naming a
+  QPU per block on 2 and 4 QPUs, where the rule alone was up to 36% slower,
+  and reruns at 28 qubits on 8 QPUs within 4% of `free`'s. They are not the
+  default: with them each circuit stays on fewer QPUs, and on the mock with
+  job times that vary (a coefficient of variation of 1) reruns took up to
+  1.5 times as long as with `free`.
 
   What a backend holds from before counts too. At the start of the service,
   each QPU asks its backend which circuits it holds ready to run (an adapter
@@ -470,10 +503,14 @@ The adapter backend:
 retries, the most jobs outstanding, the jobs that carried several tasks, and
 the mean time of a job) and one for the rank (the tasks in all, the most that
 waited, and those given to another QPU). With `bind finish` a QPU has one line
-more: the tasks it took by where their circuit was, how many of them for the
-time it had stood idle, the circuits that were new to it, how often a look left
-the tasks to others for a while, and what it takes a job and a first job to
-need; and, when its backend says so, the circuits it held, how often it lost
+more: the tasks it took by where their circuit was, and how many of those
+whose circuit was elsewhere it took for the time it had stood idle; how many of
+all of them it took before they had waited what they cost more there (for that
+time, or to measure again); how often its idle time was held back, a QPU that
+had the circuit being about to be free, and how often it paid all the same,
+once it was six first jobs; the circuits that were new to it, how
+often a look left the tasks to others for a while, and what it takes a job and
+a first job to need; and, when its backend says so, the circuits it held, how often it lost
 them, and how many entries of its jobs it said were first jobs.
 
 ## The application: block-decomposed QAOA
