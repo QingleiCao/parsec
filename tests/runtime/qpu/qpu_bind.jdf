@@ -60,6 +60,9 @@ extern "C" %{
  *   -S MIN      at least MIN tasks went to a QPU for idle time it had held
  *               back that way, once that was six first jobs
  *   -Y MAX      and at most MAX
+ *   -Q          the idle time was held back no more often than a QPU with a
+ *               free place left the tasks to the others (with QPUs that took
+ *               no task they left, each held look is such a look)
  *   -T US       at the end the QPUs take a first job for at least US
  *               microseconds more than another (the largest among them)
  *   -U US       and a first job for at most US microseconds more
@@ -306,7 +309,7 @@ int main(int argc, char *argv[])
     long min_first_us = -1, max_first_us = -1, min_job_us = -1, max_job_us = -1, min_waited = -1, max_waited = -1;
     long max_took_ms = -1, max_wait_ms[2] = { -1, -1 }, max_done_ms[2] = { -1, -1 }, max_waits = -1;
     int64_t took;
-    int none_moved = 0, with_faults = 0, rounds = 1;
+    int none_moved = 0, with_faults = 0, rounds = 1, held_within_left = 0;
     long max_said = -1, min_said = -1, min_held = -1, max_held = -1, min_lost = -1, max_lost = -1, max_new = -1, min_new = -1;
     long max_moved = -1, min_moved_idle = -1, max_moved_idle = -1, min_idle_held = -1, min_escaped = -1, max_escaped = -1;
     int at_most_q[BIND_MAX_RULES], at_least_q[BIND_MAX_RULES], nb_at_most = 0, nb_at_least = 0;
@@ -321,6 +324,7 @@ int main(int argc, char *argv[])
         if( 0 == strcmp(argv[i], "-N") ) { none_moved = 1; continue; }
         if( 0 == strcmp(argv[i], "-r") ) { with_faults = 1; continue; }
         if( 0 == strcmp(argv[i], "-a") ) { own_sampler = 1; continue; }
+        if( 0 == strcmp(argv[i], "-Q") ) { held_within_left = 1; continue; }
         if( i + 1 >= test_argc ) {
             fprintf(stderr, "qpu_bind: %s takes a value, or is not an option\n", argv[i]);
             return 1;
@@ -711,6 +715,11 @@ int main(int argc, char *argv[])
         if( (max_escaped >= 0) && (stats.bind_idle_escaped > (uint64_t)max_escaped) ) {
             fprintf(stderr, "%llu tasks went to a QPU for idle time it had held back, more than %ld\n",
                     (unsigned long long)stats.bind_idle_escaped, max_escaped);
+            nb_errors++;
+        }
+        if( held_within_left && (stats.bind_idle_held > stats.bind_left) ) {
+            fprintf(stderr, "the QPUs held their idle time back %llu times, more than the %llu times they left the tasks to others\n",
+                    (unsigned long long)stats.bind_idle_held, (unsigned long long)stats.bind_left);
             nb_errors++;
         }
         if( (min_idle_held >= 0) && (stats.bind_idle_held < (uint64_t)min_idle_held) ) {

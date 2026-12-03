@@ -530,6 +530,12 @@ if(PARSEC_HAVE_QPU)
   qpu_addtest(runtime/qpu/bind:idle:held ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 80 -H 0 -b finish -F 2 -N -I 1 -P 0 -B 1 -Y 0 -K 1500
               ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
               --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 150000)
+  # The same run twice, the service stopped in between: the counters are
+  # those of the last run, and the idle time is held back once per look
+  # that left the tasks to the other QPU, not more (-Q).
+  qpu_addtest(runtime/qpu/bind:idle:held:twice ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 80 -H 0 -R 2 -b finish -F 2 -N -I 1 -P 0 -B 1 -Y 0 -Q
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 150000)
   # The same with one circuit for the first two chains, compiled in 100 ms,
   # and QPU 1 alone told that a first job takes 50 ms: the idle time is held
   # back while the two take turns. A third chain with a circuit of its own
@@ -808,8 +814,10 @@ if(PARSEC_HAVE_QPU)
   # nothing more: it keeps its own chains (measured: 1.62 s and 433 jobs on
   # QPU 0; the default 1.49 s; the form it reviewed 2.45 s and 18 jobs, now
   # and then). Since QPUs that are about to be free hold idle time back
-  # until it is six first jobs: 1.87 s and 292 jobs.
-  qpu_addtest(runtime/qpu/bind:first:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 200 -b finish -t 2000 -A 0:200
+  # until it is six first jobs: 1.87 s and 292 jobs, the same within 0.5%
+  # in 100 runs on a quiet node. The limit is 2.2 s, not 2.0, so that a
+  # machine busy with other tests does not fail it.
+  qpu_addtest(runtime/qpu/bind:first:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 200 -b finish -t 2200 -A 0:200
               ${_qpu_bf} --mca device_qpu_devices "mock first_delay=const:100000|mock first_delay=const:0")
   # Submissions that take 100 ms, eight places: what a job takes is what the
   # backend says it took, 2 ms, and not the time the thread was away in its
