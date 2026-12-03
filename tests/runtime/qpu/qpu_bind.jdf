@@ -50,6 +50,16 @@ extern "C" %{
  *   -W MIN      at least MIN tasks went to a QPU on which they were not
  *               expected to be done first, because it had waited long enough
  *   -x MAX      and at most MAX
+ *   -M MIN      at least MIN tasks went to a QPU that did not have their
+ *               circuit while another one had it, for the time that QPU had
+ *               stood idle beside tasks it left
+ *   -P MAX      and at most MAX
+ *   -B MIN      at least MIN times a QPU's idle time would have paid for a
+ *               task and did not, a QPU that had its circuit being about to
+ *               be free
+ *   -S MIN      at least MIN tasks went to a QPU for idle time it had held
+ *               back that way, once that was six first jobs
+ *   -Y MAX      and at most MAX
  *   -T US       at the end the QPUs take a first job for at least US
  *               microseconds more than another (the largest among them)
  *   -U US       and a first job for at most US microseconds more
@@ -298,7 +308,7 @@ int main(int argc, char *argv[])
     int64_t took;
     int none_moved = 0, with_faults = 0, rounds = 1;
     long max_said = -1, min_said = -1, min_held = -1, max_held = -1, min_lost = -1, max_lost = -1, max_new = -1, min_new = -1;
-    long max_moved = -1;
+    long max_moved = -1, min_moved_idle = -1, max_moved_idle = -1, min_idle_held = -1, min_escaped = -1, max_escaped = -1;
     int at_most_q[BIND_MAX_RULES], at_least_q[BIND_MAX_RULES], nb_at_most = 0, nb_at_least = 0;
     long at_most_n[BIND_MAX_RULES], at_least_n[BIND_MAX_RULES];
     int rank = 0, world = 1, rc, test_argc, pargc;
@@ -327,6 +337,11 @@ int main(int argc, char *argv[])
         else if( 0 == strcmp(argv[i], "-h") ) min_home = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-W") ) min_waited = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-x") ) max_waited = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-M") ) min_moved_idle = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-P") ) max_moved_idle = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-B") ) min_idle_held = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-S") ) min_escaped = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-Y") ) max_escaped = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-T") ) min_first_us = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-U") ) max_first_us = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-K") ) max_waits = atol(argv[++i]);
@@ -493,13 +508,16 @@ int main(int argc, char *argv[])
         parsec_qpu_service_stats(&stats);
         parsec_qpu_mock_stats(&mock);
         printf("qpu_bind: %llu tasks on %u QPUs: the mocks took %llu circuits that were new to them; the QPUs took %llu tasks "
-               "whose circuit they had, %llu whose circuit was nowhere and %llu whose circuit was elsewhere, %llu of them because "
-               "they had waited long enough, counted %llu circuits "
+               "whose circuit they had, %llu whose circuit was nowhere and %llu whose circuit was elsewhere (%llu of these for "
+               "the time a QPU had stood idle), %llu of all of them before they had waited what they cost more there, held "
+               "a QPU's idle time back %llu times and paid it all the same %llu times, counted %llu circuits "
                "that were new to them, and left the tasks to others %llu times; they took %llu circuits from what their "
                "backends held, which lost it %llu times and said %llu entries were first jobs; jobs per QPU:",
                (unsigned long long)tasks, stats.nb_qpus, (unsigned long long)mock.first_circuits,
                (unsigned long long)stats.bind_home, (unsigned long long)stats.bind_new, (unsigned long long)stats.bind_moved,
-               (unsigned long long)stats.bind_waited, (unsigned long long)stats.first_circuits, (unsigned long long)stats.bind_left,
+               (unsigned long long)stats.bind_moved_idle, (unsigned long long)stats.bind_waited,
+               (unsigned long long)stats.bind_idle_held, (unsigned long long)stats.bind_idle_escaped,
+               (unsigned long long)stats.first_circuits, (unsigned long long)stats.bind_left,
                (unsigned long long)stats.held_circuits, (unsigned long long)stats.held_lost, (unsigned long long)stats.first_said);
         for( int q = 0; PARSEC_SUCCESS == parsec_qpu_service_stats_of(q, &one); q++ ) {
             printf(" %llu", (unsigned long long)one.jobs_submitted);
@@ -551,6 +569,15 @@ int main(int argc, char *argv[])
                         (unsigned long long)stats.bind_waited, (unsigned long long)taken);
                 nb_errors++;
             }
+            /* A move for a QPU's idle time is a move, and was taken before it had waited what it costs more;
+             * so was a task taken for idle time held back. */
+            if( (stats.bind_moved_idle + stats.bind_idle_escaped > stats.bind_moved) ||
+                (stats.bind_moved_idle + stats.bind_idle_escaped > stats.bind_waited) ) {
+                fprintf(stderr, "%llu tasks moved for a QPU's idle time, of %llu that moved and %llu taken before they had waited\n",
+                        (unsigned long long)stats.bind_moved_idle, (unsigned long long)stats.bind_moved,
+                        (unsigned long long)stats.bind_waited);
+                nb_errors++;
+            }
             /* A job that its mock refused counted for the QPU, and not for the mock. */
             if( !with_faults && (mock.first_circuits > 0) && (stats.first_circuits != mock.first_circuits) ) {
                 fprintf(stderr, "the QPUs counted %llu circuits that were new to them, and their mocks %llu\n",
@@ -566,7 +593,8 @@ int main(int argc, char *argv[])
         }
         if( (NULL != rule) && (0 == strcmp(rule, "free")) &&
             (0 != stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_waited + stats.bind_left + stats.first_circuits +
-                  stats.held_circuits + stats.held_lost + stats.first_said) ) {
+                  stats.bind_moved_idle + stats.bind_idle_held + stats.bind_idle_escaped + stats.held_circuits + stats.held_lost +
+                  stats.first_said) ) {
             fprintf(stderr, "with device_qpu_bind = free the QPUs counted tasks by where their circuit was\n");
             nb_errors++;
         }
@@ -663,6 +691,31 @@ int main(int argc, char *argv[])
         if( (max_moved >= 0) && (stats.bind_moved > (uint64_t)max_moved) ) {
             fprintf(stderr, "%llu tasks went to a QPU that did not have their circuit while another had it, more than %ld\n",
                     (unsigned long long)stats.bind_moved, max_moved);
+            nb_errors++;
+        }
+        if( (min_moved_idle >= 0) && (stats.bind_moved_idle < (uint64_t)min_moved_idle) ) {
+            fprintf(stderr, "%llu tasks went to a QPU without their circuit for the time it had stood idle, fewer than %ld\n",
+                    (unsigned long long)stats.bind_moved_idle, min_moved_idle);
+            nb_errors++;
+        }
+        if( (max_moved_idle >= 0) && (stats.bind_moved_idle > (uint64_t)max_moved_idle) ) {
+            fprintf(stderr, "%llu tasks went to a QPU without their circuit for the time it had stood idle, more than %ld\n",
+                    (unsigned long long)stats.bind_moved_idle, max_moved_idle);
+            nb_errors++;
+        }
+        if( (min_escaped >= 0) && (stats.bind_idle_escaped < (uint64_t)min_escaped) ) {
+            fprintf(stderr, "%llu tasks went to a QPU for idle time it had held back, fewer than %ld\n",
+                    (unsigned long long)stats.bind_idle_escaped, min_escaped);
+            nb_errors++;
+        }
+        if( (max_escaped >= 0) && (stats.bind_idle_escaped > (uint64_t)max_escaped) ) {
+            fprintf(stderr, "%llu tasks went to a QPU for idle time it had held back, more than %ld\n",
+                    (unsigned long long)stats.bind_idle_escaped, max_escaped);
+            nb_errors++;
+        }
+        if( (min_idle_held >= 0) && (stats.bind_idle_held < (uint64_t)min_idle_held) ) {
+            fprintf(stderr, "the QPUs held their idle time back %llu times, fewer than %ld\n",
+                    (unsigned long long)stats.bind_idle_held, min_idle_held);
             nb_errors++;
         }
         if( none_moved && (0 != stats.bind_moved) ) {

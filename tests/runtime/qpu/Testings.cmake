@@ -512,6 +512,54 @@ if(PARSEC_HAVE_QPU)
               ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
   qpu_addtest(runtime/qpu/bind:spare:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 150 -b finish -F 2 -N -I 1 -L 1
               ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  # The time a QPU stands idle beside tasks it leaves pays for one of them
+  # only while the QPUs that have its circuit are busy for at least as long
+  # as the first job it would cost. Two chains with two circuits, both
+  # compiled on QPU 0 (their first tasks name it), then taking turns there,
+  # 2 ms each: a task of one waits while QPU 0 runs the other. QPU 1 stands
+  # idle beside it all along, and is told that a first job takes 150 ms. Its
+  # idle time reaches that after some 70 jobs; QPU 0 is then never more than
+  # 2 ms from free, so the idle time is held back, and QPU 1 runs nothing.
+  # (The run is over long before the idle time held back reaches six first
+  # jobs, 900 ms.)
+  # Here that costs time: QPU 0 runs both chains, where QPU 1 would have
+  # taken one; it is what holding back costs beside a QPU that is never
+  # short of tasks, and what the six first jobs bound (bind:idle:escape).
+  # QPU 1 looks again when QPU 0 is to be free, not at once: the threads go
+  # to wait some 420 times, and would some 3,000 looking every 100 us.
+  qpu_addtest(runtime/qpu/bind:idle:held ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 80 -H 0 -b finish -F 2 -N -I 1 -P 0 -B 1 -Y 0 -K 1500
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 150000)
+  # The same with one circuit for the first two chains, compiled in 100 ms,
+  # and QPU 1 alone told that a first job takes 50 ms: the idle time is held
+  # back while the two take turns. A third chain with a circuit of its own
+  # starts 300 ms late, its first task naming QPU 0, which compiles it for
+  # 100 ms while the other two wait: then QPU 1 takes one of them for its
+  # idle time, before any has waited the 50 ms that would move it anyway.
+  # (By then its idle time is some 200 ms, short of six first jobs.)
+  qpu_addtest(runtime/qpu/bind:idle:paid ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 140 -C one -q 2 -H 0 -d 2:300000 -b finish
+              -M 1 -B 1 -Y 0
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=50000" --mca device_qpu_mock_first_delay const:100000
+              --mca device_qpu_bind_job 2000)
+  # The same with first jobs of 60 ms that count twice: QPU 1 is told 50 ms,
+  # which counts for 100, and QPU 0 compiles the third circuit for 62 ms,
+  # which counts for 124. The time the holder is busy counts as first jobs
+  # count, so QPU 1 takes a task for its idle time; counted as it is, 62 ms
+  # would fall short of 100, and no task would wait the 100 ms that moves
+  # it anyway.
+  qpu_addtest(runtime/qpu/bind:idle:paid:weight ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 140 -C one -q 2 -H 0 -d 2:300000 -b finish
+              -M 1 -B 1 -Y 0
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=50000" --mca device_qpu_mock_first_delay const:60000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first_weight 2)
+  # Six chains of one circuit, which QPU 0 compiles, taking turns there: a
+  # task waits some 10 ms, less than the 40 ms QPU 1 alone is told a first
+  # job takes, and QPU 0 is never more than 2 ms from free. QPU 1's idle
+  # time is held back until it is six first jobs, 240 ms, and then pays all
+  # the same: QPU 1 compiles the circuit too and takes its share, as a QPU
+  # should beside one that is never short of tasks.
+  qpu_addtest(runtime/qpu/bind:idle:escape ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 100 -C one -H 0 -b finish -S 1 -B 1 -A 1:60
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=40000" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000)
   # One circuit, 48 tasks at once, a first job of 10 ms, and QPUs that are
   # told what they need: the tasks wait for the QPU that has the circuit for
   # as long as a first job takes, 10 ms, and then the other one compiles it
@@ -579,7 +627,9 @@ if(PARSEC_HAVE_QPU)
   # one. No task waits there for as long as a first job takes, so none is
   # ever its to take for itself; but tasks do wait, and it stands idle. Once
   # it has done so for as long as a first job takes, it takes one, and so on
-  # (measured: 245 of 600 jobs).
+  # (measured: 245 of 600 jobs). Since QPUs that are about to be free hold
+  # that idle time back until it is six first jobs: 168 of 600, 1.0 s
+  # against 0.87.
   qpu_addtest(runtime/qpu/bind:back ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 100 -b finish -r -A 0:150 -W 1
               ${_qpu_bf} --mca device_qpu_devices "mock faults=unavailable:for=100 unavailable_timeout=20|mock"
               --mca device_qpu_mock_first_delay const:20000 --mca device_qpu_retry_backoff 2)
@@ -757,7 +807,8 @@ if(PARSEC_HAVE_QPU)
   # they are, and not for a slow QPU on one job, nor for jobs that cost
   # nothing more: it keeps its own chains (measured: 1.62 s and 433 jobs on
   # QPU 0; the default 1.49 s; the form it reviewed 2.45 s and 18 jobs, now
-  # and then).
+  # and then). Since QPUs that are about to be free hold idle time back
+  # until it is six first jobs: 1.87 s and 292 jobs.
   qpu_addtest(runtime/qpu/bind:first:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 200 -b finish -t 2000 -A 0:200
               ${_qpu_bf} --mca device_qpu_devices "mock first_delay=const:100000|mock first_delay=const:0")
   # Submissions that take 100 ms, eight places: what a job takes is what the
