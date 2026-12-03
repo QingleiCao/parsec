@@ -4547,6 +4547,15 @@ M15 is within 1.4% of the control or shorter everywhere, and 19% and 8% shorter 
 - **The 14 planted bugs no test notices**, above: tests with places and a queue, a slower holder and a slow submission would notice some of them.
 - **Failure A** (first runs at 24 qubits on 2 and 4 QPUs) is untouched, as planned: E17's settings close it on steady QPUs.
 
+### Since the record (2026-12-03)
+
+A night's study of what the list above leaves open (`exp_qpu/checks/m15_night/REPORT.md`), with no change to the sources, and three small changes made on its results.
+
+- **The escape in longer runs.** In the model, the reruns at 28 qubits on 8 QPUs from E16's placement make 0, 2, 7 and 14 moves at 4, 8, 12 and 24 rounds, every one an escape, as the second review said. In long runs the rule before M15, which moves most, is the fastest: at 24 rounds, 34.01 s there against 34.61 for the plan's rule, which never moves, and 34.85 for M15. Where job times vary the gap is larger and the escape closes most of it: with first jobs of 80 ms and a coefficient of variation of 1 on 8 QPUs, at 24 rounds, 16.86 s against 18.25 for the plan's rule and 17.07 for M15. On the mock (three seeds; the control, `f4fdfba49`, and M15 built in one job), at 12 rounds M15 is within 1.3% of the control or shorter but in that same setting, where it is 3 to 4.5% slower: it escapes 7 or 8 times a rerun, where the control moves 12 or 13 tasks.
+- **Two changes tried and not taken**, each in a copy outside the repository. Forgetting a QPU's idle time whenever no task is left waiting, as the second review suggested, breaks `bind:idle:held`, `bind:idle:paid`, `bind:idle:paid:weight` and `bind:probe` (the pool is empty now and then for an instant, and the idle time never reaches a first job), and is no faster on the mock or in the model. An escape at three or four first jobs passes every `bind` test and narrows the loss above on the mock, within the spread of three seeds; in the model it brings E16's moves back at four first jobs and below (7 in 10 reruns at four, 52 at two). Neither is measured on the GPUs.
+- **`bind:first:long`'s limit is now 2.2 s.** On a quiet node it took 1.866 to 1.878 s in 100 runs each in Debug and Release (the control: 1.607 to 1.610), with QPU 0 running 292 or 293 jobs every time; the limit of 2.0 s left 6 to 7%, which a machine busy with other tests can take. `bind:back` is left as it is: its QPU back from the outage ran 168 or 169 jobs in every one of 200 runs, against its floor of 150.
+- **`bind:idle:held:twice`**, `bind:idle:held` run twice with the service stopped in between, and a check of `qpu_bind`, `-Q`: the idle time held back no more often than a QPU left the tasks to the others. They notice two of the 14 planted bugs no test noticed, held looks counted twice per wake-up and the count not reset when the service starts again: 16 of 28 now.
+
 ---
 
 # 10. Design revision: several QPUs, NVQLink, Qiskit (2026-11-26)
