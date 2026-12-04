@@ -9,7 +9,7 @@ set_and_check(PARSEC_DIR "${PACKAGE_PREFIX_DIR}")
 set_and_check(PARSEC_INCLUDE_DIRS "@PACKAGE_PARSEC_INSTALL_INCLUDEDIR@")
 set_and_check(PARSEC_CMAKE_DIRS "@PACKAGE_PARSEC_INSTALL_CMAKEDIR@")
 set_and_check(PARSEC_LIBRARY_DIRS "@PACKAGE_PARSEC_INSTALL_LIBDIR@")
-set_and_check(PARSEC_BINARY_DIRS "@PACKAGE_PARSEC_INSTALL_BINDIR@")
+set(PARSEC_BINARY_DIRS "@PACKAGE_PARSEC_INSTALL_BINDIR@") # This is optional: a cross build may install no program
 set(PARSEC_LIBEXEC_DIRS "@PACKAGE_PARSEC_INSTALL_LIBEXECDIR@") # This is optional, may not exist in the installdir
 
 # Pull the dependencies
@@ -107,6 +107,13 @@ if(@PARSEC_PROF_TRACE@)
   # Nothing exportable here, if this test succeed then PaRSEC supports tracing
 endif(@PARSEC_PROF_TRACE@)
 
+if(@PARSEC_HAVE_PTGPP@)
+  # The library holds the matrix operations written in JDF (parsec_apply,
+  # parsec_reduce_col/row, parsec_redistribute), as PARSEC_HAVE_PTGPP in
+  # parsec_config.h says. A cross build without a native parsec-ptgpp does not.
+  set(PARSEC_HAVE_PTGPP TRUE)
+endif(@PARSEC_HAVE_PTGPP@)
+
 # Pull the PaRSEC::<targets>
 if(NOT TARGET PaRSEC::parsec)
   include(${CMAKE_CURRENT_LIST_DIR}/PaRSECTargets.cmake)
@@ -115,5 +122,9 @@ endif(NOT TARGET PaRSEC::parsec)
 # Populate the variables
 
 set(PARSEC_PTGPP_FLAGS "$ENV{PTGPPFLAGS}" CACHE STRING "Flags to pass to the parsec-ptgpp executable")
-set(PARSEC_PTGPP_EXECUTABLE ${PARSEC_BINARY_DIRS}/parsec-ptgpp CACHE STRING "Point to the parsec-ptgpp executable")
+# A cross build installs no parsec-ptgpp. To compile JDF, target_ptg_sources
+# (ParsecCompilePTG) needs the target PaRSEC::parsec-ptgpp.
+if(EXISTS "${PARSEC_BINARY_DIRS}/parsec-ptgpp")
+  set(PARSEC_PTGPP_EXECUTABLE ${PARSEC_BINARY_DIRS}/parsec-ptgpp CACHE STRING "Point to the parsec-ptgpp executable")
+endif(EXISTS "${PARSEC_BINARY_DIRS}/parsec-ptgpp")
 set(PARSEC_LIBRARIES PaRSEC::parsec CACHE STRING "List of libraries suitable for use in target_link_libraries") # for compatibility with older (non-target based) clients

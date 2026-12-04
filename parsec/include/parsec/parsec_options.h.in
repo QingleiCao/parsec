@@ -69,6 +69,11 @@
 #cmakedefine PARSEC_ATOMIC_HAS_ATOMIC_CAS_INT128
 #cmakedefine PARSEC_HAVE_INT128
 
+/* Built with parsec-ptgpp: the library holds the matrix operations written in
+ * JDF (parsec_apply, parsec_reduce_col/row, parsec_redistribute). A cross build
+ * without a native parsec-ptgpp does not. */
+#cmakedefine PARSEC_HAVE_PTGPP
+
 /* Scheduling engine */
 #cmakedefine PARSEC_SCHED_DEPS_MASK
 
