@@ -2811,7 +2811,8 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
         /* The parameters read the local definitions of the dependency:
          * compute them in a copy of the locals, and the data inside their
          * scope. Over a range, this is the data of the first index for which
-         * the guard holds. */
+         * the guard holds, as in data_lookup: the search stops there, and
+         * gives NULL if that tile is remote. */
         string_arena_t *sa6 = string_arena_new(64);
         string_arena_t *sa7 = string_arena_new(64);
 
@@ -2819,8 +2820,18 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
         UTIL_DUMP_LIST(sa4, parameters, next,
                        dump_expr, (void*)&info,
                        "", "", ", ", "");
-        if( (NULL != guard) && jdf_local_defs_have_range(local_defs) )
-            string_arena_add_string(sa7, "%s(%s) && ", negate ? "!" : "", dump_expr((void**)guard, &info));
+        if( jdf_local_defs_have_range(local_defs) ) {
+            if( NULL != guard )
+                string_arena_add_string(sa7, "  if( %s(%s) )\n  ", negate ? "!" : "", dump_expr((void**)guard, &info));
+            string_arena_add_string(sa7, "  return (__parsec_tp->super.super.context->my_rank == (int32_t)rank_of_%s(%s)) ? data_of_%s(%s) : NULL;\n",
+                                    mem, string_arena_get_string(sa4),
+                                    mem, string_arena_get_string(sa4));
+        } else {
+            string_arena_add_string(sa7, "  if( (__parsec_tp->super.super.context->my_rank == (int32_t)rank_of_%s(%s)) )\n"
+                                    "    return data_of_%s(%s);\n",
+                                    mem, string_arena_get_string(sa4),
+                                    mem, string_arena_get_string(sa4));
+        }
         nb_open_ldef = jdf_local_defs_open(sa6, "  ", local_defs, NULL,
                                            JDF2C_NAMESPACE"_tmp_locals.", &info);
         coutput("static parsec_data_t *%s(const __parsec_%s_internal_taskpool_t *__parsec_tp, const %s *assignments)\n"
@@ -2830,8 +2841,7 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
                 "%s\n"
                 "  %s "JDF2C_NAMESPACE"_tmp_locals = *assignments; (void)"JDF2C_NAMESPACE"_tmp_locals;\n"
                 "%s"
-                "  if( %s(__parsec_tp->super.super.context->my_rank == (int32_t)rank_of_%s(%s)) )\n"
-                "    return data_of_%s(%s);\n",
+                "%s",
                 function_name, jdf_basename, parsec_get_name(jdf, f, "parsec_assignment_t"),
                 UTIL_DUMP_LIST(sa1, f->locals, next,
                                dump_local_assignments, &ai, "", "  ", "\n", "\n"),
@@ -2839,9 +2849,7 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
                                      dump_string, NULL, "", "  (void)", ";\n", ";"),
                 parsec_get_name(jdf, f, "parsec_assignment_t"),
                 string_arena_get_string(sa6),
-                string_arena_get_string(sa7),
-                mem, string_arena_get_string(sa4),
-                mem, string_arena_get_string(sa4));
+                string_arena_get_string(sa7));
         string_arena_init(sa6);
         jdf_local_defs_close(sa6, "  ", nb_open_ldef);
         coutput("%s"
