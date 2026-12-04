@@ -243,6 +243,14 @@ static parsec_task_t* sched_llp_select(parsec_execution_stream_t *es,
  * @details
  *  Chain the set of tasks into the local LIFO of the calling es.
  *
+ *  Only the thread of a stream other than 0 schedules into its LIFO:
+ *  lifo_chain_sorted() puts the merged LIFO back with a plain store there,
+ *  which would drop the tasks another thread pushed in the meantime. A
+ *  thread that schedules on the stream of another thread
+ *  (__parsec_reschedule() from a GPU manager, the startup of a map
+ *  operator) uses the stream 0 of that virtual process instead, whose
+ *  LIFO takes several writers (the communication thread schedules there).
+ *
  *   @param[INOUT] es          the calling execution stream
  *   @param[INOUT] new_context the ring of ready tasks to schedule
  *   @param[IN] distance       the distance hint
@@ -253,7 +261,12 @@ static int sched_llp_schedule(parsec_execution_stream_t* es,
                               parsec_task_t* new_context,
                               int32_t distance)
 {
-    parsec_lifo_with_prio_t *es_sched_obj = (parsec_lifo_with_prio_t*)es->scheduler_object;
+    parsec_lifo_with_prio_t *es_sched_obj;
+
+    if( (0 != es->th_id) && (es != parsec_my_execution_stream()) ) {
+        es = es->virtual_process->execution_streams[0];
+    }
+    es_sched_obj = (parsec_lifo_with_prio_t*)es->scheduler_object;
 #if defined(PARSEC_PAPI_SDE)
     int len = 0;
     _LIST_ITEM_ITERATOR(new_context, &new_context->super, item, {len++; });
@@ -262,7 +275,7 @@ static int sched_llp_schedule(parsec_execution_stream_t* es,
 
     lifo_chain_sorted(&es_sched_obj->lifo, &new_context->super, distance,
                       parsec_execution_context_priority_comparator,
-                      /* the comm thread might write into thread 0' s queue */
+                      /* other threads may write into the queue of thread 0 */
                       (es->th_id != 0));
 
     return PARSEC_SUCCESS;
