@@ -28,6 +28,9 @@ static int verbose = 0;
  static MPI_Comm comms[6] = {MPI_COMM_WORLD, MPI_COMM_SELF, MPI_COMM_NULL,
                              MPI_COMM_NULL,  MPI_COMM_NULL, MPI_COMM_WORLD};
  static char *comm_name[6] = {NULL};
+ /* The order in which the communicators are used (see -o=) */
+ static int comm_order[16];
+ static int nb_comm_order = 0;
 %}
 
 descA      [type = "parsec_matrix_block_cyclic_t*"]
@@ -160,6 +163,21 @@ int main(int argc, char* argv[])
             if(max_comms < 1) max_comms = 1;
             continue;
         }
+        if( 0 == strncmp(argv[i], "-o=", 3) ) {
+            char *p = argv[i]+3, *end;
+            nb_comm_order = 0;
+            while( ('\0' != *p) && (nb_comm_order < (int)(sizeof(comm_order)/sizeof(int))) ) {
+                long c = strtol(p, &end, 10);
+                if( (end == p) || (c < 0) || (c > 5) ) {
+                    fprintf(stderr, "-o=: expected a comma-separated list of communicators between 0 and 5\n");
+                    exit(1);
+                }
+                comm_order[nb_comm_order++] = (int)c;
+                p = end;
+                if( ',' == *p ) p++;
+            }
+            continue;
+        }
         if( 0 == strncmp(argv[i], "-l=", 3) ) {
             loops = strtol(argv[i]+3, NULL, 10);
             if( 0 >= loops ) loops = 5;
@@ -172,6 +190,9 @@ int main(int argc, char* argv[])
                    "-l=<nb> the number of repetition\n"
                    "-s=<nb> the number of seconds to sleep between two new communicator test\n"
                    "-c=<nb> the number of communicators to test (between 1 and 6)\n"
+                   "-o=<c0,c1,...> the communicators to test, in this order (overrides -c=):\n"
+                   "     0 WORLD, 1 SELF, 2 WORLD with reordered ranks, 3 all but the last rank,\n"
+                   "     4 WORLD split by rank parity, 5 WORLD\n"
                    "-v=<nb> the verbosity level\n");
             exit(0);
         }
@@ -188,14 +209,25 @@ int main(int argc, char* argv[])
     parsec = parsec_init(2, &pargc, &pargv);
     assert( NULL != parsec );
 
-    for( i = 0; i < max_comms; i++ ) {
+    if( 0 == nb_comm_order ) {
+        for( i = 0; i < max_comms; i++ ) comm_order[nb_comm_order++] = i;
+    }
+
+    for( int o = 0; o < nb_comm_order; o++ ) {
+        i = comm_order[o];
         /**
          * Build the data and the arena to hold it up.
          */
 #ifdef DISTRIBUTED
         MPI_Barrier(MPI_COMM_WORLD);
         comm = comms[i];
-        if( MPI_COMM_NULL == comm ) continue;
+        if( MPI_COMM_NULL == comm ) {
+            /* Changing the communicator is collective over the previous
+             * communicator as well: a process left out of the new one still
+             * has to leave the previous one, and runs alone in the meantime. */
+            parsec_remote_dep_set_ctx(parsec, (intptr_t)MPI_COMM_SELF);
+            continue;
+        }
         MPI_Comm_size(comm, &size);
         MPI_Comm_rank(comm, &rank);
         if(verbose>0) printf("Starting the test %d (using communicator %s) (%d/%d)\n", i, comm_name[i], rank, size);
