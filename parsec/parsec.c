@@ -948,6 +948,7 @@ static parsec_context_t* parsec_init_internal( int nb_cores, int* pargc, char** 
 
     PARSEC_PINS_INIT(context);
 #if defined(PARSEC_PROF_TRACE)
+#if defined(PARSEC_PROF_PINS)
     if(profiling_enabled && (0 == parsec_pins_nb_modules_enabled())) {
         if(parsec_debug_rank == 0)
             parsec_warning("*** PaRSEC Profiling warning: creating profile file as requested,\n"
@@ -955,6 +956,14 @@ static parsec_context_t* parsec_init_internal( int nb_cores, int* pargc, char** 
                            "*** Activate the MCA PINS Module task_profiler to get the previous behavior\n"
                            "***   ( --mca mca_pins task_profiler )\n");
     }
+#else
+    /* The tasks are traced by the PINS module task_profiler, which a build
+     * without PINS does not have. */
+    if(profiling_enabled && (parsec_debug_rank == 0))
+        parsec_warning("*** PaRSEC Profiling warning: creating profile file as requested,\n"
+                       "*** but PaRSEC was built without PINS (PARSEC_PROF_PINS), so the file\n"
+                       "*** will not hold the tasks: the PINS module task_profiler traces them\n");
+#endif  /* defined(PARSEC_PROF_PINS) */
 #endif  /* defined(PARSEC_PROF_TRACE) */
 
 #if defined(PARSEC_PROF_GRAPHER)
