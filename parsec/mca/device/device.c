@@ -16,6 +16,7 @@
 #include "parsec/parsec_internal.h"
 
 #include <stdlib.h>
+#include <time.h>
 #if defined(PARSEC_HAVE_ERRNO_H)
 #include <errno.h>
 #endif  /* PARSEC_HAVE_ERRNO_H */
@@ -68,15 +69,46 @@ static int parsec_device_load_balance_allow_cpu = 0;
 int parsec_device_skip_empty_events = 1;
 int parsec_device_peer_mesh_incomplete = 0;
 
+int parsec_device_host_copy_take_reader(parsec_data_copy_t *copy)
+{
+    int readers = parsec_atomic_fetch_inc_int32(&copy->readers);
+
+    if( readers >= 0 ) return 1;
+    (void)parsec_atomic_fetch_add_int32(&copy->readers, -1);
+    return 0;
+}
+
 #if !defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) && !defined(PARSEC_HAVE_DEV_HIP_SUPPORT) && \
     !defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
 /* Without an accelerator no copy ever has memory that can be reclaimed under
- * its readers, so the announcement has nothing to protect. The accelerator
- * build defines these in the generic GPU module instead. */
-int parsec_device_data_copy_pin_reader(parsec_data_copy_t *copy) { (void)copy; return 1; }
-void parsec_device_data_copy_unpin_reader(parsec_data_copy_t *copy) { (void)copy; }
-int parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy) { (void)copy; return 1; }
-parsec_data_copy_t *parsec_device_data_copy_pin_value(parsec_data_copy_t *copy) { return copy; }
+ * its readers, but the announcement still has a reader to count: the count is
+ * what the DSLs gate their writers on, and what keeps a self-contained data
+ * from being released under a reader. Every copy is a host copy, so this is
+ * the host half of what the accelerator build defines in the generic GPU
+ * module. */
+int parsec_device_data_copy_pin_reader(parsec_data_copy_t *copy)
+{
+    if( NULL == copy ) return 1;
+    while( !parsec_device_host_copy_take_reader(copy) ) {
+        struct timespec delay = { .tv_sec = 0, .tv_nsec = 100 };
+        nanosleep(&delay, NULL);
+    }
+    return 1;
+}
+void parsec_device_data_copy_unpin_reader(parsec_data_copy_t *copy)
+{
+    if( NULL == copy ) return;
+    (void)parsec_atomic_fetch_dec_int32(&copy->readers);
+    assert(copy->readers >= 0);
+}
+int parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy)
+{
+    return (NULL == copy) ? 1 : parsec_device_host_copy_take_reader(copy);
+}
+parsec_data_copy_t *parsec_device_data_copy_pin_value(parsec_data_copy_t *copy)
+{
+    return parsec_device_data_copy_pin_reader(copy) ? copy : NULL;
+}
 #endif
 #if defined(PARSEC_DEBUG) || defined(PARSEC_DEBUG_NOISIER)
 int parsec_device_inject_disable = 0;
@@ -85,31 +117,55 @@ int parsec_device_inject_disable = 0;
 int parsec_device_audit_stage_in = 0;
 #endif  /* defined(PARSEC_DEBUG_NOISIER) */
 
+/**
+ * Every name PaRSEC knows for a device type. A name is read back into the set
+ * of types it stands for; it is written out only when it is the one name for
+ * one type, which is what canonical says. The rest are the short spelling of
+ * a type and the two names that stand for several at once.
+ */
+static const struct {
+    const char *name;
+    uint8_t     types;
+    int         canonical;
+} parsec_device_type_names[] = {
+    { "cpu",        PARSEC_DEV_CPU,        1 },
+    { "recursive",  PARSEC_DEV_RECURSIVE,  1 },
+    { "cuda",       PARSEC_DEV_CUDA,       1 },
+    { "hip",        PARSEC_DEV_HIP,        1 },
+    { "rocm",       PARSEC_DEV_HIP,        0 },
+    { "level_zero", PARSEC_DEV_LEVEL_ZERO, 1 },
+    { "ze",         PARSEC_DEV_LEVEL_ZERO, 0 },
+    { "dpcpp",      PARSEC_DEV_DPCPP,      0 },
+    { "qpu",        PARSEC_DEV_QPU,        1 },
+    { "gpu",        PARSEC_DEV_GPU_MASK,   0 },
+    { "all",        PARSEC_DEV_ANY_TYPE,   0 },
+    { NULL,         PARSEC_DEV_NONE,       0 }
+};
+
 uint8_t parsec_device_type_from_name(const char *name, size_t length)
 {
-    static const struct {
-        const char *name;
-        uint8_t     types;
-    } known[] = {
-        { "cpu",        PARSEC_DEV_CPU        },
-        { "recursive",  PARSEC_DEV_RECURSIVE  },
-        { "cuda",       PARSEC_DEV_CUDA       },
-        { "hip",        PARSEC_DEV_HIP        },
-        { "level_zero", PARSEC_DEV_LEVEL_ZERO },
-        { "ze",         PARSEC_DEV_LEVEL_ZERO },
-        { "qpu",        PARSEC_DEV_QPU        },
-        { "gpu",        PARSEC_DEV_GPU_MASK   },
-        { "all",        PARSEC_DEV_ANY_TYPE   },
-        { NULL,         PARSEC_DEV_NONE       }
-    };
-
-    for( int i = 0; NULL != known[i].name; i++ ) {
-        if( (strlen(known[i].name) == length) &&
-            (0 == strncasecmp(known[i].name, name, length)) ) {
-            return known[i].types;
+    for( int i = 0; NULL != parsec_device_type_names[i].name; i++ ) {
+        if( (strlen(parsec_device_type_names[i].name) == length) &&
+            (0 == strncasecmp(parsec_device_type_names[i].name, name, length)) ) {
+            return parsec_device_type_names[i].types;
         }
     }
     return PARSEC_DEV_NONE;
+}
+
+void parsec_device_type_to_names(uint8_t types, char *buffer, size_t length)
+{
+    size_t written = 0;
+
+    if( 0 == length ) return;
+    buffer[0] = '\0';
+    for( int i = 0; (NULL != parsec_device_type_names[i].name) && (written + 1 < length); i++ ) {
+        if( !parsec_device_type_names[i].canonical ) continue;
+        if( 0 == (types & parsec_device_type_names[i].types) ) continue;
+        written += (size_t)snprintf(buffer + written, length - written, "%s%s",
+                                    (0 == written) ? "" : ",", parsec_device_type_names[i].name);
+    }
+    if( 0 == written ) snprintf(buffer, length, "none");
 }
 
 /**
@@ -129,6 +185,26 @@ static int64_t time_estimate(const parsec_task_t *this_task, parsec_device_modul
      * double-precision floprate of the device: the weaker the device (w.r.t.
      * other available devices), the higher this number. */
     return dev->time_estimate_default;
+}
+
+/* The device the data says a task writing it should use (preferred device, else the owning GPU), or NULL.
+ * Every WRITE flow goes through here, the ones not ordered with other writers included. */
+parsec_device_module_t *
+parsec_select_device_for_write_data(const parsec_taskpool_t *tp, const parsec_data_t *original,
+                                    unsigned int valid_types)
+{
+    parsec_device_module_t *dev;
+
+    dev = parsec_mca_device_get(original->preferred_device);
+    if( NULL != dev && (dev->type & valid_types) && (tp->devices_index_mask & (1<<dev->device_index)) ) {
+        return dev;
+    }
+    dev = parsec_mca_device_get(original->owner_device);
+    if( NULL != dev && (dev->type & valid_types) && (tp->devices_index_mask & (1<<dev->device_index)) &&
+        PARSEC_DEV_IS_GPU(dev->type) ) {
+        return dev;
+    }
+    return NULL;
 }
 
 /**
@@ -219,18 +295,10 @@ int parsec_select_best_device( parsec_task_t* this_task ) {
         data_copy = this_task->data[this_task->task_class->out[i]->flow_index].data_in;
         if( NULL == data_copy ) continue; /* possible for NULL flows */
 
-        /* If the WRITE data has a preferred device, select it. */
-        dev = parsec_mca_device_get(data_copy->original->preferred_device);
-        if( NULL != dev && (dev->type & valid_types) && (tp->devices_index_mask & (1<<dev->device_index))) {
-            PARSEC_DEBUG_VERBOSE(30, parsec_device_output, "%s: Task %s set selected_device %d:%s because preferred by data %p AWRITE flow out[%d]",
-                                 __func__, tmp, dev->device_index, dev->name, data_copy->original, i);
-            this_task->selected_device = dev;
-            goto device_selected;
-        }
-        /* WRITE data is already located on a GPU device, select it */
-        dev = parsec_mca_device_get(data_copy->original->owner_device);
-        if( NULL != dev && (dev->type & valid_types) && (tp->devices_index_mask & (1<<dev->device_index)) && PARSEC_DEV_IS_GPU(dev->type) ) {
-            PARSEC_DEBUG_VERBOSE(30, parsec_device_output, "%s: Task %s set selected_device %d:%s because owner of data %p flow AWRITE flow out[%d]",
+        /* The preferred device of the WRITE data, or the GPU that owns it */
+        dev = parsec_select_device_for_write_data(tp, data_copy->original, valid_types);
+        if( NULL != dev ) {
+            PARSEC_DEBUG_VERBOSE(30, parsec_device_output, "%s: Task %s set selected_device %d:%s because of data %p AWRITE flow out[%d]",
                                  __func__, tmp, dev->device_index, dev->name, data_copy->original, i);
             this_task->selected_device = dev;
             goto device_selected;
@@ -526,10 +594,10 @@ void parsec_compute_best_unit( uint64_t length, float* updated_value, char** bes
 
 void parsec_devices_save_statistics(uint64_t **pstats) {
     if(NULL == *pstats) {
-        *pstats = (uint64_t*)calloc(parsec_nb_devices * 7 /* see below for the number of arrays */, sizeof(uint64_t));
+        *pstats = (uint64_t*)calloc(parsec_nb_devices * 8 /* see below for the number of arrays */, sizeof(uint64_t));
     }
     else {
-        memset(*pstats, 0, parsec_nb_devices * sizeof(uint64_t) * 7);
+        memset(*pstats, 0, parsec_nb_devices * sizeof(uint64_t) * 8);
     }
     uint64_t *stats = *pstats;
     uint64_t *executed_tasks = stats;
@@ -539,6 +607,7 @@ void parsec_devices_save_statistics(uint64_t **pstats) {
     uint64_t *req_out        = stats + 4*parsec_nb_devices;
     uint64_t *transfer_d2d   = stats + 5*parsec_nb_devices;
     uint64_t *nb_evictions   = stats + 6*parsec_nb_devices;
+    uint64_t *rejected_tasks = stats + 7*parsec_nb_devices;
 
     for(uint32_t i = 0; i < parsec_nb_devices; i++) {
         parsec_device_module_t *device = parsec_devices[i];
@@ -546,6 +615,7 @@ void parsec_devices_save_statistics(uint64_t **pstats) {
         assert( i == device->device_index );
         executed_tasks[i] = device->executed_tasks;
         nb_evictions[i]   = device->nb_evictions;
+        rejected_tasks[i] = device->nb_rejected_tasks;
         transfer_in[i]    = device->data_in_from_device[0]; /* cpu-core device */
         transfer_out[i]   = device->data_out_to_host;
         req_in[i]         = device->required_data_in;
@@ -566,7 +636,7 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
     uint64_t *end_stats = NULL;
     uint64_t total_tasks = 0, total_data_in = 0, total_data_out = 0;
     uint64_t total_required_in = 0, total_required_out = 0, total_d2d = 0;
-    uint64_t total_evicted = 0;
+    uint64_t total_evicted = 0, total_rejected = 0;
     float gtotal = 0.0;
     float best_data_in, best_data_out, best_d2d;
     float best_required_in, best_required_out;
@@ -578,7 +648,7 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
     /* initialize the arrays */
     parsec_devices_save_statistics(&end_stats);
     if(NULL != start_stats) {
-        for(i = 0; i < parsec_nb_devices * 7; i++) {
+        for(i = 0; i < parsec_nb_devices * 8; i++) {
             assert(end_stats[i] >= start_stats[i]);
             end_stats[i] -= start_stats[i];
         }
@@ -590,6 +660,7 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
     uint64_t *required_out      = end_stats + 4*parsec_nb_devices;
     uint64_t *transferred_d2d   = end_stats + 5*parsec_nb_devices;
     uint64_t *nb_evictions      = end_stats + 6*parsec_nb_devices;
+    uint64_t *rejected_tasks    = end_stats + 7*parsec_nb_devices;
 
     /* Compute total statistics */
     for(i = 0; i < parsec_nb_devices; i++) {
@@ -602,17 +673,18 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
         total_required_out += required_out[i];
         total_d2d          += transferred_d2d[i];
         total_evicted      += nb_evictions[i];
+        total_rejected    += rejected_tasks[i];
     }
 
     /* Print statistics */
     gtotal = (float)total_tasks;
     double percent_in, percent_out, percent_d2d;
 
-    printf("+---------------------------------------------------------------------------------------------------------------------------------------------+\n");
-    printf("|         |                    |                       Data In                              |                    Data Out                     |\n");
-    printf("|Rank %3d |  # KERNEL |    %%   |  Required  |   Transferred H2D(%%)  |   Transferred D2D(%%)  |  Required  |     Transferred(%%)  |   Evictions  |\n",
+    printf("+------------------------------------------------------------------------------------------------------------------------------------------------------------+\n");
+    printf("|         |                    |                       Data In                              |                    Data Out                                   |\n");
+    printf("|Rank %3d |  # KERNEL |    %%   |  Required  |   Transferred H2D(%%)  |   Transferred D2D(%%)  |  Required  |     Transferred(%%)  |   Evictions  |   Rejected   |\n",
            (NULL == parsec_context ? parsec_debug_rank : parsec_context->my_rank));
-    printf("|---------|-----------|--------|------------|-----------------------|-----------------------|------------|---------------------|--------------|\n");
+    printf("|---------|-----------|--------|------------|-----------------------|-----------------------|------------|---------------------|--------------|--------------|\n");
     for( i = 0; i < parsec_nb_devices; i++ ) {
         if( NULL == (device = parsec_devices[i]) ) continue;
 
@@ -626,16 +698,16 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
         percent_d2d = (0 == required_in[i])? nan(""): (((double)transferred_d2d[i])  / (double)required_in[i] ) * 100.0;
         percent_out = (0 == required_out[i])? nan(""): (((double)transferred_out[i])  / (double)required_out[i] ) * 100.0;
 
-        printf("|  Dev %2d |%10"PRIu64" | %6.2f | %8.2f%2s |   %8.2f%2s(%6.2f)  |   %8.2f%2s(%6.2f)  | %8.2f%2s | %8.2f%2s(%6.2f)  |  %10"PRIu64"  | %s\n",
+        printf("|  Dev %2d |%10"PRIu64" | %6.2f | %8.2f%2s |   %8.2f%2s(%6.2f)  |   %8.2f%2s(%6.2f)  | %8.2f%2s | %8.2f%2s(%6.2f)  |  %10"PRIu64"  |  %10"PRIu64"  | %s\n",
                device->device_index, executed_tasks[i], (executed_tasks[i]/gtotal)*100.00,
                best_required_in,  required_in_unit,  best_data_in,  data_in_unit, percent_in,
                best_d2d, d2d_unit, percent_d2d,
                best_required_out, required_out_unit, best_data_out, data_out_unit, percent_out,
-               nb_evictions[i],
+               nb_evictions[i], rejected_tasks[i],
                device->name );
     }
 
-    printf("|---------|-----------|--------|------------|-----------------------|-----------------------|------------|---------------------|--------------|\n");
+    printf("|---------|-----------|--------|------------|-----------------------|-----------------------|------------|---------------------|--------------|--------------|\n");
 
     parsec_compute_best_unit( total_required_in,  &best_required_in,  &required_in_unit  );
     parsec_compute_best_unit( total_required_out, &best_required_out, &required_out_unit );
@@ -647,13 +719,13 @@ void parsec_devices_print_statistics(parsec_context_t *parsec_context, uint64_t 
     percent_d2d = (0 == total_required_in)? nan(""): (((double)total_d2d)  / (double)total_required_in) * 100.0;
     percent_out = (0 == total_required_out)? nan(""): (((double)total_data_out)  / (double)total_required_out) * 100.0;
 
-    printf("|All Devs |%10"PRIu64" | %6.2f | %8.2f%2s |   %8.2f%2s(%6.2f)  |   %8.2f%2s(%6.2f)  | %8.2f%2s | %8.2f%2s(%6.2f)  |  %10"PRIu64"  |\n",
+    printf("|All Devs |%10"PRIu64" | %6.2f | %8.2f%2s |   %8.2f%2s(%6.2f)  |   %8.2f%2s(%6.2f)  | %8.2f%2s | %8.2f%2s(%6.2f)  |  %10"PRIu64"  |  %10"PRIu64"  |\n",
            total_tasks, (total_tasks/gtotal)*100.00,
            best_required_in,  required_in_unit,  best_data_in,  data_in_unit, percent_in,
            best_d2d, d2d_unit, percent_d2d,
            best_required_out, required_out_unit, best_data_out, data_out_unit, percent_out,
-           total_evicted);
-    printf("+---------------------------------------------------------------------------------------------------------------------------------------------+\n");
+           total_evicted, total_rejected);
+    printf("+------------------------------------------------------------------------------------------------------------------------------------------------------------+\n");
 
     parsec_devices_free_statistics(&end_stats);
 }
@@ -671,6 +743,7 @@ void parsec_mca_device_reset_statistics(parsec_context_t *parsec_context) {
         device->required_data_in     = 0;
         device->required_data_out    = 0;
         device->nb_evictions         = 0;
+        device->nb_rejected_tasks    = 0;
     }
 }
 

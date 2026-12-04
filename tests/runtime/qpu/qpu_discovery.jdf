@@ -102,10 +102,17 @@ BODY [type=QPU]
 {
     /* The scheduler made this body the reader of its two inputs, each under
      * its own flow, and of nothing else. (The flows the task writes come
-     * first, so the inputs are not the first flows of the task.) */
+     * first, so the inputs are not the first flows of the task.) A build
+     * without an accelerator takes no reader on the inputs of a body that
+     * runs on the host (scheduling.c): none is expected there. */
     pinned_seen     = ((parsec_task_t*)this_task)->pinned_input_mask;
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || \
+    defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
     pinned_expected = (1U << flow_of_qpu_discovery_TRY_for_C.flow_index) |
                       (1U << flow_of_qpu_discovery_TRY_for_TH.flow_index);
+#else
+    pinned_expected = 0;
+#endif  /* accelerator support */
     memset(RES, 0xff, QPU_TEST_BLOCK);
     memset(AUX, 0x5c, QPU_TEST_BLOCK);
     version_before = (uint32_t)_f_RES->version;
@@ -285,7 +292,7 @@ int main(int argc, char *argv[])
     PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
 
     EXPECT(try_seen, "the QPU body did not run: the runtime did not select the QPU device for it");
-    EXPECT(pinned_seen == pinned_expected, "the QPU body ran as the reader of the flows %#x, and its inputs are the flows %#x",
+    EXPECT(pinned_seen == pinned_expected, "the QPU body ran as the reader of the flows %#x instead of %#x",
            pinned_seen, pinned_expected);
     EXPECT(check_seen, "the task that reads the result did not run");
     if( owner ) {

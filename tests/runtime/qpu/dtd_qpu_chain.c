@@ -281,9 +281,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    for( int i = 0; i < 3 * nt; i++ ) {
-        parsec_dtd_tile_release(tiles[i]);
-    }
+    /* The tiles went away with their flush: none was kept past it. */
     free(tiles);
 
     parsec_dtd_task_class_release(dtd_tp, prep_tc);

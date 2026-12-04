@@ -175,11 +175,34 @@ typedef int(*parsec_gpu_step_function_t)(parsec_device_gpu_module_t  *gpu_device
                                          parsec_execution_stream_t    *es,
                                          parsec_gpu_task_t           *gpu_task,
                                          parsec_gpu_exec_stream_t    *gpu_stream);
+/* Tasks that write the same data without being ordered by the runtime (PARSEC_FLOW_CONCURRENT_WRITE)
+ * share one device copy, which goes back to the lists when the last of them is done: they are counted.
+ * Exclusive writers are not. */
+static inline void
+parsec_gpu_register_writer(parsec_gpu_task_t *gpu_task, uint32_t flow_index)
+{
+    parsec_data_copy_t *copy = gpu_task->ec->data[flow_index].data_out;
+
+    assert(0 == (gpu_task->data_out_writers & (1U << flow_index)));
+    gpu_task->data_out_writers |= (1U << flow_index);
+    (void)parsec_atomic_fetch_inc_int32(&copy->writers);
+}
+
+/* True if no other task writes the copy anymore, which includes a flow that was not counted. */
+static inline int
+parsec_gpu_unregister_writer(parsec_gpu_task_t *gpu_task, uint32_t flow_index, parsec_gpu_data_copy_t *copy)
+{
+    if( 0 == (gpu_task->data_out_writers & (1U << flow_index)) ) return 1;
+    gpu_task->data_out_writers &= ~(1U << flow_index);
+    return 1 == parsec_atomic_fetch_dec_int32(&copy->writers);
+}
+
 static void parsec_device_task_t_constructor(parsec_gpu_task_t *gpu_task)
 {
     gpu_task->task_type = PARSEC_GPU_TASK_TYPE_INVALID; /* need to be set later */
     gpu_task->pushout = 0;
     gpu_task->data_out_readers = 0;
+    gpu_task->data_out_writers = 0;
     gpu_task->last_status = 0;
     gpu_task->submit = NULL;
     gpu_task->complete_stage = NULL;
@@ -291,6 +314,7 @@ parsec_gpu_pushout_successor(parsec_execution_stream_t *es,
 
 static void
 parsec_gpu_task_update_pushout(parsec_execution_stream_t *es,
+                               parsec_device_gpu_module_t *gpu_device,
                                parsec_gpu_task_t *gpu_task)
 {
     const parsec_task_t *this_task = gpu_task->ec;
@@ -317,8 +341,12 @@ parsec_gpu_task_update_pushout(parsec_execution_stream_t *es,
     }
 
 #if defined(DISTRIBUTED)
-    plan.send_from_gpu_denied = !(parsec_mpi_allow_gpu_memory_communications & PARSEC_RUNTIME_SEND_GPU_MEMORY);
+    /* The bytes this task wrote are on this device. A remote successor can be
+     * handed that pointer only when the engine accepts this device's type. */
+    plan.send_from_gpu_denied =
+        (0 == (parsec_comm_buffer_device_types & gpu_device->super.type));
 #else
+    (void)gpu_device;
     plan.send_from_gpu_denied = 0;  /* there are no remote successors to begin with */
 #endif  /* defined(DISTRIBUTED) */
     plan.peers_incomplete = parsec_device_peer_mesh_incomplete;
@@ -2251,20 +2279,6 @@ parsec_gpu_data_copy_release_reader(parsec_device_gpu_module_t *gpu_device,
  *         parsec_device_data_copy_unpin_reader(). 0 if it may not, either
  *         because the device is reclaiming the copy or because it already has.
  */
-/**
- * @brief Count one more reader on a host copy, unless a write-back took it.
- *
- * @return 1 on success, 0 while a write-back holds the copy.
- */
-static inline int parsec_device_host_copy_take_reader(parsec_data_copy_t *copy)
-{
-    int readers = parsec_atomic_fetch_inc_int32(&copy->readers);
-
-    if( readers >= 0 ) return 1;
-    (void)parsec_atomic_fetch_add_int32(&copy->readers, -1);
-    return 0;
-}
-
 int parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy)
 {
     parsec_device_module_t *device;
@@ -2336,27 +2350,32 @@ parsec_data_copy_t *parsec_device_data_copy_pin_value(parsec_data_copy_t *copy)
 {
     parsec_data_t *original = copy->original;
     uint32_t wanted = copy->version;
-    int device_memory_readable;
-
-    if( parsec_device_data_copy_pin_reader(copy) ) return copy;
-    if( NULL == original ) return NULL;
 
     /* Whoever asks here reads through the communication engine, which reaches
-     * accelerator memory only when it has been told it may. The host mirror is
-     * always a candidate, and is the copy a device writes back to, so it comes
-     * first for being both the likeliest and the cheapest to read.
+     * the memory of a device only when it has been told it may. The host
+     * mirror is always a candidate, and is the copy a device writes back to,
+     * so it comes first for being both the likeliest and the cheapest to read.
      */
 #if defined(DISTRIBUTED)
-    device_memory_readable =
-        (0 != (parsec_mpi_allow_gpu_memory_communications & PARSEC_RUNTIME_SEND_GPU_MEMORY));
+    uint8_t readable_types = parsec_comm_buffer_device_types;
 #else
-    device_memory_readable = 1;
+    uint8_t readable_types = PARSEC_DEV_ANY_TYPE;
 #endif  /* defined(DISTRIBUTED) */
+
+    /* A removed device leaves a NULL slot, and get() returns NULL for it. */
+    parsec_device_module_t *copy_device = parsec_mca_device_get(copy->device_index);
+    if( (NULL != copy_device) &&
+        (0 != (readable_types & copy_device->type)) &&
+        parsec_device_data_copy_pin_reader(copy) ) return copy;
+    if( NULL == original ) return NULL;
+
     for( uint32_t i = 0; i < parsec_nb_devices; i++ ) {
         parsec_data_copy_t *candidate = original->device_copies[i];
+        parsec_device_module_t *candidate_device = parsec_mca_device_get(i);
 
         if( (NULL == candidate) || (candidate == copy) ) continue;
-        if( (0 != i) && !device_memory_readable ) continue;
+        if( (NULL == candidate_device) ||
+            (0 == (readable_types & candidate_device->type)) ) continue;
         /* A copy speaks for this one only while it holds what this one held. */
         if( candidate->version != wanted ) continue;
         if( !parsec_device_data_copy_pin_reader(candidate) ) continue;
@@ -2644,6 +2663,8 @@ parsec_device_data_stage_in( parsec_device_gpu_module_t* gpu_device,
          */
         int other_readers = gpu_elem->readers -
             ((0 != (gpu_task->data_out_readers & (1U << flow->flow_index))) ? 1 : 0);
+        /* Concurrent writers hold a reader from their reservation: not what this warns about. */
+        other_readers -= gpu_elem->writers;
         if( other_readers > 0 ) {
             parsec_warning("GPU[%d:%s]:\tWrite access to data copy %p [ref_count %d] with existing readers [%d]\n"
                            "\tPossible anti-dependency, or concurrent accesses: please prevent that with CTL dependencies\n",
@@ -3377,14 +3398,16 @@ parsec_gpu_task_ring_release(parsec_gpu_task_t *ring)
     return count;
 }
 
-/* A terminal submit error can be reported after the hook queued partial work.
- * Record and wait for a stream event before cleaning the affected batch. The
- * runtime currently treats this as fatal; draining the rest of the device is a
- * separate recovery problem.
+/* Record an event on a stream and wait for everything already queued on it to
+ * finish. Waiting here makes the manager wait for every unrelated transfer
+ * queued ahead of the one it cares about, so it belongs only where there is no
+ * pipeline left to keep busy: a device on its way out. The runtime currently
+ * treats that as fatal; draining the rest of the device is a separate recovery
+ * problem.
  */
 static int
 parsec_gpu_stream_quiesce_after_failure(parsec_device_gpu_module_t *gpu_device,
-                                        parsec_gpu_exec_stream_t *stream)
+                            parsec_gpu_exec_stream_t *stream)
 {
     struct timespec delay = { .tv_sec = 0, .tv_nsec = 100 };
     int rc;
@@ -4158,18 +4181,15 @@ parsec_device_progress_stream( parsec_device_gpu_module_t* gpu_device,
 #endif
                 *out_task = task;
             } else {
-                /* ERROR and DISABLE are terminal. A hook may have queued work
-                 * before failing, so quiesce the stream before returning the
-                 * complete ring for cleanup. Unknown negative values are
+                /* Hand the complete ring back with its failure. DISABLE is not
+                 * terminal on its own: the manager may still have an incarnation
+                 * to fall back on, and it is the one that decides whether the
+                 * stream has to be drained. Unknown negative values are
                  * normalized to ERROR at this boundary.
                  */
                 rc = (PARSEC_HOOK_RETURN_DISABLE == rc) ?
                      PARSEC_HOOK_RETURN_DISABLE : PARSEC_HOOK_RETURN_ERROR;
                 task->last_status = rc;
-                if( PARSEC_SUCCESS !=
-                    parsec_gpu_stream_quiesce_after_failure(gpu_device, stream) ) {
-                    rc = task->last_status = PARSEC_HOOK_RETURN_ERROR;
-                }
 #if defined(PARSEC_PROF_TRACE)
                 parsec_gpu_profile_exec_ring_end(stream, task);
 #endif
@@ -4521,13 +4541,9 @@ parsec_device_progress_stream_batch( parsec_device_gpu_module_t* gpu_device,
         parsec_gpu_stream_push_pending(stream, iter);
     }
     if( NULL != error_ring ) {
-        /* ERROR and DISABLE are terminal. Other tasks of the ring may have queued
-         * work before the failure, so quiesce the stream before returning the
-         * failed tasks for cleanup. The device is disabled, so the other tasks
-         * are not taken care of. */
-        if( PARSEC_SUCCESS != parsec_gpu_stream_quiesce_after_failure(gpu_device, stream) ) {
-            error_rc = PARSEC_HOOK_RETURN_ERROR;
-        }
+        /* Hand the failed tasks back. Whether this is terminal is the manager's
+         * call, and so is draining the stream: a DISABLE the manager can retry
+         * elsewhere must not cost the device a full stop. */
         *out_task = error_ring;
         return error_rc;
     }
@@ -4806,9 +4822,18 @@ parsec_device_kernel_push_task( parsec_device_gpu_module_t      *gpu_device,
         gpu_task->last_data_check_epoch = gpu_device->data_avail_epoch;
         return ret;
     }
-    for( uint32_t i = 0; i < gpu_task->nb_flows  /* not this_task->task_class->nb_flows */; i++ ) {
+    /* Two passes over the flows, the concurrent writes go last. Their data stays on the device between
+     * the tasks sharing it, so only the other flows can make a push fail and be retried. Staged last,
+     * the concurrent flows are counted as writers once, however many attempts the push took. */
+    const uint32_t nb_flows = gpu_task->nb_flows;  /* not this_task->task_class->nb_flows */
+    uint32_t concurrent_writes = 0;
+    for( uint32_t step = 0; step < 2 * nb_flows; step++ ) {
+        const uint32_t i = step % nb_flows;
+        const int concurrent_pass = (step >= nb_flows);
 
         flow = gpu_task->flow_info[i].flow;
+        /* First pass: the other flows, second pass: the concurrent writes */
+        if( (0 != (PARSEC_FLOW_CONCURRENT_WRITE & flow->flow_flags)) != concurrent_pass ) continue;
         /* Skip CTL flows */
         if(PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & flow->flow_flags)) continue;
 
@@ -4866,6 +4891,12 @@ parsec_device_kernel_push_task( parsec_device_gpu_module_t      *gpu_device,
          * event before the task can advance to execution.
          */
         input_stream_work += ret;
+        if( concurrent_pass ) concurrent_writes |= (1U << i);
+    }
+    for( uint32_t i = 0; i < nb_flows; i++ ) {
+        if( concurrent_writes & (1U << i) ) {
+            parsec_gpu_register_writer(gpu_task, i);
+        }
     }
     PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,
                          "GPU[%d:%s]: Push task %s DONE",
@@ -5127,6 +5158,16 @@ parsec_device_kernel_pop_task( parsec_device_gpu_module_t   *gpu_device,
         return how_many;
     }
 
+    if (gpu_task->task_type == PARSEC_GPU_TASK_TYPE_EVACUATE) {
+        /* The cleanout already picked the flows, made their mirrors and took
+         * them; all that is left is to have the transfers issued. */
+        *transfer_mask = gpu_task->pushout;
+        for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+            if( gpu_task->pushout & (1U << i) ) how_many++;
+        }
+        return how_many;
+    }
+
     PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,
                         "GPU[%d:%s]: Try to Pop %s",
                         gpu_device->super.device_index, gpu_device->super.name,
@@ -5315,7 +5356,8 @@ parsec_device_kernel_pop_task( parsec_device_gpu_module_t   *gpu_device,
                 pending_bytes += span; /* TODO: not hardcoded, use datatype size */
                 how_many++;
             } else {
-                assert( 0 == gpu_copy->readers );
+                /* Concurrent writers share this copy, and each of the others still holds the reader its reservation took */
+                assert( (0 != (PARSEC_FLOW_CONCURRENT_WRITE & flow->flow_flags)) || (0 == gpu_copy->readers) );
             }
         }
         parsec_atomic_unlock(&original->lock);
@@ -5410,6 +5452,9 @@ parsec_device_kernel_epilog( parsec_device_gpu_module_t *gpu_device,
         if( 0 == (gpu_copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) continue;
         assert(0 <= gpu_copy->readers);
 
+        /* Other tasks are still writing this copy: the last of them puts it back */
+        if( !parsec_gpu_unregister_writer(gpu_task, i, gpu_copy) ) continue;
+
         if( gpu_task->pushout & (1 << i) ) {
             parsec_data_t *original = gpu_copy->original;
             parsec_gpu_data_copy_t *cpu_copy = original->device_copies[0];
@@ -5433,7 +5478,7 @@ parsec_device_kernel_epilog( parsec_device_gpu_module_t *gpu_device,
              * report the CPU copy as the task output. Otherwise, keep the GPU copy
              * as the output so remote successors can use the GPU-aware send path.
              */
-            if( 0 == (parsec_mpi_allow_gpu_memory_communications & PARSEC_RUNTIME_SEND_GPU_MEMORY) ) {
+            if( 0 == (parsec_comm_buffer_device_types & gpu_device->super.type) ) {
                 /* Report the CPU copy as the output of the task. */
                 this_task->data[i].data_out = cpu_copy;
                 PARSEC_DEBUG_VERBOSE(100, parsec_gpu_output_stream,
@@ -5466,6 +5511,104 @@ parsec_device_kernel_epilog( parsec_device_gpu_module_t *gpu_device,
     return 0;
 }
 
+/* Give back what the task was charged on the way in and forget the choice.
+ * parsec_select_best_device() hands a task that still names a device straight
+ * back to it without ever reading chore_mask, which would return a declined
+ * incarnation to the device that just declined it.
+ */
+static void
+parsec_device_task_leaves_device( parsec_device_gpu_module_t *gpu_device,
+                                  parsec_task_t              *this_task )
+{
+    if( &gpu_device->super != this_task->selected_device )
+        return;
+    gpu_device->super.nb_rejected_tasks++;
+    parsec_atomic_fetch_add_int64(&gpu_device->super.device_load, -this_task->load);
+    assert(gpu_device->super.device_load >= 0);
+    this_task->selected_device = NULL;
+    this_task->selected_chore = -1;
+}
+
+/* Build the write-back of the flows of @p gpu_task marked in @p evacuate_mask.
+ * The wrapper borrows the declined execution context, whose data_out still
+ * names the device copies to read, and carries a copy of the flow descriptions
+ * because the declined wrapper is released as soon as the manager returns.
+ */
+static parsec_gpu_task_t *
+parsec_device_create_evacuate_task( parsec_gpu_task_t *gpu_task,
+                                    uint32_t           evacuate_mask )
+{
+    parsec_gpu_dsl_task_t *dsl_task = PARSEC_OBJ_NEW(parsec_gpu_dsl_task_t);
+    parsec_gpu_task_t *evacuate_task = &dsl_task->super;
+
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        dsl_task->flows[i] = gpu_task->flow_info[i];
+    }
+    evacuate_task->ec         = gpu_task->ec;
+    evacuate_task->task_type  = PARSEC_GPU_TASK_TYPE_EVACUATE;
+    evacuate_task->nb_flows   = gpu_task->nb_flows;
+    evacuate_task->pushout    = evacuate_mask;
+    evacuate_task->stage_out  = &parsec_default_gpu_stage_out;
+    /* This one does not enter through parsec_device_kernel_scheduler(), so it
+     * never gets the priority its execution context would have lent it. */
+    evacuate_task->priority   = gpu_task->priority;
+    return evacuate_task;
+}
+
+/* The write-back landed: finish what the cleanout left undone for the flows it
+ * could not settle on the spot, then hand the task back to the scheduler.
+ */
+static void
+parsec_device_complete_evacuate_task( parsec_device_gpu_module_t *gpu_device,
+                                      parsec_execution_stream_t  *es,
+                                      parsec_gpu_task_t          *evacuate_task )
+{
+    parsec_task_t *this_task = evacuate_task->ec;
+
+    for( uint32_t i = 0; i < evacuate_task->nb_flows; i++ ) {
+        parsec_data_copy_t *gpu_copy, *cpu_copy;
+        parsec_data_t *original;
+
+        if( !(evacuate_task->pushout & (1U << i)) ) continue;
+
+        gpu_copy = this_task->data[i].data_out;
+        original = gpu_copy->original;
+        parsec_atomic_lock(&original->lock);
+        cpu_copy = original->device_copies[0];
+        (void)parsec_atomic_fetch_dec_int32(&gpu_copy->readers);
+        cpu_copy->version = gpu_copy->version;
+        cpu_copy->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
+        gpu_copy->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
+        cpu_copy->data_transfer_status = PARSEC_DATA_STATUS_COMPLETE_TRANSFER;
+        /* The host bytes are final, so the mirror this transfer had taken goes
+         * back to the readers that were kept out of it. */
+        (void)parsec_atomic_fetch_add_int32(&cpu_copy->readers,
+                                            PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL);
+
+        if( 0 != (evacuate_task->flow_info[i].flow->flow_flags & PARSEC_FLOW_ACCESS_WRITE) ) {
+            /* Issue #134 */
+            parsec_data_copy_detach(original, gpu_copy, gpu_device->super.device_index);
+            /* Lie to the engine: the working version of this data is on the CPU */
+            this_task->data[i].data_out = cpu_copy;
+            /* An in-place RW flow inputs the copy just detached, and the retry
+             * reads data_in: move it, and the task's reference, to the mirror. */
+            if( gpu_copy == this_task->data[i].data_in ) {
+                PARSEC_DATA_COPY_RETAIN(cpu_copy);
+                this_task->data[i].data_in = cpu_copy;
+                PARSEC_DATA_COPY_RELEASE(gpu_copy);
+            }
+            if( 0 != (gpu_copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) {
+                parsec_list_nolock_push_back(&gpu_device->gpu_mem_lru, (parsec_list_item_t*)gpu_copy);
+            }
+        }
+        parsec_atomic_unlock(&original->lock);
+    }
+    gpu_device->data_avail_epoch++;
+    parsec_device_task_leaves_device(gpu_device, this_task);
+    PARSEC_OBJ_RELEASE(evacuate_task);
+    __parsec_reschedule(es, this_task);
+}
+
 /** @brief Release the GPU copies of the data used in WRITE mode.
  *
  * @details This function can be used when the GPU task didn't run
@@ -5481,15 +5624,22 @@ parsec_device_kernel_epilog( parsec_device_gpu_module_t *gpu_device,
  *             supposed to execute.
  * @param [IN] gpu_task, the task that has been cancelled, and which
  *             needs it's data returned to the runtime.
- * @return Currently only success.
+ * @param [OUT] evacuation, the write-back of the flows whose value this
+ *             device alone holds, or NULL when the caller is tearing the
+ *             device down and nothing is worth moving.
+ * @return 1 if an evacuation was built, in which case the task stays on this
+ *             device until it lands, 0 if the task is free to go.
  */
 static int
 parsec_device_kernel_cleanout( parsec_device_gpu_module_t *gpu_device,
-                               parsec_gpu_task_t          *gpu_task )
+                               parsec_execution_stream_t  *es,
+                               parsec_gpu_task_t          *gpu_task,
+                               parsec_gpu_task_t         **evacuation )
 {
     parsec_task_t *this_task = gpu_task->ec;
     parsec_gpu_data_copy_t     *gpu_copy, *cpu_copy;
     parsec_data_t              *original;
+    uint32_t evacuate_mask = 0;
     int data_avail_epoch = 0;
 
 #if defined(PARSEC_DEBUG_NOISIER)
@@ -5509,32 +5659,80 @@ parsec_device_kernel_cleanout( parsec_device_gpu_module_t *gpu_device,
 
         gpu_copy = this_task->data[i].data_out;
         original = gpu_copy->original;
+        const int last_writer = parsec_gpu_unregister_writer(gpu_task, i, gpu_copy);
         parsec_atomic_lock(&original->lock);
         /* Last chance to give back what the reservation took: the wrapper is
          * released right after, and its data_out_readers bits with it. */
         (void)parsec_device_flow_release_data_out(gpu_device, gpu_task, i, !is_write);
 
-        /* Make sure data_in is not NULL */
-        if( NULL == this_task->data[i].data_in ) {
+        if( !last_writer ) {
+            /* Other tasks still write this copy: the last one puts it back */
+            this_task->data[i].data_out = original->device_copies[0];
             parsec_atomic_unlock(&original->lock);
             continue;
         }
+
+        /* Nothing was staged into this output, so whatever the reservation
+         * allocated holds no value, and the kernel never gave it one. Say so
+         * before letting go: a copy left announcing a version is one the next
+         * task looking for this data on this device will read.
+         */
+        if( NULL == this_task->data[i].data_in ) {
+            if( 0 != (gpu_copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) {
+                gpu_copy->coherency_state = PARSEC_DATA_COHERENCY_INVALID;
+                gpu_copy->version = UINT_MAX;
+            }
+            this_task->data[i].data_out = NULL;
+            parsec_atomic_unlock(&original->lock);
+            continue;
+        }
+
+        /* This flow has an input, so the copy holds a value the retry needs,
+         * and wherever the retry lands it reads the flow through the host. A
+         * temporary born on the device may have no mirror at all: make one and
+         * leave the flow to the write-back, which carries it to the host on the
+         * out stream like any other transfer. Nothing else about this flow can
+         * be settled until the bytes are there.
+         */
+        cpu_copy = original->device_copies[0];
+        if( NULL == cpu_copy ) {
+            int taken;
+
+            if( NULL == evacuation ) {
+                /* The device is being disabled and this task will never run
+                 * again, so there is nobody left to read what we would move. */
+                parsec_atomic_unlock(&original->lock);
+                continue;
+            }
+            cpu_copy = parsec_device_gpu_ensure_host_mirror(es, this_task, flow, gpu_copy);
+            if( NULL == cpu_copy ) {
+                parsec_fatal("GPU[%d:%s]: cannot bring flow %s of data %p back to the host for a task "
+                             "this device declined; the value exists nowhere else.",
+                             gpu_device->super.device_index, gpu_device->super.name,
+                             (NULL == flow) ? "(none)" : flow->name, original);
+            }
+            /* The mirror was just made, so it is still out of everybody's
+             * reach; take it for the duration of the transfer. */
+            taken = parsec_atomic_cas_int32(&cpu_copy->readers, 0,
+                                            -PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL);
+            assert(taken); (void)taken;
+            cpu_copy->data_transfer_status = PARSEC_DATA_STATUS_UNDER_TRANSFER;
+            /* The reservation's reader is gone, so count the transfer as one:
+             * the copy must survive, and stay off the eviction lists, until it
+             * has been read. */
+            (void)parsec_atomic_fetch_inc_int32(&gpu_copy->readers);
+            evacuate_mask |= (1U << i);
+            parsec_atomic_unlock(&original->lock);
+            continue;
+        }
+
         if( !is_write ) {
             /* A read-only flow leaves nothing behind for us to put back */
             parsec_atomic_unlock(&original->lock);
             continue;
         }
 
-        assert(gpu_copy->super.super.obj_reference_count > 1);
         /* Issue #134 */
-        cpu_copy = original->device_copies[0];
-        if( NULL == cpu_copy ) {
-            /* A temporary born on the device has no host mirror to lie about,
-             * and the kernel never ran, so leave the copy attached and valid
-             * for the retry to read where it is. */
-            parsec_atomic_unlock(&original->lock);
-            continue;
-        }
         parsec_data_copy_detach(original, gpu_copy, gpu_device->super.device_index);
         gpu_copy->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
 
@@ -5546,6 +5744,8 @@ parsec_device_kernel_cleanout( parsec_device_gpu_module_t *gpu_device,
         /* An in-place RW flow inputs the copy just detached, and the retry
          * reads data_in: move it, and the task's reference, to the mirror. */
         if( gpu_copy == this_task->data[i].data_in ) {
+            /* The device's own reference must outlive the task's */
+            assert(gpu_copy->super.super.obj_reference_count > 1);
             PARSEC_DATA_COPY_RETAIN(cpu_copy);
             this_task->data[i].data_in = cpu_copy;
             PARSEC_DATA_COPY_RELEASE(gpu_copy);
@@ -5561,6 +5761,14 @@ parsec_device_kernel_cleanout( parsec_device_gpu_module_t *gpu_device,
     }
     if( data_avail_epoch )  /* Update data availability epoch */
         gpu_device->data_avail_epoch++;
+
+    if( 0 != evacuate_mask ) {
+        /* The task still has a foot on this device: it keeps its load and its
+         * copies until the write-back lands, and only then is it handed back. */
+        *evacuation = parsec_device_create_evacuate_task(gpu_task, evacuate_mask);
+        return 1;
+    }
+    parsec_device_task_leaves_device(gpu_device, this_task);
     return 0;
 }
 
@@ -5590,13 +5798,15 @@ parsec_gpu_pending_chain_reverse(parsec_list_item_t *chain)
  */
 static void
 parsec_device_kernel_cleanout_ring(parsec_device_gpu_module_t *gpu_device,
+                                   parsec_execution_stream_t *es,
                                    parsec_gpu_task_t *ring)
 {
     parsec_gpu_task_t *task = ring;
 
     do {
         if( PARSEC_GPU_TASK_TYPE_KERNEL == task->task_type ) {
-            parsec_device_kernel_cleanout(gpu_device, task);
+            /* No evacuation: the device is going down with its tasks */
+            (void)parsec_device_kernel_cleanout(gpu_device, es, task, NULL);
         }
         task = (parsec_gpu_task_t *)task->list_item.list_next;
     } while( task != ring );
@@ -5629,16 +5839,25 @@ parsec_device_kernel_ring_can_retry_elsewhere(parsec_gpu_task_t *ring)
  * execution context back to the scheduler. Only call this once
  * parsec_device_kernel_ring_can_retry_elsewhere() has agreed that no member
  * would be left without an incarnation.
+ *
+ * A member whose values exist nowhere but on this device is not rescheduled
+ * here: it is handed to the write-back collected in @p evacuation, which gives
+ * it back once they have reached the host. Returns how many members went that
+ * way, which is also the length of the evacuation ring.
  */
-static void
+static int
 parsec_device_kernel_retire_incarnation_ring(parsec_device_gpu_module_t *gpu_device,
                                              parsec_execution_stream_t *es,
-                                             parsec_gpu_task_t *ring)
+                                             parsec_gpu_task_t *ring,
+                                             parsec_gpu_task_t **evacuation)
 {
     parsec_gpu_task_t *task = ring;
+    int nb_evacuations = 0;
 
+    *evacuation = NULL;
     do {
         parsec_task_t *ec = task->ec;
+        parsec_gpu_task_t *evacuate_task = NULL;
         char decl[MAX_TASK_STRLEN];
 
         ec->chore_mask &= ~(1 << ec->selected_chore);
@@ -5646,13 +5865,19 @@ parsec_device_kernel_retire_incarnation_ring(parsec_device_gpu_module_t *gpu_dev
         parsec_warning("GPU[%d:%s]: %s cannot run on this device, falling back to another incarnation",
                        gpu_device->super.device_index, gpu_device->super.name,
                        parsec_task_snprintf(decl, MAX_TASK_STRLEN, ec));
-        parsec_device_kernel_cleanout(gpu_device, task);
+        parsec_device_kernel_cleanout(gpu_device, es, task, &evacuate_task);
         /* Advance before rescheduling: ec re-enters the scheduler immediately
          * and must no longer be reachable through this walk.
          */
         task = (parsec_gpu_task_t *)task->list_item.list_next;
-        __parsec_reschedule(es, ec);
+        if( NULL != evacuate_task ) {
+            parsec_gpu_task_ring_append(evacuation, evacuate_task);
+            nb_evacuations++;
+        } else {
+            __parsec_reschedule(es, ec);
+        }
     } while( task != ring );
+    return nb_evacuations;
 }
 
 /**
@@ -5695,8 +5920,14 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     parsec_gpu_task_t *progress_task = NULL;
     parsec_gpu_task_t *gpu_task = (parsec_gpu_task_t*)_gpu_task;
     parsec_gpu_task_t *failed_batch = NULL;
+    parsec_gpu_task_t *evacuation = NULL;
     parsec_gpu_task_t *release_ring, *iter, *ring_next;
-    int completed_w2r = 0;  /* write-backs completed here, each counted at creation */
+    /* The stream the terminal failure came from, and the only one this manager
+     * ever waits on: the copies of a device being taken apart must not still be
+     * written into. */
+    parsec_gpu_exec_stream_t *failed_stream = NULL;
+    int completed_transfers = 0;  /* transfers completed here, each counted at creation */
+    int nb_evacuations = 0;
     int failed_batch_staged = 1;
     parsec_hook_return_t failure_status = PARSEC_HOOK_RETURN_DISABLE;
 #if defined(PARSEC_DEBUG_NOISIER)
@@ -5804,6 +6035,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
         if( PARSEC_HOOK_RETURN_ERROR == rc ) {
             failure_status = PARSEC_HOOK_RETURN_ERROR;
             failed_batch = progress_task;
+            failed_stream = gpu_device->exec_stream[0];
             progress_task = NULL;
             goto disable_gpu;
         }
@@ -5855,6 +6087,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
         if( PARSEC_HOOK_RETURN_ERROR == rc ) {
             failure_status = rc;
             failed_batch = progress_task;
+            failed_stream = gpu_device->exec_stream[2+exec_stream];
             progress_task = NULL;
             goto disable_gpu;
         }
@@ -5870,13 +6103,15 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
              */
             if( (NULL != progress_task) &&
                 parsec_device_kernel_ring_can_retry_elsewhere(progress_task) ) {
-                parsec_device_kernel_retire_incarnation_ring(gpu_device, es, progress_task);
+                nb_evacuations = parsec_device_kernel_retire_incarnation_ring(gpu_device, es,
+                                                                              progress_task, &evacuation);
                 gpu_task = progress_task;
                 progress_task = NULL;
-                goto remove_gpu_task;
+                goto evacuate_and_remove_gpu_task;
             }
             failure_status = rc;
             failed_batch = progress_task;
+            failed_stream = gpu_device->exec_stream[2+exec_stream];
             progress_task = NULL;
             goto disable_gpu;  /* no incarnation left to fall back on */
         }
@@ -5885,11 +6120,13 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
                another incarnation of the task will be executed. */
             if( NULL != progress_task ) {
                 assert(PARSEC_HOOK_RETURN_NEXT == rc);
-                parsec_device_kernel_cleanout(gpu_device, progress_task);
-                __parsec_reschedule(es, progress_task->ec);
+                nb_evacuations = parsec_device_kernel_cleanout(gpu_device, es, progress_task,
+                                                               &evacuation);
+                if( 0 == nb_evacuations )
+                    __parsec_reschedule(es, progress_task->ec);
                 gpu_task = progress_task;
                 progress_task = NULL;
-                goto remove_gpu_task;
+                goto evacuate_and_remove_gpu_task;
             }
             gpu_task = NULL;
             goto fetch_task_from_shared_queue;
@@ -5906,7 +6143,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
         _LIST_ITEM_ITERATOR(&gpu_task->list_item, &gpu_task->list_item, item, {
             parsec_gpu_task_t *member = (parsec_gpu_task_t *)item;
             if( PARSEC_GPU_TASK_TYPE_KERNEL == member->task_type ) {
-                parsec_gpu_task_update_pushout(es, member);
+                parsec_gpu_task_update_pushout(es, gpu_device, member);
             }
         });
     }
@@ -5924,6 +6161,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
         if( (PARSEC_HOOK_RETURN_ERROR == rc) || (PARSEC_HOOK_RETURN_DISABLE == rc) ) {
             failure_status = rc;
             failed_batch = progress_task;
+            failed_stream = gpu_device->exec_stream[1];
             progress_task = NULL;
             goto disable_gpu;
         }
@@ -6005,7 +6243,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     assert( NULL != gpu_task );
     /* Everything went fine so far, the results are correct and back in the main memory */
     release_ring = NULL;
-    completed_w2r = 0;
+    completed_transfers = 0;
     for( iter = gpu_task; NULL != iter; iter = ring_next ) {
         ring_next = parsec_gpu_task_ring_pop(iter);
         PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,  "GPU[%d:%s]:\tComplete %s",
@@ -6016,7 +6254,13 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
                                              parsec_gpu_complete_w2r_task(gpu_device, iter, es));
             /* The mirrors are back, so the count this transfer took goes back too.
              * It is not part of the release ring: its completion is handled here. */
-            completed_w2r++;
+            completed_transfers++;
+            continue;
+        }
+        if (iter->task_type == PARSEC_GPU_TASK_TYPE_EVACUATE) {
+            /* The declined task's values are home: give it back to the scheduler. */
+            parsec_device_complete_evacuate_task(gpu_device, es, iter);
+            completed_transfers++;
             continue;
         }
         if (iter->task_type == PARSEC_GPU_TASK_TYPE_D2D_COMPLETE) {
@@ -6039,14 +6283,36 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     }
     gpu_task = release_ring;
     if( NULL == gpu_task ) {
-        if( 0 != completed_w2r ) {
-            released_tasks = completed_w2r;
-            completed_w2r = 0;  /* consumed: later paths must not count it again */
+        if( 0 != completed_transfers ) {
+            released_tasks = completed_transfers;
+            completed_transfers = 0;  /* consumed: later paths must not count it again */
             goto release_device_slots;
         }
         gpu_task = progress_task;
         goto fetch_task_from_shared_queue;
     }
+    goto remove_gpu_task;
+
+  evacuate_and_remove_gpu_task:
+    /* The declined kernels are done with the device, but some of them left a
+     * value that exists nowhere else and has to reach the host before they can
+     * be tried again. Those write-backs ride the out stream like any other
+     * work, and hand their tasks back when they land.
+     */
+    if( 0 != nb_evacuations ) {
+        /* Count them before giving back the kernel wrappers: a manager whose
+         * outstanding count reaches zero leaves, and these transfers still owe
+         * their tasks a reschedule. */
+        (void)parsec_atomic_fetch_add_int32(&gpu_device->mutex, nb_evacuations);
+        nb_evacuations = 0;
+        released_tasks = parsec_gpu_task_ring_release(gpu_task);
+        rc = parsec_atomic_fetch_sub_int32(&(gpu_device->mutex), released_tasks);
+        assert(rc > released_tasks); (void)rc;
+        gpu_task = evacuation;
+        evacuation = NULL;
+        goto get_data_out_of_device;
+    }
+
   remove_gpu_task:
     PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream, "GPU[%d:%s]: gpu_task %p freed",
                          gpu_device->super.device_index, gpu_device->super.name,
@@ -6054,8 +6320,8 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     /* Release the GPU task */
     released_tasks = parsec_gpu_task_ring_release(gpu_task);
     assert(released_tasks > 0);
-    released_tasks += completed_w2r;
-    completed_w2r = 0;  /* consumed: later paths must not count it again */
+    released_tasks += completed_transfers;
+    completed_transfers = 0;  /* consumed: later paths must not count it again */
 
   release_device_slots:
     rc = parsec_atomic_fetch_sub_int32(&(gpu_device->mutex), released_tasks);
@@ -6078,6 +6344,14 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     /* The scheduler currently treats device failure as fatal. Clean the batch
      * that observed the failure before propagating its terminal status.
      */
+    if( NULL != failed_stream ) {
+        /* The hook that failed may have queued work before it did, and the
+         * cleanup below takes apart the copies that work writes into. This is
+         * the one place the manager owes a full stop: the device is going away,
+         * so there is no pipeline left for it to keep busy.
+         */
+        (void)parsec_gpu_stream_quiesce_after_failure(gpu_device, failed_stream);
+    }
     if( NULL != failed_batch ) {
         /* Only a batch that reached the device pipeline owns device copies.
          * parsec_device_kernel_cleanout() reads data[i].data_out expecting the
@@ -6086,7 +6360,7 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
          * would corrupt the original.
          */
         if( failed_batch_staged ) {
-            parsec_device_kernel_cleanout_ring(gpu_device, failed_batch);
+            parsec_device_kernel_cleanout_ring(gpu_device, es, failed_batch);
         }
         released_tasks = parsec_gpu_task_ring_release(failed_batch);
         /* The wrappers are gone, so they must also leave the manager's

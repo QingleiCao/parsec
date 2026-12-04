@@ -58,6 +58,9 @@ typedef uint8_t parsec_data_flag_t;
 #define PARSEC_DATA_FLAG_TRANSIT        ((parsec_data_flag_t)1<<1)
 /* Keep a self-contained CPU mirror attached while GPU copies are propagated. */
 #define PARSEC_DATA_FLAG_CPU_MIRROR_PROTECTED ((parsec_data_flag_t)1<<2)
+/* The data was destroyed while this copy was still referenced: the copy keeps
+ * the data alive until its last reference is released. */
+#define PARSEC_DATA_FLAG_ORPHAN         ((parsec_data_flag_t)1<<3)
 #define PARSEC_DATA_FLAG_EVICTED        ((parsec_data_flag_t)1<<5)
 #define PARSEC_DATA_FLAG_PARSEC_MANAGED ((parsec_data_flag_t)1<<6)
 #define PARSEC_DATA_FLAG_PARSEC_OWNED   ((parsec_data_flag_t)1<<7)
@@ -152,12 +155,23 @@ PARSEC_DECLSPEC void
 parsec_data_destroy( parsec_data_t *holder );
 
 /**
+ * Same as parsec_data_destroy, but safe against holders of the host copy that
+ * may still dereference its data: such a copy stays attached, and the data with
+ * it, until its last reference is released.
+ */
+PARSEC_DECLSPEC void
+parsec_data_destroy_deferred( parsec_data_t *holder );
+
+/**
  * Set the type of an arena datatype. Because the parameters cannot
  * be known when OBJ_NEW/CONSTRUCT is called, the set_type must be
  * called explicitly by the user.
  * The opaque_dtt is not freed by the arena datatype destructor.
  * The destructor will take care of cleanup for other internal members
  * and work whether set_type was called or not.
+ * Returns PARSEC_ERR_BAD_PARAM when the arena cannot be constructed
+ * (elem_size of 0, or an alignment that is not a power of two larger
+ * than 1); the adt can still be destructed safely in that case.
  */
 PARSEC_DECLSPEC int
 parsec_arena_datatype_set_type( parsec_arena_datatype_t *adt,

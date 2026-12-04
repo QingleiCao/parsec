@@ -97,18 +97,34 @@ int parsec_arena_construct(parsec_arena_t* arena,
                                     parsec_arena_max_cached_memory);
 }
 
+/* Give every field a known value as soon as the object exists, so that an
+ * arena released before parsec_arena_construct_ex() succeeded (it was never
+ * called, or it rejected its parameters) is recognized as not constructed. */
+static void parsec_arena_constructor(parsec_arena_t* arena)
+{
+    arena->alignment    = 0;
+    arena->elem_size    = 0;
+    arena->used         = 0;
+    arena->max_used     = 0;
+    arena->released     = 0;
+    arena->max_released = 0;
+    arena->data_malloc  = NULL;
+    arena->data_free    = NULL;
+}
+
 static void parsec_arena_destructor(parsec_arena_t* arena)
 {
     parsec_list_item_t* item;
 
-    assert( arena->used == arena->released
-         || arena->max_released == 0
-         || arena->max_released == INT32_MAX
-         || arena->max_used == 0
-         || arena->max_used == INT32_MAX );
-
-    /* If elem_size == 0, the arena has not been initialized */
+    /* If elem_size == 0, the arena has not been initialized: the LIFO was
+     * never constructed and there is nothing to release. */
     if ( 0 != arena->elem_size ) {
+        assert( arena->used == arena->released
+             || arena->max_released == 0
+             || arena->max_released == INT32_MAX
+             || arena->max_used == 0
+             || arena->max_used == INT32_MAX );
+
         while(NULL != (item = parsec_lifo_pop(&arena->area_lifo))) {
             PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "Arena:\tfree element base ptr %p, data ptr %p (from arena %p)",
                                 item, ((parsec_arena_chunk_t*)item)->data, arena);
@@ -119,7 +135,8 @@ static void parsec_arena_destructor(parsec_arena_t* arena)
     }
 }
 
-PARSEC_OBJ_CLASS_INSTANCE(parsec_arena_t, parsec_object_t, NULL, parsec_arena_destructor);
+PARSEC_OBJ_CLASS_INSTANCE(parsec_arena_t, parsec_object_t,
+                          parsec_arena_constructor, parsec_arena_destructor);
 
 static inline parsec_list_item_t*
 parsec_arena_get_chunk( parsec_arena_t *arena, size_t size, parsec_data_allocate_t alloc )
@@ -386,21 +403,20 @@ parsec_arena_get_new_copy(parsec_arena_t *arena,
     dev0_copy->coherency_state = PARSEC_DATA_COHERENCY_INVALID;
     dev0_copy->version = 0;  /* start from somewhere */
     if( 0 == device ) {
-        /* Device 0 (CPU) copy is special: it belongs to the user in the current design,
-         * so we must not release the original here.
-         */
-        return dev0_copy;
+        copy = dev0_copy;
+    } else {
+        copy = parsec_arena_internal_copy_new(arena, dev0_copy->original, count, device, dtt);
+        if( NULL == copy ) {
+            copy = dev0_copy;  /* return the main memory data copy */
+        }
     }
-
-    copy = parsec_arena_internal_copy_new(arena, dev0_copy->original, count, device, dtt);
-    if( NULL == copy ) {
-        copy = dev0_copy;  /* return the main memory data copy */
-    }
-    /* This data is going to be released once all copies are released
-     * It does not exist without at least a copy, and we don't give the
-     * pointer to the user, so we must remove our retain from it
+    /* The data exists only through its copies: drop the reference taken when
+     * it was created. The copy we hand back keeps one reference of its own,
+     * so the caller's release leaves it alive until every user has let go
+     * and parsec_data_release_self_contained_data() returns the memory.
      */
     PARSEC_OBJ_RELEASE(dev0_copy->original);
+    PARSEC_DATA_COPY_RETAIN(copy);
     return copy;
 }
 

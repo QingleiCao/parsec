@@ -72,6 +72,9 @@ typedef struct parsec_device_base_component_2_0_0 parsec_device_base_component_t
  * PARSEC_DEV_ANY_TYPE, where every walk over the incarnations of a task
  * class looks for the end of the list. */
 #define PARSEC_DEV_QPU        ((uint8_t)(1 << 5))
+/* DPC++ is the language of the BODY, Level Zero the interface to the device:
+ * both names designate the same device type. */
+#define PARSEC_DEV_DPCPP      PARSEC_DEV_LEVEL_ZERO
 #define PARSEC_DEV_TEMPLATE   ((uint8_t)(1 << 7))
 #define PARSEC_DEV_ANY_TYPE   ((uint8_t)    0x3f)
 #define PARSEC_DEV_ALL        ((uint8_t)    0x3f)
@@ -103,6 +106,29 @@ typedef struct parsec_device_base_component_2_0_0 parsec_device_base_component_t
  *         nothing known.
  */
 uint8_t parsec_device_type_from_name(const char *name, size_t length);
+
+/**
+ * A buffer of this size holds the names of every device type at once, so a
+ * caller of parsec_device_type_to_names() that uses it never truncates.
+ */
+#define MAX_DEVICE_TYPE_NAMES_LEN 64
+
+/**
+ * Spell out a set of device types as the comma-separated list of names that
+ * parsec_device_type_from_name() reads back, naming each type on its own
+ * rather than reaching for the "gpu" and "all" shorthands.
+ *
+ * @param[in] types
+ *          The types to name.
+ *
+ * @param[out] buffer
+ *          Where to write the list, always nul terminated, and truncated to
+ *          fit. An empty set is written as "none".
+ *
+ * @param[in] length
+ *          How many characters, including the nul, buffer holds.
+ */
+void parsec_device_type_to_names(uint8_t types, char *buffer, size_t length);
 
 #define PARSEC_DEV_DATA_ADVICE_PREFETCH              ((int) 0x01)
 #define PARSEC_DEV_DATA_ADVICE_PREFERRED_DEVICE      ((int) 0x02)
@@ -190,6 +216,9 @@ struct parsec_device_module_s {
     uint64_t  executed_tasks;
     uint64_t  nb_data_faults;
     uint64_t  nb_evictions;
+    uint64_t  nb_rejected_tasks; /**< Tasks this device took in and then pushed back out without
+                                  *   running them, to be tried again elsewhere. Unrelated to
+                                  *   nb_evictions, which counts data copies, not tasks */
     /* We provide the compute capacity of the device in GFlop/s so that conversion to #nanosec in load estimates is straightforward */
     /* These compute capacities can be useful for users when providing their own
      * time_estimate functions: the user can divide the number of flops for the
@@ -239,6 +268,15 @@ int  parsec_device_data_copy_pin_reader(parsec_data_copy_t *copy);
 void parsec_device_data_copy_unpin_reader(parsec_data_copy_t *copy);
 
 /**
+ * Count one more reader on a host copy, unless a write-back took it. This is
+ * what a pin amounts to on the host, with or without an accelerator: DSLs that
+ * gate their writers on the reader count of a copy, like DTD, see it.
+ *
+ * Returns 1 on success, 0 while a write-back holds the copy.
+ */
+int  parsec_device_host_copy_take_reader(parsec_data_copy_t *copy);
+
+/**
  * Same, for a caller that may not be kept waiting: a thread managing an
  * accelerator, which is the one that ends the write-back a host copy would
  * have it wait for. Returns 0 rather than waiting, and the caller is expected
@@ -284,6 +322,15 @@ extern int parsec_device_audit_stage_in;
  * PARSEC_ERROR   - no device could be selected
  */
 PARSEC_DECLSPEC extern int parsec_select_best_device( parsec_task_t* this_task);
+
+/**
+ * The device the data written by a task says the task should use: the preferred
+ * device of the data, or the GPU that owns it. @p valid_types are the device types
+ * that have a chore for the task. Returns NULL if the data has no opinion.
+ */
+PARSEC_DECLSPEC extern parsec_device_module_t *
+parsec_select_device_for_write_data(const parsec_taskpool_t *tp, const parsec_data_t *original,
+                                    unsigned int valid_types);
 
 /**
  * Return true if batching is enabled globally and the provided non-empty

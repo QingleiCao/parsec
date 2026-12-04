@@ -114,6 +114,19 @@ typedef void (*parsec_destruct_fn_t)(parsec_taskpool_t* tp);
  * @brief a PaRSEC taskpool represents an a collection of tasks (with or without their dependencies).
  *        as provided by the Domain Specific Language.
  */
+/**
+ * The topology of the broadcasts the runtime does on behalf of a taskpool, when
+ * a task output goes to more than one remote rank. Every rank must make the
+ * same choice for the same taskpool, as ranks forwarding a broadcast have to
+ * agree with its root on the shape of the tree.
+ */
+typedef enum parsec_bcast_topology_e {
+    PARSEC_BCAST_TOPOLOGY_DEFAULT = 0,  /**< what the MCA parameter runtime_comm_coll_bcast selects (the chain, unless told otherwise) */
+    PARSEC_BCAST_TOPOLOGY_STAR,         /**< the root sends to every destination */
+    PARSEC_BCAST_TOPOLOGY_CHAIN,        /**< every destination forwards to the next one */
+    PARSEC_BCAST_TOPOLOGY_BINOMIAL      /**< a binomial tree: log2(destinations) steps */
+} parsec_bcast_topology_t;
+
 struct parsec_taskpool_s {
     parsec_list_item_t         super;     /**< A PaRSEC taskpool is also a list_item, so it can be chained into different lists */
     uint32_t                   taskpool_id; /**< Taskpool are uniquely globally consistently named */
@@ -130,6 +143,7 @@ struct parsec_taskpool_s {
                                           *   detection module API (tdm below). */
     int16_t                    taskpool_type;
     uint16_t                   devices_index_mask; /**< A bitmask of devices indexes this taskpool has been registered with */
+    int16_t                    bcast_topology;     /**< The parsec_bcast_topology_t of the broadcasts of this taskpool */
     uint32_t                   nb_task_classes;    /**< Number of task classes in the taskpool */
     int32_t                    priority;           /**< A constant used to bump the priority of tasks related to this taskpool */
     volatile int32_t           nb_pending_actions; /**< Internal counter of pending actions tracking all runtime
@@ -196,12 +210,6 @@ PARSEC_DECLSPEC PARSEC_OBJ_CLASS_DECLARATION(parsec_taskpool_t);
 #define PARSEC_DEPENDENCIES_IN_DONE        ((parsec_dependency_t)(1<<30))
 #define PARSEC_DEPENDENCIES_STARTUP_TASK   ((parsec_dependency_t)(1<<29))
 #define PARSEC_DEPENDENCIES_BITMASK        (~(PARSEC_DEPENDENCIES_TASK_DONE|PARSEC_DEPENDENCIES_IN_DONE|PARSEC_DEPENDENCIES_STARTUP_TASK))
-
-/* Mask denoting if we can send and receive communication (e.g., MPI) directly into
- * GPU buffers.
- */
-#define PARSEC_RUNTIME_SEND_GPU_MEMORY 0x00000002
-#define PARSEC_RUNTIME_RECV_GPU_MEMORY 0x00000001
 
 /**
  * This structure is used internally by the parsec_dependencies_t structures
@@ -554,13 +562,6 @@ PARSEC_DECLSPEC extern int parsec_runtime_singlify_bindings;
  * the scheduler, but can provide a better cache reuse.
  */
 PARSEC_DECLSPEC extern int parsec_runtime_keep_highest_priority_task;
-/**
- * Global configuration mask allowing or not for the data to be sent or received,
- * from or to, GPU memory. It can be an OR between PARSEC_RUNTIME_SEND_FROM_GPU_MEMORY
- * and PARSEC_RUNTIME_RECV_FROM_GPU_MEMORY.
- */
-PARSEC_DECLSPEC extern int parsec_mpi_allow_gpu_memory_communications;
-
 /**
  * Description of the state of the task. It indicates what will be the next
  * next stage in the life-time of a task to be executed.

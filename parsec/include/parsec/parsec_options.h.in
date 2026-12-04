@@ -18,23 +18,12 @@
  * become the parsec_config.h and will hide all compiler dependent features used
  * during PaRSEC compilation.
  */
-/** @brief Define the compilation date of the runtime */
-#define PARSEC_COMPILE_DATE "@PARSEC_COMPILE_DATE@"
 /** @brief Define the PaRSEC major version number */
 #define PARSEC_VERSION_MAJOR @PARSEC_VERSION_MAJOR@
 /** @brief Define the PaRSEC minor version number */
 #define PARSEC_VERSION_MINOR @PARSEC_VERSION_MINOR@
 /** @brief Define the PaRSEC patch version number */
 #define PARSEC_VERSION_RELEASE @PARSEC_VERSION_RELEASE@
-/** @brief Define the branch that was compiled */
-#define PARSEC_GIT_BRANCH "@GIT_COMMIT_BRANCH@"
-/** @brief Define the commit hash that was compiled */
-#define PARSEC_GIT_HASH "@GIT_COMMIT_HASH@"
-/** @brief Define the changes to the commit hash that was compiled */
-#define PARSEC_GIT_DIRTY "@GIT_COMMIT_DIRTY@"
-/** @brief Define the commit date of the runtime */
-#define PARSEC_GIT_DATE "@GIT_COMMIT_DATE@"
-
 /* OS dependent capabilities */
 #cmakedefine PARSEC_HAVE_PTHREAD
 #cmakedefine PARSEC_HAVE_SCHED_SETAFFINITY
@@ -110,6 +99,8 @@
 /* profiling */
 #cmakedefine PARSEC_PROF_TRACE
 #cmakedefine PARSEC_PROF_TRACE_NVTX
+#cmakedefine PARSEC_PROF_TRACE_SCOREP
+#cmakedefine PARSEC_HAVE_OTF2
 #cmakedefine PARSEC_PROF_TRACE_PTG_INTERNAL_INIT
 #cmakedefine PARSEC_PROF_RUSAGE_EU
 #cmakedefine PARSEC_PROF_TRACE_SCHEDULING_EVENTS
@@ -142,6 +133,10 @@
 #cmakedefine PARSEC_HAVE_MPI_20
 #cmakedefine PARSEC_HAVE_MPI_30
 #cmakedefine PARSEC_HAVE_MPI_OVERTAKE
+#cmakedefine PARSEC_HAVE_MPIX_QUERY_CUDA_SUPPORT
+#cmakedefine PARSEC_HAVE_MPIX_QUERY_ROCM_SUPPORT
+#cmakedefine PARSEC_HAVE_MPIX_GPU_QUERY_SUPPORT
+#cmakedefine PARSEC_HAVE_MPIX_GPU_QUERY_ZE_SUPPORT
 #cmakedefine PARSEC_HAVE_AYUDAME
 
 #cmakedefine PARSEC_HAVE_DEV_CPU_SUPPORT
@@ -150,6 +145,8 @@
 #cmakedefine PARSEC_HAVE_DEV_CUDA_SUPPORT
 #cmakedefine PARSEC_HAVE_DEV_HIP_SUPPORT
 #cmakedefine PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT
+/* BODY of type DPCPP: needs Level Zero to drive the device, and a DPC++ compiler for the kernels */
+#cmakedefine PARSEC_HAVE_DEV_DPCPP_SUPPORT
 #cmakedefine PARSEC_HAVE_DEV_OPENCL_SUPPORT
 /* The device/qpu component is built, and bodies of type QPU are compiled in. */
 #cmakedefine PARSEC_HAVE_QPU
