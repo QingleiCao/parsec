@@ -14,6 +14,10 @@ parsec_addtest_cmd(dsl/ptg/make_key_range ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_
 parsec_addtest_cmd(dsl/ptg/make_key_range:overflow ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -s 22)
 set_tests_properties(dsl/ptg/make_key_range:overflow PROPERTIES
                      PASS_REGULAR_EXPRESSION "the parameter ranges of the task class KEYS do not fit in a parsec_key_t")
+# One parameter spanning more than INT_MAX values is refused too
+parsec_addtest_cmd(dsl/ptg/make_key_range:wide ${SHM_TEST_CMD_LIST} dsl/ptg/make_key_range -w)
+set_tests_properties(dsl/ptg/make_key_range:wide PROPERTIES
+                     PASS_REGULAR_EXPRESSION "the parameter w of the task class WIDE takes more values than an int can count")
 # A task count through 0x0fffffff keeps counting down (a hang is a failure)
 parsec_addtest_cmd(dsl/ptg/nb_tasks_sentinel ${SHM_TEST_CMD_LIST} dsl/ptg/nb_tasks_sentinel)
 set_tests_properties(dsl/ptg/nb_tasks_sentinel PROPERTIES TIMEOUT 30)
