@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 /* The elements of [start, start + size) whose tile of b elements belongs to
  * process `me` of `procs`, tiles dealt out k at a time */
@@ -46,6 +47,9 @@ int main(int argc, char *argv[])
         { 4, 40, 13, 26, 2, 2 },  /* k-cyclic */
         { 5, 57,  9, 41, 3, 2 },
         { 5, 57, 50,  1, 2, 1 },  /* one element */
+        /* the last tile would end at 2^31: its end does not fit in an int */
+        { 1 << 20, INT_MAX, INT_MAX - 1000, 1000, 2, 1 },
+        { 1 << 20, INT_MAX, INT_MAX - (3 << 20), 3 << 20, 3, 2 },
     };
 
     for( int a = 1; a < argc; a++ ) {

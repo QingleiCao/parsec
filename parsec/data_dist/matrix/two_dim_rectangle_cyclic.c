@@ -113,20 +113,23 @@ void parsec_matrix_block_cyclic_lapack_init(parsec_matrix_block_cyclic_t * dc,
  */
 static int twoDBC_local_extent(int start, int size, int b, int k, int procs, int me)
 {
-    int t, first, last, count = 0;
+    /* 64-bit: the end of the last tile, (t + 1) * b, can pass INT_MAX
+     * even when start + size does not */
+    const int64_t end = (int64_t)start + size;
+    int64_t t, first, last, count = 0;
 
     if( size <= 0 ) {
         return 0;
     }
-    for( t = start / b; t <= (start + size - 1) / b; t++ ) {
+    for( t = start / b; t <= (end - 1) / b; t++ ) {
         if( ((t / k) % procs) != me ) {
             continue;
         }
         first = (t * b > start) ? t * b : start;
-        last  = ((t + 1) * b < start + size) ? (t + 1) * b : start + size;
+        last  = ((t + 1) * b < end) ? (t + 1) * b : end;
         count += last - first;
     }
-    return count;
+    return (int)count;  /* at most size */
 }
 
 void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
