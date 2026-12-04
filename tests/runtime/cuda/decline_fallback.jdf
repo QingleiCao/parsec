@@ -48,7 +48,7 @@ static int offered_to_gpu(int k)
 dist [type = "parsec_tiled_matrix_t*"]
 
 TASK(k)
-  k = 0 .. NB_TASKS-1
+  k = 0 .. %{ return NB_TASKS - 1; %}
 
 : dist(k, 0)
 
