@@ -6,6 +6,7 @@ parsec_addtest_cmd(collections/reduce ${SHM_TEST_CMD_LIST} collections/reduce)
 parsec_addtest_cmd(collections/reduce_rowcol ${SHM_TEST_CMD_LIST} collections/reduce_rowcol)
 parsec_addtest_cmd(collections/matrix/lapack_extents ${SHM_TEST_CMD_LIST} collections/lapack_extents)
 parsec_addtest_cmd(collections/matrix/vector_layout ${SHM_TEST_CMD_LIST} collections/vector_layout)
+parsec_addtest_cmd(collections/matrix/band_local_tiles ${SHM_TEST_CMD_LIST} collections/band_local_tiles)
 # kcyclic prints an ERROR line for each tile where the k-cyclic copy or view disagrees
 parsec_addtest_cmd(collections/matrix/kcyclic ${SHM_TEST_CMD_LIST} collections/kcyclic)
 set_tests_properties(collections/matrix/kcyclic PROPERTIES FAIL_REGULAR_EXPRESSION "ERROR")
