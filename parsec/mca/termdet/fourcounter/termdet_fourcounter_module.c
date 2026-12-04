@@ -594,7 +594,11 @@ static int parsec_termdet_fourcounter_incoming_message_start(parsec_taskpool_t *
     assert( tp->tdm.module == &parsec_termdet_fourcounter_module.module );
 
     tpm = tp->tdm.monitor;
-    assert( tpm->state > PARSEC_TERMDET_FOURCOUNTER_NOT_READY);
+    /* A message can come before the taskpool is ready: parsec_taskpool_enable
+     * registers the taskpool, which lets new activations in and releases the
+     * delayed ones, and taskpool_ready comes after it. Such a message is
+     * counted like any other, and leaves the state NOT_READY: taskpool_ready
+     * keeps the counters and makes the process busy. */
     assert( tpm->state != PARSEC_TERMDET_FOURCOUNTER_TERMINATED );
 
     parsec_atomic_rwlock_wrlock(&tpm->rw_lock);
@@ -633,7 +637,7 @@ static int parsec_termdet_fourcounter_incoming_message_end(parsec_taskpool_t *tp
     assert( tpm->state != PARSEC_TERMDET_FOURCOUNTER_TERMINATED );
 
     parsec_atomic_rwlock_wrlock(&tpm->rw_lock);
-    assert( tpm->state > PARSEC_TERMDET_FOURCOUNTER_NOT_READY);
+    /* the taskpool may not be ready yet, see incoming_message_start */
     tpm->messages_received++;
     parsec_atomic_rwlock_wrunlock(&tpm->rw_lock);
 
