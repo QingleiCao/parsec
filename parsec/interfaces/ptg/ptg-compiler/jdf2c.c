@@ -427,6 +427,13 @@ static char* dump_rank(void** elem, void *arg)
 }
 
 /**
+ * Set while malloc_and_dump_jdf_expr_list() dumps expressions for the
+ * messages of the sanity checks: dump_expr() then gives inline C code as it
+ * is written in the JDF.
+ */
+static int dump_c_code_as_written = 0;
+
+/**
  * dump_expr:
  *   dumps the jdf_expr* pointed to by elem into arg->sa, prefixing each
  *   non-global variable with arg->prefix
@@ -608,10 +615,15 @@ char * dump_expr(void **elem, void *arg)
         string_arena_add_string(sa, "%s", e->jdf_var);
         break;
     case JDF_C_CODE:
-        if(  NULL == e->jdf_c_code.fname ) {
-            /* Keep the output clean. Don't add anything to could make this string unique,
-             * as it is used for validation purposes in the jdf_sanity_check_remote_memory_references.
+        if( dump_c_code_as_written ) {
+            /* For a message: the code as the user wrote it. Don't add anything that
+             * could make this string unique, as jdf_sanity_check_remote_memory_references
+             * compares these strings.
              */
+            string_arena_add_string(sa, "%%{%s%%}", e->jdf_c_code.code);
+        } else if(  NULL == e->jdf_c_code.fname ) {
+            /* In generated code, an expression whose function was not generated
+             * stops the C compiler. */
             string_arena_add_string(sa, "\n#error Expression %s has not been generated\n",
                                     e->jdf_c_code.code);
         } else if( e->jdf_c_code.dep_context ) {
@@ -5357,8 +5369,11 @@ char *malloc_and_dump_jdf_expr_list(const jdf_expr_t *el)
     info.suffix = "";
     info.assignments = "assignments";
 
+    /* For the messages of the sanity checks: no inline C function is generated yet */
+    dump_c_code_as_written = 1;
     UTIL_DUMP_LIST(sa, el, next,
                    dump_expr, (void*)&info, "", "", ", ", "");
+    dump_c_code_as_written = 0;
     res = strdup( string_arena_get_string(sa) );
     string_arena_free(sa);
     string_arena_free(sa2);
