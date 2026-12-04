@@ -7017,6 +7017,58 @@ static int jdf_has_gpu_chore(const jdf_t *jdf, const char *fname, const char *dn
     return 0;
 }
 
+/**
+ * In the hook of a GPU body: the test that sends the data of the flow number
+ * di back to the host if the guard of the output dependency dl holds (does not
+ * hold, if negate is set), for a guard that reads the local definitions of dl.
+ * The definitions are brought in scope and stored in a copy of the locals of
+ * the task, where a guard written as inline C reads them. Over a range, the
+ * data goes back if the guard holds for some index: the dependency then
+ * reaches a task that needs the data on the host, or a data collection.
+ */
+static void jdf_generate_code_pushout_with_local_defs(const jdf_t *jdf,
+                                                      const jdf_function_entry_t *f,
+                                                      const jdf_dep_t *dl,
+                                                      int negate, int di)
+{
+    string_arena_t *sa = string_arena_new(64);
+    string_arena_t *sa2 = string_arena_new(64);
+    expr_info_t info = EMPTY_EXPR_INFO;
+    char *spaces;
+    int nb_open_ldef;
+
+    info.sa = sa2;
+    info.prefix = "";
+    info.suffix = "";
+    info.assignments = "&"JDF2C_NAMESPACE"_tmp_locals";
+
+    coutput("  {  /* dependency of line %d, with its local definitions */\n"
+            "    %s "JDF2C_NAMESPACE"_tmp_locals = this_task->locals; (void)"JDF2C_NAMESPACE"_tmp_locals;\n",
+            JDF_OBJECT_LINENO(dl), parsec_get_name(jdf, f, "parsec_assignment_t"));
+    nb_open_ldef = jdf_local_defs_open(sa, "    ", dl->local_defs, NULL,
+                                       JDF2C_NAMESPACE"_tmp_locals.", &info);
+    spaces = strdup(indent(nb_open_ldef));
+    coutput("%s"
+            "    %sif( %s(%s) ) {\n"
+            "    %s  gpu_task->pushout |= (1 << %d);\n"
+            "    %s  goto "JDF2C_NAMESPACE"pushout_of_dep_%d;\n"
+            "    %s}\n",
+            string_arena_get_string(sa),
+            spaces, negate ? "!" : "", dump_expr((void**)dl->guard->guard, &info),
+            spaces, di,
+            spaces, dl->dep_index,
+            spaces);
+    string_arena_init(sa);
+    jdf_local_defs_close(sa, "    ", nb_open_ldef);
+    coutput("%s"
+            "  }\n"
+            "  "JDF2C_NAMESPACE"pushout_of_dep_%d: ;\n",
+            string_arena_get_string(sa), dl->dep_index);
+    free(spaces);
+    string_arena_free(sa);
+    string_arena_free(sa2);
+}
+
 static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
                                        const jdf_function_entry_t *f,
                                        const jdf_body_t* body,
@@ -7380,6 +7432,14 @@ static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
                 testfalse = (dl->guard->callfalse != NULL) &&
                     ((dl->guard->callfalse->var == NULL ) ||
                      (!jdf_has_gpu_chore(jdf, dl->guard->callfalse->func_or_mem, dev_lower)));
+
+                /* A guard that decides, and reads the local definitions of
+                 * the dependency, is tested with them in scope */
+                if( (JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) && (testtrue != testfalse) &&
+                    jdf_expr_reads_local_defs(dl->guard->guard, dl->local_defs) ) {
+                    jdf_generate_code_pushout_with_local_defs(jdf, f, dl, testfalse, di);
+                    continue;
+                }
 
                 switch( dl->guard->guard_type ) {
                 case JDF_GUARD_UNCONDITIONAL:
