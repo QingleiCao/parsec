@@ -80,11 +80,21 @@ parsec_hbbuffer_is_empty(parsec_hbbuffer_t *b)
  *
  * @details The priority of every element found in the buffer is read before
  *   one of them is taken, so an element can be read after another thread
- *   removed it from the buffer. This is harmless (the priority is stale and
- *   the element is not taken) only if the storage is still there: an element
- *   stored in a bounded buffer must not be freed as long as a thread may
- *   call this function on the buffer. Task heaps satisfy this because they
- *   are recycled through memory pools. So do tasks, except when a taskpool
+ *   removed it from the buffer. The element is then taken only if the
+ *   compare-and-swap finds it in its slot again. Usually it is not there
+ *   anymore and the CAS fails. But a recycled element can be back: another
+ *   thread may have emptied it, returned it to its memory pool, taken it out
+ *   again, filled it and pushed it into the same slot. The CAS then succeeds,
+ *   and this is still correct: the element is in the buffer at that moment,
+ *   fully published by the thread that pushed it (a write barrier before its
+ *   CAS, a read barrier after this one), and it now belongs to the caller.
+ *   Only the priority it was chosen on is stale, which costs scheduling
+ *   quality and nothing else.
+ *
+ *   All this holds only if the storage is still there: an element stored in
+ *   a bounded buffer must not be freed as long as a thread may call this
+ *   function on the buffer. Task heaps satisfy this because they are
+ *   recycled through memory pools. So do tasks, except when a taskpool
  *   releases the memory of its tasks (the DTD task classes do), see the known
  *   limitation noted in the implementation.
  *
