@@ -488,11 +488,16 @@ int __parsec_schedule_vp(parsec_execution_stream_t* submission_es,
 
 /* Move the task reserved in es->next_task back to the scheduler. The slot is
  * private to es, and __parsec_schedule_vp() keeps its task as a singleton ring
- * so it can be passed directly to __parsec_schedule().
+ * so it can be passed directly to __parsec_schedule(). The scheduler may also
+ * keep tasks for es (see the flush function of its module): it hands them back
+ * too.
  */
 int __parsec_schedule_flush_private( parsec_execution_stream_t* es )
 {
     parsec_task_t* task = es->next_task;
+    if( NULL != parsec_current_scheduler->module.flush ) {
+        parsec_current_scheduler->module.flush(es);
+    }
     if( NULL != task ) {
         es->next_task = NULL;
         return __parsec_schedule(es, task, 0);
