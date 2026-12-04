@@ -599,7 +599,8 @@ int __parsec_schedule_flush_private( parsec_execution_stream_t* es )
  *          then on the next VP and so on).
  *
  * @param [IN] es, the start execution_stream (normal it is the current one).
- * @param [IN] task, the task to be rescheduled.
+ * @param [IN] task, the task to be rescheduled. One task, not a ring: its
+ *             list links are reset.
  *
  * @return parsec scheduling return code
  */
@@ -610,6 +611,15 @@ int __parsec_reschedule(parsec_execution_stream_t* es, parsec_task_t* task)
 
     int vp, start_vp = vp_context->vp_id;
     int start_eu = (es->th_id + 1) % context->virtual_processes[start_vp]->nb_cores;
+
+    /* The task comes from a scheduler, which may have left its list links as
+     * they were in its queue: llp and ll pop it from a LIFO that sets
+     * list_next to NULL, keeps list_prev (which can point to another task,
+     * still queued), and in paranoid builds sets both links to 0xdeadbeef.
+     * The scheduler it goes back to takes a ring and follows those links, so
+     * make the task a ring of its own, as the AGAIN path of
+     * __parsec_task_progress() does. */
+    PARSEC_LIST_ITEM_SINGLETON(task);
 
     vp = start_vp;
     do {
