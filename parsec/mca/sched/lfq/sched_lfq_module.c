@@ -238,14 +238,19 @@ sched_lfq_keep_ring(sched_lfq_object_t *lfq, parsec_list_item_t *ring)
     return (parsec_task_t*)ring;
 }
 
-/* A thread that stopped selecting tasks (it executes a long one, or it manages
- * a device) leaves its refill list as it is, and the other threads keep away
- * from that list as long as the system queue holds tasks. So, on its way to the
- * system queue, a thread looks at the list of one other thread, a different one
- * each time. A list that is in use changes its first task with every task its
- * owner takes: if the first task is the one that was there on the previous
- * look, the list is taken whole. Taking the list of a thread that was merely
- * slow costs nothing but the move, that thread goes to the system queue next. */
+/* A thread that stopped selecting tasks because it executes a long one leaves
+ * its refill list as it is (a thread that starts to manage a device hands it
+ * back, see sched_lfq_flush()), and the other threads keep away from that list
+ * as long as the system queue holds tasks. So, on its way to the system queue,
+ * a thread looks at the list of one other thread, a different one each time. A
+ * list that is in use changes its first task with every task its owner takes:
+ * if the first task is the one that was there on the previous look, the list
+ * is taken whole. Taking the list of a thread that was merely slow costs
+ * nothing but the move, that thread goes to the system queue next. The same
+ * holds when the first task only looks unchanged: tasks are recycled, so the
+ * owner may have emptied its list and taken a new batch that starts with a
+ * task at the same address. The list is re-checked under its lock, so a
+ * take-over only ever moves tasks. */
 static inline parsec_list_item_t*
 sched_lfq_take_stalled_refill(sched_lfq_object_t *lfq)
 {
