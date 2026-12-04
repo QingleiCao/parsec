@@ -157,6 +157,7 @@ parsec_insert_dtd_flush_task(parsec_dtd_task_t *this_task, parsec_dtd_tile_t *ti
     tile->last_writer.flow_index  = flow_index;
     tile->last_writer.op_type     = tile_op_type;
     tile->last_writer.alive       = TASK_IS_ALIVE;
+    tile->last_writer_gpu         = 0;  /* the flush tasks run on the CPU */
 
     /* Setting the last_user info with info of this_task */
     tile->last_user.task       = this_task;
@@ -331,6 +332,140 @@ parsec_dtd_insert_flush_task_pair(parsec_taskpool_t *tp, parsec_dtd_tile_t *tile
     return 1;
 }
 
+/*
+ * The fence of a flush.
+ *
+ * A flush returns the latest version of a tile to its owner. Its tasks run on
+ * the CPU, and read the copy the last writer left behind. When that writer ran
+ * on an accelerator without PARSEC_PUSHOUT on the tile, the latest version is
+ * only on the accelerator, and the flush cannot read it there. Rather than ask
+ * the program to push out every write that may end up being flushed, the flush
+ * puts a fence behind such a writer: an INOUT access with PARSEC_PUSHOUT, on the
+ * rank of the writer, which computes nothing. When the latest version is on an
+ * accelerator, the fence executes there and the runtime pushes the data out
+ * after it, as for the epilogue of an ATOMIC_WRITE run; otherwise it executes
+ * on the CPU and touches nothing. The flush then reads the host copy.
+ */
+static int
+parsec_dtd_flush_fence_cpu_body(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    (void)es;
+    (void)this_task;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+static int
+parsec_dtd_flush_fence_gpu_body(parsec_device_gpu_module_t *gpu_device, parsec_gpu_task_t *gpu_task,
+                                parsec_gpu_exec_stream_t *gpu_stream)
+{
+    (void)gpu_device;
+    (void)gpu_task;
+    (void)gpu_stream;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+/**
+ * Evaluate hook of the chores of the fence: execute where the latest version
+ * is. That is the accelerator the copy the fence was handed lives on, unless
+ * the host copy holds the same version (it was pushed out, or written back when
+ * the accelerator made room), in which case it is the CPU. The device selection
+ * calls this hook once per chore, in order, until one selects a device.
+ */
+static parsec_hook_return_t
+parsec_dtd_flush_fence_evaluate(const parsec_task_t *task)
+{
+    parsec_task_t *this_task = (parsec_task_t *)task;  /* selecting the device is what an evaluate hook is for */
+    const parsec_data_copy_t *copy = this_task->data[0].data_in;
+    parsec_device_module_t *device = parsec_mca_device_get(0);
+    int chore;
+
+    for( chore = 0; !(this_task->chore_mask & (1 << chore)); chore++ ) /* nothing */;
+
+    if( (NULL != copy) && parsec_mca_device_is_gpu(copy->device_index) ) {
+        const parsec_data_copy_t *host = copy->original->device_copies[0];
+        if( (NULL == host) || (host->version != copy->version) ) {
+            device = parsec_mca_device_get(copy->device_index);
+        }
+    }
+    if( (NULL != device) && (this_task->task_class->incarnations[chore].type & device->type) &&
+        (this_task->taskpool->devices_index_mask & (1 << device->device_index)) ) {
+        this_task->selected_device = device;
+        return PARSEC_HOOK_RETURN_DONE;
+    }
+    if( 0 == (this_task->chore_mask & ~((2 << chore) - 1)) ) {
+        parsec_fatal("The DTD flush fence must execute on device %d (%s), where the latest version of the data "
+                     "is, but it has no chore for that device\n",
+                     (NULL == device) ? -1 : (int)device->device_index, (NULL == device) ? "unknown" : device->name);
+    }
+    return PARSEC_HOOK_RETURN_NEXT;
+}
+
+/* The task class of the fence, created on first use, as its chores depend on the devices of the taskpool.
+ * It takes the data (INOUT) and the rank to run on (a value used as affinity). */
+static parsec_task_class_t *
+parsec_dtd_flush_fence_class(parsec_dtd_taskpool_t *dtd_tp)
+{
+    uint64_t fkey = parsec_dtd_task_class_cache_key((uintptr_t)parsec_dtd_flush_fence_cpu_body, 1);
+    parsec_task_class_t *tc = (parsec_task_class_t *)parsec_dtd_find_task_class(dtd_tp, fkey);
+    const int gpu_types[] = { PARSEC_DEV_CUDA, PARSEC_DEV_HIP, PARSEC_DEV_LEVEL_ZERO };
+
+    if( NULL != tc ) {
+        return tc;
+    }
+    tc = parsec_dtd_create_task_class(&dtd_tp->super, "DTD_flush_fence",
+                                      PASSED_BY_REF, PARSEC_INOUT,
+                                      sizeof(int), PARSEC_VALUE | PARSEC_AFFINITY,
+                                      PARSEC_DTD_ARG_END);
+    if( PARSEC_SUCCESS != parsec_dtd_task_class_add_chore(&dtd_tp->super, tc, PARSEC_DEV_CPU,
+                                                          parsec_dtd_flush_fence_cpu_body) ) {
+        parsec_fatal("Could not create the task class of the DTD flush fence\n");
+    }
+    for( size_t i = 0; i < sizeof(gpu_types) / sizeof(gpu_types[0]); i++ ) {
+        if( parsec_dtd_taskpool_supports_device_type(&dtd_tp->super, gpu_types[i], 1) ) {
+            (void)parsec_dtd_task_class_add_chore(&dtd_tp->super, tc, gpu_types[i],
+                                                  parsec_dtd_flush_fence_gpu_body);
+        }
+    }
+    for( int chore = 0; NULL != tc->incarnations[chore].hook; chore++ ) {
+        ((__parsec_chore_t *)tc->incarnations)[chore].evaluate = parsec_dtd_flush_fence_evaluate;
+    }
+    ((parsec_dtd_task_class_t *)tc)->flush_fence = 1;
+    parsec_dtd_register_task_class(&dtd_tp->super, fkey, tc);  /* the taskpool releases it with the others */
+    return tc;
+}
+
+/**
+ * Put the fence behind the last writer of a tile about to be flushed, when the
+ * latest version may be on an accelerator only: the writer has a chore for one
+ * and did not ask for PARSEC_PUSHOUT on the tile. Every rank inserts the same
+ * tasks, so this decides from what was inserted, not from how far the
+ * execution went: from the chores of the writer as its insertion selected them,
+ * like the epilogue of an ATOMIC_WRITE run, which assumes as well that every
+ * rank adds the same chores to a task class. Whether the fence then moves any
+ * data is decided where it executes, by parsec_dtd_flush_fence_evaluate().
+ */
+static void
+parsec_dtd_flush_insert_fence(parsec_dtd_taskpool_t *dtd_tp, parsec_dtd_tile_t *tile)
+{
+    parsec_dtd_tile_user_t last_writer;
+    int writer_gpu, fence_rank;
+
+    parsec_dtd_last_user_lock(&(tile->last_user));
+    READ_FROM_TILE(last_writer, tile->last_writer);
+    writer_gpu = tile->last_writer_gpu;
+    parsec_dtd_last_user_unlock(&(tile->last_user));
+
+    if( (NULL == last_writer.task) || !writer_gpu || (last_writer.op_type & PARSEC_PUSHOUT) ) {
+        return;
+    }
+    fence_rank = last_writer.task->rank;
+    parsec_dtd_insert_task_with_task_class(&dtd_tp->super, parsec_dtd_flush_fence_class(dtd_tp),
+                                           0, PARSEC_DEV_ANY_TYPE,
+                                           tile->arena_index | PARSEC_PUSHOUT, tile,
+                                           PARSEC_DTD_EMPTY_FLAG, &fence_rank,
+                                           PARSEC_DTD_ARG_END);
+}
+
 /**
  * The internal function to flush the data, aka bring the most updated version of
  * a data back to its owner. This call is asynchronous, if necessary it inserts a
@@ -347,6 +482,9 @@ parsec_internal_dtd_data_flush(parsec_dtd_tile_t *tile, parsec_taskpool_t *tp)
     /* The flush bypasses parsec_insert_dtd_task and takes its source from tile->last_writer, which the
      * tasks of a run never become: close the run first. */
     parsec_dtd_atomic_write_close_run((parsec_dtd_taskpool_t *)tp, tile);
+
+    /* The flush tasks read the host copy: get the latest version there first */
+    parsec_dtd_flush_insert_fence((parsec_dtd_taskpool_t *)tp, tile);
 
     parsec_dtd_insert_flush_task_pair(tp, tile);
 

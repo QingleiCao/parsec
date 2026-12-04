@@ -407,10 +407,18 @@ deprecated. It is scheduled for removal in a near future release, so new bodies
 should unpack their flows directly and existing ones should drop the extra
 call.
 
-Use `PARSEC_PUSHOUT` when a GPU result must be pushed back to the host or to the
-distributed owner at the end of the flow. Use `PARSEC_PULLIN` when an instance
-needs a CPU-side copy after GPU execution. Avoid unnecessary push and pull flags
-on intermediate GPU-only pipelines; they can force avoidable transfers.
+A task that runs on a GPU leaves what it writes on that GPU, and the tasks that
+follow it on GPUs read it from there. Insert the write with `PARSEC_PUSHOUT` on
+the flow when the next task on that data needs it in host memory: a task that
+may run on the CPU (one with a CPU chore), or a task on another rank when the
+communication engine cannot read GPU memory. This is the program's job. A CPU
+task, or a send, that is handed a version only a GPU holds stops the run with an
+error naming the task, the flow and the data, instead of reading an older host
+copy. Two cases need no `PARSEC_PUSHOUT`: a flush (see below), and a node where
+some GPU cannot read the memory of another, where the runtime pushes out every
+GPU write by itself. Use `PARSEC_PULLIN` when an instance needs a CPU-side copy
+after GPU execution. Avoid unnecessary push and pull flags on intermediate
+GPU-only pipelines; they can force avoidable transfers.
 
 Placement and Distributed Memory
 --------------------------------
@@ -442,8 +450,12 @@ parsec_dtd_data_flush_all(tp, A);
 ```
 
 Flushes return the latest version to the owning rank and let the runtime reclaim
-DTD metadata for the tile. A flush is itself a tile operation. Do not insert new
-tasks on a tile after flushing it until the taskpool has been waited.
+DTD metadata for the tile, wherever the last write ran. When the last writer has
+a GPU chore and no `PARSEC_PUSHOUT` on the tile, the flush first inserts an empty
+task after it, on its rank. That task copies the data back to host memory when
+the latest version is only on a GPU, and does nothing otherwise. A flush is
+itself a tile operation. Do not insert new tasks on a tile after flushing it
+until the taskpool has been waited.
 
 Context Usage Modes
 -------------------
@@ -516,8 +528,8 @@ Performance Checklist
 - Avoid `PARSEC_DONT_TRACK` unless the application has an independent ordering
   mechanism for the tile.
 - Minimize forced GPU host transfers. Use `PARSEC_PUSHOUT` and
-  `PARSEC_PULLIN` when the data movement is semantically needed, not as default
-  decoration.
+  `PARSEC_PULLIN` when a host consumer needs them (see CPU and CUDA
+  Incarnations), not as default decoration.
 - Release explicit task classes after the taskpool has finished all tasks that
   use them.
 

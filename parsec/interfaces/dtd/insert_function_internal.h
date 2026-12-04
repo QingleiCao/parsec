@@ -94,6 +94,7 @@ parsec_dtd_access_is_unordered(int op_type)
                                 TILE->last_writer.task        = NULL;                   \
                                 TILE->last_writer.alive       = TASK_IS_NOT_ALIVE;      \
                                 parsec_atomic_unlock(&TILE->last_writer.atomic_lock);   \
+                                TILE->last_writer_gpu         = 0;                      \
 
 #define READ_FROM_TILE(TO, FROM) TO.task       = FROM.task;                             \
                                  TO.flow_index = FROM.flow_index;                       \
@@ -252,6 +253,9 @@ struct parsec_dtd_tile_s {
     parsec_data_collection_t *dc;
     parsec_dtd_tile_user_t    last_user;
     parsec_dtd_tile_user_t    last_writer;
+    int32_t                   last_writer_gpu; /**< the last writer inserted has a chore for an accelerator.
+                                                *   Set at insertion, like atomic_write, so that the flush
+                                                *   decides the same on all the ranks (see parsec_dtd_data_flush.c) */
     parsec_dtd_tile_atomic_write_t atomic_write;
 };
 /* For creating objects of class parsec_dtd_tile_t */
@@ -307,6 +311,7 @@ struct parsec_dtd_task_class_s {
     parsec_hook_t             *cpu_func_ptr;
     parsec_advance_task_function_t gpu_func_ptr;
     int8_t                     atomic_write_fence; /**< prologue or epilogue of an ATOMIC_WRITE run */
+    int8_t                     flush_fence;        /**< pushes a GPU write out before a flush: its CPU chore leaves the data alone */
 };
 
 #define RANK_SENT_TO_OF(TASK, INDEX) (TASK_FLOW_OF((TASK), (INDEX))->rank_sent_to)
@@ -470,6 +475,13 @@ static inline int
 parsec_dtd_is_atomic_write_fence(const parsec_dtd_task_class_t *dtd_tc)
 {
     return dtd_tc->atomic_write_fence;
+}
+
+/* Is this the task class of the fence a flush puts after a write that may have stayed on an accelerator? */
+static inline int
+parsec_dtd_is_flush_fence(const parsec_dtd_task_class_t *dtd_tc)
+{
+    return dtd_tc->flush_fence;
 }
 
 /* Refuse the tasks that cannot be part of a run */

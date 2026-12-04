@@ -2193,6 +2193,20 @@ parsec_dtd_written_flow_pushes_out(int op_type)
     return (0 != (op_type & PARSEC_PUSHOUT)) || parsec_device_peer_mesh_incomplete;
 }
 
+/* Has the task a chore for an accelerator, among the ones its insertion selected? */
+static inline int
+parsec_dtd_task_has_gpu_chore(const parsec_dtd_task_t *task)
+{
+    const parsec_task_class_t *tc = task->super.task_class;
+
+    for( int chore = 0; NULL != tc->incarnations[chore].hook; chore++ ) {
+        if( (task->super.chore_mask & (1 << chore)) && PARSEC_DEV_IS_GPU(tc->incarnations[chore].type) ) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Prepare_output function */
 int
 output_data_of_dtd_task(parsec_execution_stream_t *es,
@@ -2538,8 +2552,9 @@ static parsec_hook_return_t parsec_dtd_cpu_task_submit(parsec_execution_stream_t
     parsec_dtd_task_t *dtd_task = (parsec_dtd_task_t *)this_task;
     parsec_dtd_task_class_t *dtd_tc = (parsec_dtd_task_class_t*)this_task->task_class;
 
-    /* The fences of the ATOMIC_WRITE runs touch no data: no version bump, no ownership change */
-    if( parsec_dtd_is_atomic_write_fence(dtd_tc) ) {
+    /* The fences of the ATOMIC_WRITE runs and of the flushes touch no data: no version bump, no
+     * ownership change */
+    if( parsec_dtd_is_atomic_write_fence(dtd_tc) || parsec_dtd_is_flush_fence(dtd_tc) ) {
         return dtd_tc->cpu_func_ptr(es, this_task);
     }
 
@@ -3225,6 +3240,9 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
             tile->last_writer.flow_index = flow_index;
             tile->last_writer.op_type = tile_op_type;
             tile->last_writer.alive = TASK_IS_ALIVE;
+            /* Read before the task can be scheduled, and the device layer clear
+             * the bits of the chores it declines: a flush decides from it */
+            tile->last_writer_gpu = parsec_dtd_task_has_gpu_chore(this_task);
 
             /* retaining every remote_write task */
             if( parsec_dtd_task_is_remote(this_task)) {
