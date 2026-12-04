@@ -199,19 +199,17 @@ comm_mpi_datatype_element_in_order(MPI_Datatype dtt, int depth)
         (MPI_SUCCESS == MPI_Type_get_extent(old, &lb, &extent)) ) {
         /* Consecutive elements of old touch only if its extent is its size. */
         int touch = ((MPI_Aint)size == extent);
-        switch( combiner ) {
-        case MPI_COMBINER_CONTIGUOUS:  /* ints: count */
+        /* Not a switch: the MPI_COMBINER_* values are not constant expressions
+         * in every MPI (in MPItrampoline they are variables). */
+        if( MPI_COMBINER_CONTIGUOUS == combiner ) {        /* ints: count */
             in_order = (ints[0] <= 1) || touch;
-            break;
-        case MPI_COMBINER_VECTOR:      /* ints: count, blocklength, stride in elements */
+        } else if( MPI_COMBINER_VECTOR == combiner ) {     /* ints: count, blocklength, stride in elements */
             in_order = ((ints[0] <= 1) || (ints[2] == ints[1])) &&
                     (((int64_t)ints[0] * ints[1] <= 1) || touch);
-            break;
-        case MPI_COMBINER_HVECTOR:     /* ints: count, blocklength; addrs: stride in bytes */
+        } else if( MPI_COMBINER_HVECTOR == combiner ) {    /* ints: count, blocklength; addrs: stride in bytes */
             in_order = ((ints[0] <= 1) || (addrs[0] == (MPI_Aint)ints[1] * extent)) &&
                     (((int64_t)ints[0] * ints[1] <= 1) || touch);
-            break;
-        default:  /* dup and resized keep the data of old where it was */
+        } else {  /* dup and resized keep the data of old where it was */
             in_order = 1;
         }
     }
