@@ -108,6 +108,30 @@ parsec_data_t* twoDBC_band_data_of_key(parsec_data_collection_t *desc, parsec_da
     return twoDBC_band_data_of(desc, m, n);
 }
 
+/* The tiles of rows first .. last of tile column n that the off-band
+ * collection gives this process: counted by its grid when it can, else
+ * asked tile by tile */
+static int64_t twoDBC_band_off_band_tiles(parsec_matrix_block_cyclic_band_t *desc,
+                                          int n, int64_t first, int64_t last)
+{
+    parsec_data_collection_t *off = &desc->off_band.super.super;
+    uint32_t me = desc->super.super.myrank;
+    int64_t m, count;
+
+    if( first > last ) {
+        return 0;
+    }
+    count = parsec_matrix_block_cyclic_column_local_tiles(&desc->off_band, me, n, (int)first, (int)last);
+    if( count < 0 ) {
+        for( count = 0, m = first; m <= last; m++ ) {
+            if( off->rank_of(off, (int)m, n) == me ) {
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
 /*
  * parsec_matrix_block_cyclic_band_t structure init
  * It inherits from off-band, so should be called after initialization of off_band
@@ -130,16 +154,33 @@ void parsec_matrix_block_cyclic_band_init( parsec_matrix_block_cyclic_band_t *de
     dc->data_of_key  = twoDBC_band_data_of_key;
 
     /* The local tiles are those rank_of gives this rank, in the band or out
-     * of it; map_operator and the like run one task per local tile */
+     * of it; map_operator and the like run one task per local tile. In
+     * each tile column, rank_of is asked about the tiles of the band
+     * (|m - n| < band_size), and the off-band collection counts the others
+     * above and below it, so the count costs O(nt * band_size), not
+     * O(mt * nt). */
     {
-        int m, n, count = 0;
+        const int64_t mt = desc->super.mt, band = desc->band_size;
+        int64_t m, lo, hi, count = 0;
+        int n;
+
         for( n = 0; n < desc->super.nt; n++ ) {
-            for( m = 0; m < desc->super.mt; m++ ) {
-                if( dc->rank_of(dc, m, n) == dc->myrank ) {
+            lo = (int64_t)n - band + 1;
+            hi = (int64_t)n + band - 1;
+            if( lo < 0 ) lo = 0;
+            if( hi > mt - 1 ) hi = mt - 1;
+            if( lo > hi ) {  /* no band tile in this column */
+                count += twoDBC_band_off_band_tiles(desc, n, 0, mt - 1);
+                continue;
+            }
+            count += twoDBC_band_off_band_tiles(desc, n, 0, lo - 1);
+            for( m = lo; m <= hi; m++ ) {
+                if( dc->rank_of(dc, (int)m, n) == dc->myrank ) {
                     count++;
                 }
             }
+            count += twoDBC_band_off_band_tiles(desc, n, hi + 1, mt - 1);
         }
-        desc->super.nb_local_tiles = count;
+        desc->super.nb_local_tiles = (int)count;
     }
 }

@@ -269,6 +269,46 @@ void parsec_matrix_block_cyclic_key2coords(parsec_data_collection_t *desc,
     *n = _n - dc->j / dc->nb;
 }
 
+int64_t parsec_matrix_block_cyclic_column_local_tiles(const parsec_matrix_block_cyclic_t *dc,
+                                                      uint32_t rank, int n, int first, int last)
+{
+    const parsec_grid_2Dcyclic_t *g = &dc->grid;
+    const int64_t P = g->rows, Q = g->cols;
+    int64_t kr, kc, io, gn, t;
+
+    /* twoDBC_rank_of deals single tiles, twoDBC_kcyclic_rank_of krows x
+     * kcols blocks; a k-cyclic view permutes the tiles first */
+    if( twoDBC_rank_of == dc->super.super.rank_of ) {
+        kr = kc = 1;
+    }
+#if !PARSEC_KCYCLIC_WITH_VIEW
+    else if( twoDBC_kcyclic_rank_of == dc->super.super.rank_of ) {
+        kr = g->krows;
+        kc = g->kcols;
+    }
+#endif
+    else {
+        return -1;
+    }
+    if( (P <= 0) || (Q <= 0) || (kr <= 0) || (kc <= 0) || (g->ip < 0) || (g->jq < 0) ||
+        (dc->super.i < 0) || (dc->super.j < 0) ) {
+        return -1;
+    }
+    if( (first > last) || ((int64_t)rank >= P * Q) ) {
+        return 0;  /* rank_of gives every tile to a rank below P * Q */
+    }
+    /* rank_of offsets (m, n) by (i, j) and gives tile (gm, gn) to process
+     * row ((gm / kr) % P + ip) % P and process column ((gn / kc) % Q + jq) % Q */
+    io = dc->super.i / dc->super.mb;
+    gn = (int64_t)n + dc->super.j / dc->super.nb;
+    if( ((gn / kc) % Q + g->jq) % Q != (int64_t)rank % Q ) {
+        return 0;
+    }
+    t = (((int64_t)rank / Q - g->ip) % P + P) % P;
+    return parsec_matrix_cyclic_count_upto((int64_t)last + io, kr, P, t) -
+           parsec_matrix_cyclic_count_upto((int64_t)first + io - 1, kr, P, t);
+}
+
 /*
  *
  * Set of functions with no k-cyclicity support
