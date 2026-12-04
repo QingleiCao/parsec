@@ -213,7 +213,9 @@ int cuda_task_async(parsec_device_gpu_module_t *gpu_device,
                 return PARSEC_HOOK_RETURN_ERROR;
             }
             /* The AGAIN task of the same index may have stopped waiting for
-             * this context: send it back to claim it. */
+             * this context: send it back to claim it. The fence orders the
+             * store above before this look, see cuda_task_again(). */
+            parsec_mfence();
             parked = array_of_parked_again_tasks[i];
             if( (NULL != parked) &&
                 parsec_atomic_cas_ptr(&array_of_parked_again_tasks[i], parked, NULL) ) {
@@ -257,7 +259,7 @@ int cuda_task_again(parsec_device_gpu_module_t *gpu_device,
 {
     parsec_task_t *this_task = gpu_task->ec;
     parsec_task_t *async_task;
-    int i, parked;
+    int i, parked, claimed;
 
     (void)gpu_device; (void)gpu_stream;
     parsec_dtd_unpack_args(this_task, &i);
@@ -271,7 +273,28 @@ int cuda_task_again(parsec_device_gpu_module_t *gpu_device,
         PARSEC_LIST_ITEM_SINGLETON(this_task);
         parked = parsec_atomic_cas_ptr(&array_of_parked_again_tasks[i], NULL, this_task);
         assert(parked);
-        return parked ? PARSEC_HOOK_RETURN_ASYNC : PARSEC_HOOK_RETURN_ERROR;
+        if( !parked ) {
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
+        /* An ASYNC hook running at the same time, in the manager of another
+         * device, may have published the context after the look above and
+         * looked for a parked task before this one was parked: nobody would
+         * then send this task back. Each side stores, fences, then looks at
+         * what the other stores, so at least one of them sees the other. Look
+         * again, and if the context is there, take this task back, unless the
+         * ASYNC hook already did and is sending it back. */
+        parsec_mfence();
+        async_task = array_of_async_tasks[i];
+        if( (NULL == async_task) ||
+            !parsec_atomic_cas_ptr(&array_of_parked_again_tasks[i], this_task, NULL) ) {
+            return PARSEC_HOOK_RETURN_ASYNC;
+        }
+        /* Only the AGAIN task of index i claims that context. */
+        claimed = parsec_atomic_cas_ptr(&array_of_async_tasks[i], async_task, NULL);
+        assert(claimed);
+        if( !claimed ) {
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
     }
     __parsec_reschedule(parsec_my_execution_stream(), async_task);
     return PARSEC_HOOK_RETURN_DONE;
