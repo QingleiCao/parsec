@@ -180,13 +180,16 @@ int __parsec_execute( parsec_execution_stream_t* es,
                     (copy->original->device_copies[0]->version != copy->version) ) {
                     char task_str[MAX_TASK_STRLEN];
                     parsec_device_module_t *holder = parsec_mca_device_get(copy->device_index);
-                    parsec_fatal("DTD task %s executes on the CPU and reads flow %s of data %p (key %llx), whose "
+                    /* DTD names every flow alike, so the index is what tells them
+                     * apart: the flows are the PASSED_BY_REF arguments of the task,
+                     * counted from 0 */
+                    parsec_fatal("DTD task %s executes on the CPU and reads flow %d of data %p (key %llx), whose "
                                  "version %u is on device %d (%s) while the host copy holds version %u: the task "
                                  "that wrote it on that accelerator was inserted without PARSEC_PUSHOUT on this "
                                  "data. Insert an accelerator write that a CPU task reads next with PARSEC_PUSHOUT "
                                  "on that flow.",
                                  parsec_task_snprintf(task_str, MAX_TASK_STRLEN, task),
-                                 task->task_class->in[i]->name, copy->original,
+                                 (int)task->task_class->in[i]->flow_index, copy->original,
                                  (unsigned long long)copy->original->key, copy->version,
                                  (int)copy->device_index, (NULL == holder) ? "removed" : holder->name,
                                  copy->original->device_copies[0]->version);
