@@ -79,6 +79,8 @@ if( PARSEC_HAVE_CUDA )
 
   parsec_addtest_executable(C dtd_test_atomic_write_cuda SOURCES dtd_test_atomic_write_cuda.c)
   target_sources(dtd_test_atomic_write_cuda PRIVATE dtd_test_atomic_write_cuda_kernels.cu)
+  parsec_addtest_executable(C dtd_test_gpu_host_consumer SOURCES dtd_test_gpu_host_consumer.c)
+  parsec_addtest_executable(C dtd_test_gpu_flush SOURCES dtd_test_gpu_flush.c)
   if( PARSEC_HAVE_MPI )
     parsec_addtest_executable(C dtd_test_gpu_remote_reader SOURCES dtd_test_gpu_remote_reader.c)
     parsec_addtest_executable(C dtd_test_atomic_write_matrix SOURCES dtd_test_atomic_write_matrix.c)
