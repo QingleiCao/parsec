@@ -2173,6 +2173,26 @@ data_lookup_of_dtd_task(parsec_execution_stream_t *es,
     return PARSEC_HOOK_RETURN_DONE;
 }
 
+/**
+ * Is the value a task executing on an accelerator writes on this flow put back
+ * in host memory when the task completes? A DTD program asks for it with
+ * PARSEC_PUSHOUT, when a consumer on the host follows. The runtime adds it to
+ * every written flow when some accelerator cannot read the memory of another
+ * one: where the next task on the data will execute is not known when this one
+ * completes, and on such an accelerator the host copy is the only one it can
+ * read. PTG does the same in parsec_gpu_task_update_pushout().
+ */
+static inline int
+parsec_dtd_written_flow_pushes_out(int op_type)
+{
+    const int access = op_type & PARSEC_GET_OP_TYPE;
+
+    if( (PARSEC_INOUT != access) && (PARSEC_OUTPUT != access) ) {
+        return 0;
+    }
+    return (0 != (op_type & PARSEC_PUSHOUT)) || parsec_device_peer_mesh_incomplete;
+}
+
 /* Prepare_output function */
 int
 output_data_of_dtd_task(parsec_execution_stream_t *es,
@@ -2211,12 +2231,13 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
                  * in data_out when MPI may send from GPU memory, and those
                  * consumers would then be handed a device pointer. Give them the
                  * host copy, as DTD did before it kept device copies at all.
-                 * The conditions are the ones under which the pop pushed out:
-                 * a written flow, on a copy the runtime manages. */
+                 * The same holds for the flows the runtime pushes out by itself,
+                 * when an accelerator cannot read another one: the host copy is
+                 * the one every device can read. The conditions are the ones
+                 * under which the pop pushed out: a written flow, on a copy the
+                 * runtime manages. */
                 int op_type = FLOW_OF(current_task, current_dep)->op_type;
-                if( (op_type & PARSEC_PUSHOUT) &&
-                    ((PARSEC_OUTPUT == (op_type & PARSEC_GET_OP_TYPE)) ||
-                     (PARSEC_INOUT == (op_type & PARSEC_GET_OP_TYPE))) &&
+                if( parsec_dtd_written_flow_pushes_out(op_type) &&
                     parsec_mca_device_is_gpu(out->device_index) &&
                     (out->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) {
                     parsec_data_copy_t *host = out->original->device_copies[0];
@@ -2493,7 +2514,7 @@ static parsec_hook_return_t parsec_dtd_gpu_task_submit(parsec_execution_stream_t
     gpu_task->nb_flows = dtd_tc->super.nb_flows;  /* inherit the flows from the task class */
     for(int i = 0; i < dtd_tc->super.nb_flows; i++) {
         parsec_dtd_flow_info_t *flow = FLOW_OF(dtd_task, i);
-        if(flow->op_type & PARSEC_PUSHOUT)
+        if( (flow->op_type & PARSEC_PUSHOUT) || parsec_dtd_written_flow_pushes_out(flow->op_type) )
             gpu_task->pushout |= 1<<i;
         gpu_task->flow_info[i].flow = dtd_tc->super.in[i];
         gpu_task->flow_info[i].flow_span = this_task->data[i].data_in->original->span;
