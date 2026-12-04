@@ -66,6 +66,7 @@ static const char *patterns[] = {
     "rw", "rr", "wr", "rrr", "rrw", "wrr", "rwr",  /* one tile, one writing flow at most */
     "ro", "or",                                    /* written without being read */
     "ww", "wrw",                                   /* two writing flows */
+    "rww", "rwo", "rrww",                          /* two writing flows behind a reading one */
     "rRr", "rWrR", "rRwW"                          /* two tiles, their flows interleaved */
 };
 #define NB_PATTERNS ((int)(sizeof(patterns) / sizeof(patterns[0])))
