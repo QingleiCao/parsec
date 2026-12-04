@@ -82,30 +82,45 @@ if( SUPPORT_C11 AND PARSEC_ATOMIC_USE_C11_ATOMICS )
   #
   unset( PARSEC_ATOMIC_USE_C11_128 CACHE )
   if( PARSEC_HAVE_INT128 AND PARSEC_ATOMIC_USE_C11_32 AND PARSEC_ATOMIC_USE_C11_64 )
-    include(CheckCSourceRuns)
-    check_c_source_runs("
+    # The check runs a program, to ask atomic_is_lock_free. A cross build
+    # without an emulator cannot run it, and compiles the same program instead,
+    # which must then also find 128-bit atomics always lock-free at compile
+    # time. When the compiler cannot promise that, the C11 atomics are not used
+    # for 128 bits, and the __sync builtins are checked below, as after a
+    # failed run.
+    set(_parsec_c11_128_source "
         #include <stdatomic.h>
+        #if defined(PARSEC_CHECK_C11_128_AT_COMPILE_TIME)
+        _Static_assert(__atomic_always_lock_free(sizeof(__int128_t), 0),
+                       \"128-bit atomics are not always lock-free\");
+        #endif
         int main(void) {
           __int128_t where = 0, expected = 0;
           if( !atomic_compare_exchange_strong( (_Atomic __int128_t*)&where, &expected, 1 ) )
               return -1;
           return (atomic_is_lock_free(&where) ? 0 : 1);
         }
-        " PARSEC_ATOMIC_USE_C11_128)
+        ")
+    macro(_parsec_check_c11_128)
+      if( CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR )
+        include(CheckCSourceCompiles)
+        include(CMakePushCheckState)
+        cmake_push_check_state()
+        list(APPEND CMAKE_REQUIRED_DEFINITIONS -DPARSEC_CHECK_C11_128_AT_COMPILE_TIME)
+        check_c_source_compiles("${_parsec_c11_128_source}" PARSEC_ATOMIC_USE_C11_128)
+        cmake_pop_check_state()
+      else()
+        include(CheckCSourceRuns)
+        check_c_source_runs("${_parsec_c11_128_source}" PARSEC_ATOMIC_USE_C11_128)
+      endif()
+    endmacro(_parsec_check_c11_128)
+    _parsec_check_c11_128()
     if( NOT PARSEC_ATOMIC_USE_C11_128 ) # try again with -mcx16
       include(CMakePushCheckState)
       cmake_push_check_state()
       set( CMAKE_REQUIRED_FLAGS "${CMAKE_REQUIRED_FLAGS} -mcx16" )
       unset( PARSEC_ATOMIC_USE_C11_128 CACHE )
-      check_c_source_runs("
-          #include <stdatomic.h>
-          int main(void) {
-            __int128_t where = 0, expected = 0;
-            if( !atomic_compare_exchange_strong( (_Atomic __int128_t*)&where, &expected, 1 ) )
-                return -1;
-            return (atomic_is_lock_free(&where) ? 0 : 1);
-          }
-          " PARSEC_ATOMIC_USE_C11_128)
+      _parsec_check_c11_128()
       cmake_pop_check_state()
       if( PARSEC_ATOMIC_USE_C11_128 )
         list(APPEND _PARSEC_ATOMIC_SUPPORT_OPTIONS "-mcx16")
@@ -116,15 +131,7 @@ if( SUPPORT_C11 AND PARSEC_ATOMIC_USE_C11_ATOMICS )
       cmake_push_check_state()
       list(APPEND CMAKE_REQUIRED_LIBRARIES atomic)
       unset( PARSEC_ATOMIC_USE_C11_128 CACHE )
-      check_c_source_runs("
-          #include <stdatomic.h>
-          int main(void) {
-            __int128_t where = 0, expected = 0;
-            if( !atomic_compare_exchange_strong( (_Atomic __int128_t*)&where, &expected, 1 ) )
-                return -1;
-            return (atomic_is_lock_free(&where) ? 0 : 1);
-          }
-          " PARSEC_ATOMIC_USE_C11_128)
+      _parsec_check_c11_128()
       cmake_pop_check_state()
       if( PARSEC_ATOMIC_USE_C11_128 )
         set(PARSEC_ATOMIC_C11_128_EXTRA_LIBS "-latomic" CACHE STRING
