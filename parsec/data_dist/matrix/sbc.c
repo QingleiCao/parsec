@@ -202,17 +202,21 @@ parsec_matrix_sbc_coordinates_to_position(const parsec_matrix_sbc_t *dc, int m, 
 /* Counts the local tiles column by column, and keeps the count before each
  * column in col_offset */
 static int
-parsec_matrix_sbc_count_local_tiles(parsec_matrix_sbc_t *dc)
+parsec_matrix_sbc_count_local_tiles(parsec_matrix_sbc_t *dc, int64_t *count)
 {
     int col, first, last;
 
     dc->col_offset = (int64_t*)malloc(((size_t)dc->super.lnt + 1) * sizeof(int64_t));
+    if( NULL == dc->col_offset ) {
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
     dc->col_offset[0] = 0;
     for(col = 0; col < dc->super.lnt; col++) {
         parsec_matrix_sbc_column_rows(dc, col, &first, &last);
         dc->col_offset[col + 1] = dc->col_offset[col] + parsec_matrix_sbc_local_rows(dc, col, first, last);
     }
-    return (int)dc->col_offset[dc->super.lnt];
+    *count = dc->col_offset[dc->super.lnt];
+    return PARSEC_SUCCESS;
 }
 
 static int parsec_matrix_sbc_memory_register(parsec_data_collection_t* desc, parsec_device_module_t* device)
@@ -357,6 +361,7 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
 {
     int64_t extended_nodes;
     int64_t basic_nodes;
+    int64_t nb_local_tiles;
     parsec_data_collection_t *o = &(dc->super.super);
 
     if( r < 2 ) {
@@ -413,7 +418,13 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
     o->register_memory   = parsec_matrix_sbc_memory_register;
     o->unregister_memory = parsec_matrix_sbc_memory_unregister;
 
-    dc->super.nb_local_tiles = parsec_matrix_sbc_count_local_tiles(dc);
+    if( PARSEC_SUCCESS != parsec_matrix_sbc_count_local_tiles(dc, &nb_local_tiles) ) {
+        parsec_warning("SBC Distribution:\tcannot allocate the offsets of %d tile columns",
+                       dc->super.lnt);
+        parsec_tiled_matrix_destroy(&dc->super);  /* undoes parsec_tiled_matrix_init */
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
+    dc->super.nb_local_tiles = (int)nb_local_tiles;
     dc->super.data_map = (parsec_data_t**)calloc(dc->super.nb_local_tiles, sizeof(parsec_data_t*));
     dc->super.slm = dc->super.llm = dc->super.lm;
     dc->super.sln = dc->super.lln = dc->super.ln;
