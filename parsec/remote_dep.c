@@ -231,9 +231,11 @@ remote_dep_complete_and_cleanup(parsec_remote_deps_t** deps,
                         parsec_device_data_copy_unpin_reader((*deps)->output[i].data.data);
                     }
                     /* The reference a DTD forwarder took on the copy it received
-                     * (see remote_dep_release_incoming). The pin above does not
-                     * stand in for it: the gate DTD puts in front of a writer
-                     * only counts what it retained itself. */
+                     * (see remote_dep_release_incoming), or the one the root of
+                     * a DTD send took when it sends a copy other than the host
+                     * copy (see parsec_remote_dep_activate). The pin above does
+                     * not stand in for it: the gate DTD puts in front of a
+                     * writer only counts what it retained itself. */
                     if( (1U << i) & (*deps)->dtd_reader_mask ) {
                         (*deps)->dtd_reader_mask ^= (1U << i);
                         parsec_dtd_data_copy_reader_release((*deps)->output[i].data.data);
@@ -709,6 +711,21 @@ int parsec_remote_dep_activate(parsec_execution_stream_t* es,
                         output->data.data = readable;
                     }
                     remote_deps->pinned_mask |= (1U << i);
+                    /* DTD holds a later writer back on the reader count of the
+                     * host copy, whichever copy it handed the flow. The pin
+                     * above counts on the copy it sends, which is the host copy
+                     * only when that is what is sent. When the engine reads the
+                     * copy an accelerator wrote, the gate would not see this
+                     * message, and a writer on that accelerator could overwrite
+                     * the memory under it. Hold the gate as well, until the
+                     * message completes (remote_dep_complete_and_cleanup).
+                     */
+                    if( (PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type) &&
+                        (readable != parsec_dtd_data_copy_gate(readable)) &&
+                        !(remote_deps->dtd_reader_mask & (1U << i)) ) {
+                        (void)parsec_dtd_data_copy_reader_retain(readable);
+                        remote_deps->dtd_reader_mask |= (1U << i);
+                    }
                 }
             }
         }
