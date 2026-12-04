@@ -49,6 +49,9 @@
  *     more. With fewer, as under a launcher that binds each rank to one core
  *     (Open MPI's mpiexec without --bind-to none), the owner does not wait and
  *     the behind phase checks little; the ahead phase needs a single thread.
+ *     A run where some rank had fewer threads, and nothing failed, then ends
+ *     with SKIPPED_RETURN_CODE, so that ctest reports it as skipped rather
+ *     than passed.
  *
  * usage: dtd_test_war_remote_reader [cores [tiles [ints per tile [rounds behind [readers per rank]]]]]
  */
@@ -86,6 +89,9 @@
 #define WAIT_LIMIT_NS             (1000 * 1000 * 1000)
 #define MAX_WAITS_EXPIRED         8
 #define MIN_THREADS               3
+/* The code that parsec_addtest_cmd() in tests/CMakeLists.txt gives ctest as
+ * SKIP_RETURN_CODE. */
+#define SKIPPED_RETURN_CODE       10
 #define HOLD_UP_SWEEP_NS          8000
 #define HOLD_UP_STEPS             128
 #define HOLD_UP_LENGTH_NS         20000
@@ -378,6 +384,14 @@ int main(int argc, char **argv)
      * several ranks fail at once can get stuck tearing the job down. */
     rc = parsec_tests_allreduce(parsec, NULL, &failed, 1, parsec_datatype_int_t, PARSEC_TESTS_REDUCE_SUM);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
+    int short_of_threads = !wait_for_first_writers;
+    rc = parsec_tests_allreduce(parsec, NULL, &short_of_threads, 1, parsec_datatype_int_t, PARSEC_TESTS_REDUCE_SUM);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
+    if( (0 == rank) && !failed && short_of_threads ) {
+        printf("%d of %d ranks had fewer than %d threads, so the behind phase was not checked: skipped "
+               "(run the ranks with more cores each, e.g. mpiexec --bind-to none)\n",
+               short_of_threads, world, MIN_THREADS);
+    }
 
     parsec_taskpool_free(dtd_tp);
     parsec_dtd_data_collection_fini(A);
@@ -386,5 +400,6 @@ int main(int argc, char **argv)
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
     free((void*)first_writer_round);
-    return ((0 == rank) && failed) ? 1 : 0;
+    if( 0 != rank ) return 0;
+    return failed ? 1 : (short_of_threads ? SKIPPED_RETURN_CODE : 0);
 }
