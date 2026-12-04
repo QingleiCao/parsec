@@ -1,4 +1,5 @@
 #include "parsec.h"
+#include "parsec/data_internal.h"
 #include "parsec/data_distribution.h"
 #include "parsec/data_dist/matrix/matrix.h"
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
@@ -70,6 +71,20 @@ int main(int argc, char **argv)
     parsec_context_start(parsec);
     parsec_context_wait(parsec);
     parsec_taskpool_free(&tp->super);
+
+    /* TASK(0) replaced the host storage of the tile with a buffer of the new
+     * size, which the collection knows nothing about: give the tile its own
+     * storage and size back, and free that buffer. */
+    {
+        parsec_data_t *tile = dcA.super.super.data_of(&dcA.super.super, 0, 0);
+        parsec_data_copy_t *cpu_copy = parsec_data_get_copy(tile, 0);
+        if( (NULL != cpu_copy) && (cpu_copy->device_private != dcA.mat) ) {
+            free(cpu_copy->device_private);
+            cpu_copy->device_private = dcA.mat;
+            tile->span = (size_t)dcA.super.bsiz *
+                         (size_t)parsec_datadist_getsizeoftype(dcA.super.mtype);
+        }
+    }
 
     parsec_data_free(dcA.mat);
     parsec_tiled_matrix_destroy((parsec_tiled_matrix_t *)&dcA);

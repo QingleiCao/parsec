@@ -145,6 +145,7 @@ BODY [type=CUDA]
         }
         c_copy->original->span = target_bytes;
         if( NULL != cpu_copy ) {
+            /* main() frees it, and gives the tile its own storage back */
             cpu_copy->device_private = new_cpu_stage_ptr;
         }
         for(size_t i = 0; i < grown_count; i++) {
