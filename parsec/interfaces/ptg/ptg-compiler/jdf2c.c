@@ -3504,32 +3504,68 @@ static  void jdf_generate_deps_key_functions(const jdf_t *jdf, const jdf_functio
 }
 
 /**
- * make_key multiplies the parameter ranges of a task class: when they
- * multiply past 2^64, it gives one key to different tasks. Check it once,
- * when internal_init has set the ranges.
+ * Set the minimum and the range of each parameter of a task class, as
+ * make_key uses them, once internal_init has found the bounds, and check
+ * that they fit: each range in an int, and their product in a parsec_key_t
+ * (past 2^64 make_key gives one key to different tasks). The width
+ * max - min + 1 is computed in 64 bits, as it can pass INT_MAX. A parameter
+ * that took no value on this rank (max < min, as the bounds start) means
+ * the class has no task here: its range is set to 0, and the class makes no
+ * key, so nothing is refused.
  */
-static void jdf_generate_make_key_range_check(const jdf_function_entry_t *f)
+static void jdf_generate_make_key_ranges(const jdf_function_entry_t *f, const jdf_l2p_t *l2p)
 {
-    jdf_param_list_t *pl;
+    const jdf_l2p_t *l2p_item;
+    const jdf_variable_list_t *vl;
+    const jdf_param_list_t *pl;
 
     if( NULL == f->parameters ) return;
-    /* A class with no task on this rank keeps a range <= 0: it makes no key */
-    coutput("%s"
-            "  {\n"
+    coutput("  {\n"
             "    uint64_t __parsec_keys = 1;\n"
-            "    int __parsec_overflow = 0, __parsec_no_task = 0;\n", "");
-    for(pl = f->parameters; NULL != pl; pl = pl->next) {
-        coutput("    if( __parsec_tp->%s_%s_range <= 0 ) __parsec_no_task = 1;\n"
-                "    else if( __parsec_keys > UINT64_MAX / (uint64_t)__parsec_tp->%s_%s_range ) __parsec_overflow = 1;\n"
-                "    else __parsec_keys *= (uint64_t)__parsec_tp->%s_%s_range;\n",
-                f->fname, pl->name, f->fname, pl->name, f->fname, pl->name);
+            "    int64_t __parsec_width;\n"
+            "    const char *__parsec_wide = NULL;\n"
+            "    int __parsec_overflow = 0, __parsec_no_task = 0;\n"
+            "    (void)__parsec_keys; (void)__parsec_width;\n");
+    for(l2p_item = l2p; NULL != l2p_item; l2p_item = l2p_item->next) {
+        vl = l2p_item->vl;
+        if( NULL == (pl = l2p_item->pl) ) continue;
+        if(vl->expr->op == JDF_RANGE || NULL != vl->expr->local_variables) {
+            coutput("    __parsec_tp->%s_%s_min = %s%s_min;\n"
+                    "    if( %s%s_max < %s%s_min ) {  /* no value: no task on this rank */\n"
+                    "      __parsec_no_task = 1;\n"
+                    "      __parsec_tp->%s_%s_range = 0;\n"
+                    "    } else {\n"
+                    "      __parsec_width = (int64_t)%s%s_max - (int64_t)%s%s_min + 1;\n"
+                    "      if( __parsec_width > INT32_MAX ) {\n"
+                    "        __parsec_wide = \"%s\";\n"
+                    "        __parsec_tp->%s_%s_range = 0;\n"
+                    "      } else {\n"
+                    "        __parsec_tp->%s_%s_range = (int)__parsec_width;\n"
+                    "        if( __parsec_keys > UINT64_MAX / (uint64_t)__parsec_width ) __parsec_overflow = 1;\n"
+                    "        else __parsec_keys *= (uint64_t)__parsec_width;\n"
+                    "      }\n"
+                    "    }\n",
+                    f->fname, pl->name, JDF2C_NAMESPACE, pl->name,
+                    JDF2C_NAMESPACE, pl->name, JDF2C_NAMESPACE, pl->name,
+                    f->fname, pl->name,
+                    JDF2C_NAMESPACE, pl->name, JDF2C_NAMESPACE, pl->name,
+                    pl->name,
+                    f->fname, pl->name,
+                    f->fname, pl->name);
+        } else {
+            coutput("    __parsec_tp->%s_%s_min   = 0;\n"
+                    "    __parsec_tp->%s_%s_range = 1;  /* single value, not a range */\n",
+                    f->fname, pl->name, f->fname, pl->name);
+        }
     }
-    coutput("    if( __parsec_overflow && !__parsec_no_task ) {\n"
+    coutput("    if( !__parsec_no_task && (NULL != __parsec_wide) ) {\n"
+            "      parsec_fatal(\"%s: the parameter %%s of the task class %s takes more values than an int can count\", __parsec_wide);\n"
+            "    }\n"
+            "    if( !__parsec_no_task && __parsec_overflow ) {\n"
             "      parsec_fatal(\"%s: the parameter ranges of the task class %s do not fit in a parsec_key_t\");\n"
             "    }\n"
-            "  }\n"
-            "%s",
-            jdf_basename, f->fname, "");
+            "  }\n",
+            jdf_basename, f->fname, jdf_basename, f->fname);
 }
 
 static void jdf_generate_internal_init(const jdf_t *jdf, const jdf_function_entry_t *f, const char *fname)
@@ -3851,19 +3887,7 @@ static void jdf_generate_internal_init(const jdf_t *jdf, const jdf_function_entr
         }
         if( need_min_max ) {
             coutput("  /* Set the range variables for the collision-free hash-computation */\n");
-            for(l2p_item = l2p; NULL != l2p_item; l2p_item = l2p_item->next) {
-                vl = l2p_item->vl;
-                if( NULL == (pl = l2p_item->pl) ) continue;
-                if(vl->expr->op == JDF_RANGE || NULL != vl->expr->local_variables) {
-                    coutput("  __parsec_tp->%s_%s_min   = %s%s_min;\n", f->fname, pl->name, JDF2C_NAMESPACE, pl->name);
-                    coutput("  __parsec_tp->%s_%s_range = (%s%s_max - %s%s_min) + 1;\n",
-                            f->fname, pl->name, JDF2C_NAMESPACE, pl->name, JDF2C_NAMESPACE, pl->name);
-                } else {
-                    coutput("  __parsec_tp->%s_%s_min   = 0;\n", f->fname, pl->name);
-                    coutput("  __parsec_tp->%s_%s_range = 1;  /* single value, not a range */\n", f->fname, pl->name);
-                }
-            }
-            jdf_generate_make_key_range_check(f);
+            jdf_generate_make_key_ranges(f, l2p);
         }
     }
     /* If this startup task belongs to a task class that has the potential to generate initial tasks,
