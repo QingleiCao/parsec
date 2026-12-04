@@ -72,6 +72,7 @@ typedef struct parsec_qpu_params_s {
     int   circuits_kept;          /**< device_qpu_circuits_kept */
     char *mock_first_delay;       /**< device_qpu_mock_first_delay */
     int   mock_keep_circuits;     /**< device_qpu_mock_keep_circuits */
+    int   qrmi_threads;           /**< device_qpu_qrmi_threads (with PARSEC_QPU_WITH_QRMI) */
 } parsec_qpu_params_t;
 
 PARSEC_DECLSPEC extern parsec_qpu_params_t parsec_qpu_params;

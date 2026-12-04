@@ -17,6 +17,7 @@
 #include "parsec/utils/output.h"
 #include "parsec/mca/device/device.h"
 #include "parsec/mca/device/qpu/device_qpu_internal.h"
+#include "parsec/mca/device/qpu/device_qpu_qiskit.h"
 
 #include <pthread.h>
 #include <sched.h>
@@ -421,6 +422,10 @@ static inline void    ctr_max(int64_t *c, int64_t v)
 static const parsec_qpu_backend_ops_t *qpu_backends[QPU_MAX_BACKENDS + 1] = {
     &parsec_qpu_backend_mock_ops,
     &parsec_qpu_backend_adapter_ops,
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    &parsec_qpu_backend_qrmi_ops,          /* physical: refused unless device_qpu_allow_hardware */
+    &parsec_qpu_backend_qrmi_test_ops,     /* on a test's calls only */
+#endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
     NULL
 };
 

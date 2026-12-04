@@ -31,9 +31,9 @@
  *
  * A key is one of the limits the runtime keeps per QPU (they default to the
  * MCA parameter of the same name), or one the backend reads when it is
- * opened. For the mock and for the adapter every key is checked here, so
- * that a misspelt one is not silently ignored; another backend is given
- * whatever its entry holds.
+ * opened. For the mock, the adapter and the qrmi backends every key is
+ * checked here, so that a misspelt one is not silently ignored; another
+ * backend is given whatever its entry holds.
  *
  * With no list there are device_qpu_enabled QPUs, all of the backend
  * device_qpu_backend and all on device_qpu_owner_rank.
@@ -63,6 +63,10 @@ static const char *qpu_mock_keys[] = {
 };
 static const char *qpu_adapter_keys[] = {
     "address", "timeout", NULL
+};
+/* The qrmi backend, and qrmi_test, the same on calls a test gives it. */
+static const char *qpu_qrmi_keys[] = {
+    "resource", "type", "target", "optimization", "seed", "max_circuits", "max_shots", "poll", "poll_max", NULL
 };
 
 static int qpu_key_in(const char *key, const char **keys)
@@ -137,6 +141,11 @@ static int qpu_list_entry(char *text, const char **why)
         if( !qpu_key_in(token, qpu_generic_keys) &&
             (0 == strcmp(entry->backend, "adapter")) && !qpu_key_in(token, qpu_adapter_keys) ) {
             return qpu_list_fail(why, "'%s' is not a key of the adapter backend", token);
+        }
+        if( !qpu_key_in(token, qpu_generic_keys) &&
+            ((0 == strcmp(entry->backend, "qrmi")) || (0 == strcmp(entry->backend, "qrmi_test"))) &&
+            !qpu_key_in(token, qpu_qrmi_keys) ) {
+            return qpu_list_fail(why, "'%s' is not a key of the qrmi backends", token);
         }
         if( QPU_LIST_MAX_OPTIONS == entry->nb_options ) {
             return qpu_list_fail(why, "too many keys for one QPU, at '%s'", token);

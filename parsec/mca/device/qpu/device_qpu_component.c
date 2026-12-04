@@ -12,8 +12,10 @@
 #include "parsec/utils/output.h"
 #include "parsec/mca/device/device.h"
 #include "parsec/mca/device/qpu/device_qpu_internal.h"
+#include "parsec/mca/device/qpu/device_qpu_qiskit.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /**
  * The QPU component.
@@ -72,7 +74,8 @@ parsec_qpu_params_t parsec_qpu_params = {
     .bind_first_us          = 0,
     .circuits_kept          = 4096,
     .mock_first_delay       = NULL,
-    .mock_keep_circuits     = 0
+    .mock_keep_circuits     = 0,
+    .qrmi_threads           = 2
 };
 
 int parsec_qpu_output_stream = -1;
@@ -296,6 +299,14 @@ void parsec_qpu_register_params(void)
                                         "again. Preparing a circuit is one request, and may take the adapter the "
                                         "time of a transpilation",
                                         false, false, 60000, &parsec_qpu_params.adapter_timeout_ms);
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    (void)parsec_mca_param_reg_int_name("device_qpu", "qrmi_threads",
+                                        "qrmi backend: threads of Qiskit's transpiler (RAYON_NUM_THREADS) and "
+                                        "of QRMI's runtime (TOKIO_WORKER_THREADS), each set in parsec_init when the "
+                                        "list of QPUs names a qrmi backend, unless the environment sets it already. Both "
+                                        "libraries take as many threads as the node has cores otherwise",
+                                        false, false, 2, &parsec_qpu_params.qrmi_threads);
+#endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
 }
 
 static int device_qpu_component_register(void)
@@ -320,6 +331,19 @@ static int device_qpu_component_open(void)
         parsec_qpu_service_refuse("device_qpu_devices cannot be read");
         return MCA_ERROR;
     }
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    /* Qiskit's transpiler and QRMI's runtime size their thread pools from the
+     * environment. It is set here, in parsec_init and before the runtime
+     * starts its threads, as setenv() is not safe beside a getenv() of
+     * another thread; and only when a QPU of the list is a qrmi one. */
+    for( int q = 0; q < parsec_qpu_list_size(); q++ ) {
+        const char *name = parsec_qpu_list_backend(q);
+        if( (NULL != name) && ((0 == strcmp(name, "qrmi")) || (0 == strcmp(name, "qrmi_test"))) ) {
+            parsec_qpu_qk_threads(parsec_qpu_params.qrmi_threads);
+            break;
+        }
+    }
+#endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
     parsec_qpu_output_stream = parsec_device_output;
     if( parsec_qpu_params.verbose >= 0 ) {
         parsec_qpu_output_stream = parsec_output_open(NULL);
