@@ -542,6 +542,11 @@ parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
     nb_flows = (size_t)dtd_tc->super.nb_flows;
     flow_storage_size = nb_flows * sizeof(parsec_dtd_task_flow_t);
 
+    /* Sized once, for the communicator of the taskpool. A task class belongs to
+     * a single taskpool, and a taskpool to a single communicator: the
+     * communicator only changes (parsec_remote_dep_set_ctx) while the
+     * communication engine is off, and the taskpools that run on the new
+     * communicator are the ones added to the context after the change. */
     dtd_tc->rank_info_words = parsec_dtd_rank_info_words(dtd_tp->super.context->nb_nodes);
     dtd_tc->rank_sent_to_storage_offset = sizeof(parsec_dtd_task_t) + flow_storage_size;
     rank_sent_to_storage_size = nb_flows * (size_t)dtd_tc->rank_info_words * sizeof(uint32_t);
