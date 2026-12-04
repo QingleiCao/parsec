@@ -166,6 +166,31 @@ int __parsec_execute( parsec_execution_stream_t* es,
 
             parsec_data_copy_t* copy = task->data[i].data_in;
             if(parsec_mca_device_is_gpu(copy->device_index)) {
+                /* DTD hands a task the copy its predecessor wrote. When that
+                 * one ran on an accelerator and did not push the flow out, the
+                 * host copy is behind, and swapping it in below would run the
+                 * body on the old value. DTD leaves that transfer to the user
+                 * (PARSEC_PUSHOUT on the flow of the accelerator write), so the
+                 * program is missing one: say so instead of computing on the
+                 * old value (a Debug assert below, nothing at all in Release).
+                 * A host copy at the version of the copy is current, whatever
+                 * the coherency state, and is used as before. */
+                if( (PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type) &&
+                    (NULL != copy->original) && (NULL != copy->original->device_copies[0]) &&
+                    (copy->original->device_copies[0]->version != copy->version) ) {
+                    char task_str[MAX_TASK_STRLEN];
+                    parsec_device_module_t *holder = parsec_mca_device_get(copy->device_index);
+                    parsec_fatal("DTD task %s executes on the CPU and reads flow %s of data %p (key %llx), whose "
+                                 "version %u is on device %d (%s) while the host copy holds version %u: the task "
+                                 "that wrote it on that accelerator was inserted without PARSEC_PUSHOUT on this "
+                                 "data. Insert an accelerator write that a CPU task reads next with PARSEC_PUSHOUT "
+                                 "on that flow.",
+                                 parsec_task_snprintf(task_str, MAX_TASK_STRLEN, task),
+                                 task->task_class->in[i]->name, copy->original,
+                                 (unsigned long long)copy->original->key, copy->version,
+                                 (int)copy->device_index, (NULL == holder) ? "removed" : holder->name,
+                                 copy->original->device_copies[0]->version);
+                }
                 /* A copy whose device reclaimed its memory has nothing to read
                  * from, and the mirror it was emptied into is the only place its
                  * value survives. That mirror holds the version the copy still
