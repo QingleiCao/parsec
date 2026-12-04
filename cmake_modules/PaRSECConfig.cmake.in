@@ -122,9 +122,22 @@ endif(NOT TARGET PaRSEC::parsec)
 # Populate the variables
 
 set(PARSEC_PTGPP_FLAGS "$ENV{PTGPPFLAGS}" CACHE STRING "Flags to pass to the parsec-ptgpp executable")
-# A cross build installs no parsec-ptgpp. To compile JDF, target_ptg_sources
+# A cross build installs no parsec-ptgpp: PARSEC_PTGPP_EXECUTABLE is then
+# PARSEC_PTGPP_EXECUTABLE-NOTFOUND. To compile JDF, target_ptg_sources
 # (ParsecCompilePTG) needs the target PaRSEC::parsec-ptgpp.
+# The cache entry follows the install found here: a value derived from
+# another install (when the build moves to another PaRSEC_DIR) is
+# replaced, a value set by hand is kept.
 if(EXISTS "${PARSEC_BINARY_DIRS}/parsec-ptgpp")
-  set(PARSEC_PTGPP_EXECUTABLE ${PARSEC_BINARY_DIRS}/parsec-ptgpp CACHE STRING "Point to the parsec-ptgpp executable")
-endif(EXISTS "${PARSEC_BINARY_DIRS}/parsec-ptgpp")
+  set(_parsec_ptgpp "${PARSEC_BINARY_DIRS}/parsec-ptgpp")
+else()
+  set(_parsec_ptgpp "PARSEC_PTGPP_EXECUTABLE-NOTFOUND")
+endif()
+if((NOT DEFINED CACHE{PARSEC_PTGPP_EXECUTABLE}) OR
+   ("$CACHE{PARSEC_PTGPP_EXECUTABLE}" STREQUAL "$CACHE{_PARSEC_PTGPP_EXECUTABLE_DERIVED}"))
+  set(PARSEC_PTGPP_EXECUTABLE "${_parsec_ptgpp}" CACHE STRING "Point to the parsec-ptgpp executable" FORCE)
+endif()
+set(_PARSEC_PTGPP_EXECUTABLE_DERIVED "${_parsec_ptgpp}" CACHE INTERNAL
+    "The PARSEC_PTGPP_EXECUTABLE that PaRSECConfig.cmake derived from its install")
+unset(_parsec_ptgpp)
 set(PARSEC_LIBRARIES PaRSEC::parsec CACHE STRING "List of libraries suitable for use in target_link_libraries") # for compatibility with older (non-target based) clients
