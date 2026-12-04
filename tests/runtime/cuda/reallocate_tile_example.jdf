@@ -27,6 +27,9 @@ static int hicma_reallocate_tile_on_gpu(parsec_device_cuda_module_t *cuda_device
         return -1;
     }
 
+    /* The old buffer is freed first, to make room in the zone: on failure the
+     * copy is left without GPU memory, and the caller must not complete the
+     * task normally */
     old_ptr = active_copy->device_private;
     if( NULL != old_ptr ) {
         zone_free(cuda_device->super.memory, old_ptr);
@@ -107,35 +110,42 @@ BODY [type=CUDA]
     if( k == 0 ) {
         void *new_cpu_stage_ptr = NULL;
 
+        /*
+         * In this PaRSEC version, data transfer size follows original->span,
+         * so the span, the GPU buffer and the CPU staging buffer must grow
+         * together: every buffer is allocated first, and the new span is
+         * published only once they all exist. A failed allocation returns
+         * PARSEC_HOOK_RETURN_ERROR, which stops the run: returning DONE would
+         * release the successors, and the final write-back, with storage that
+         * does not match the span.
+         */
         target_bytes = grown_count * sizeof(double);
+        if( NULL != cpu_copy ) {
+            new_cpu_stage_ptr = malloc(target_bytes);
+            if( NULL == new_cpu_stage_ptr ) {
+                fprintf(stderr, "TASK(%d): CPU stage buffer reallocation failed\n", k);
+                return PARSEC_HOOK_RETURN_ERROR;
+            }
+        }
+        host_init = (double *)malloc(target_bytes);
+        if( NULL == host_init ) {
+            fprintf(stderr, "TASK(%d): host initialization buffer allocation failed\n", k);
+            free(new_cpu_stage_ptr);
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
+        /* Last, as it gives up the old GPU buffer first */
         if( 0 != hicma_reallocate_tile_on_gpu(cuda_device, active_copy, A_ptr, target_bytes, &new_A) ) {
-            *OUT = *OUT + 1;
             fprintf(stderr, "TASK(%d): GPU reallocation to %zu doubles failed\n", k, grown_count);
-            return PARSEC_HOOK_RETURN_DONE;
+            free(host_init);
+            free(new_cpu_stage_ptr);
+            return PARSEC_HOOK_RETURN_ERROR;
         }
         if( c_copy != active_copy ) {
             c_copy->device_private = new_A;
         }
-        /*
-         * In this PaRSEC version, data transfer size follows original->span.
-         * Update span after growth and provide a sufficiently large CPU staging
-         * buffer to keep subsequent D2H copies valid.
-         */
         c_copy->original->span = target_bytes;
         if( NULL != cpu_copy ) {
-            new_cpu_stage_ptr = malloc(target_bytes);
-            if( NULL == new_cpu_stage_ptr ) {
-                *OUT = *OUT + 1;
-                fprintf(stderr, "TASK(%d): CPU stage buffer reallocation failed\n", k);
-                return PARSEC_HOOK_RETURN_DONE;
-            }
             cpu_copy->device_private = new_cpu_stage_ptr;
-        }
-        host_init = (double *)malloc(target_bytes);
-        if( NULL == host_init ) {
-            *OUT = *OUT + 1;
-            fprintf(stderr, "TASK(%d): host initialization buffer allocation failed\n", k);
-            return PARSEC_HOOK_RETURN_DONE;
         }
         for(size_t i = 0; i < grown_count; i++) {
             host_init[i] = 1000.0;
