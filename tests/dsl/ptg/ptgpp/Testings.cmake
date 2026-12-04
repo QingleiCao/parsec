@@ -133,3 +133,8 @@ parsec_addtest_cmd(dsl/ptg/ptgpp/must_fail_too_many_local_vars
                     COMMAND ${CMAKE_COMMAND} --build . --target must_fail_too_many_local_vars ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/too_many_local_vars
                     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(dsl/ptg/ptgpp/must_fail_too_many_local_vars PROPERTIES WILL_FAIL TRUE)
+
+if(PARSEC_HAVE_CUDA)
+  # Skipped when no CUDA device is enabled
+  parsec_addtest_cmd(dsl/ptg/ptgpp/local_defs:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/ptg/ptgpp/local_defs_gpu --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 64)
+endif(PARSEC_HAVE_CUDA)

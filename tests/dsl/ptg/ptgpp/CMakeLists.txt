@@ -58,3 +58,10 @@ target_link_libraries(must_fail_too_many_out_deps PRIVATE tests_runtime_common)
 target_link_libraries(must_fail_too_many_read_flows PRIVATE tests_runtime_common)
 target_link_libraries(must_fail_too_many_write_flows PRIVATE tests_runtime_common)
 target_link_libraries(must_fail_too_many_local_vars PRIVATE tests_runtime_common)
+
+if(PARSEC_HAVE_CUDA)
+  # A CUDA body whose outputs read the local definitions of their dependency
+  parsec_addtest_executable(C local_defs_gpu)
+  target_link_libraries(local_defs_gpu PRIVATE tests_runtime_common)
+  target_ptg_sources(local_defs_gpu PRIVATE "local_defs_gpu.jdf")
+endif(PARSEC_HAVE_CUDA)
