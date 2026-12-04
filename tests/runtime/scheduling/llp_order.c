@@ -12,9 +12,12 @@
  * the ring. A task that returned PARSEC_HOOK_RETURN_AGAIN is rescheduled
  * with distance + 1, so it must not come back first.
  *
- * This test drives the llp module of the only execution stream directly:
- * it schedules rings of tasks of known priorities at known distances, then
- * selects every task back and checks the order.
+ * This test drives the llp module of an execution stream directly: it
+ * schedules rings of tasks of known priorities at known distances, then
+ * selects every task back and checks the order. It does so on two streams,
+ * each time as the thread of that stream: other threads may schedule on
+ * stream 0, so llp puts a merged queue back with care there, while it just
+ * stores it on the other streams, where only their own thread schedules.
  */
 #include "parsec.h"
 #include "parsec/parsec_internal.h"
@@ -74,7 +77,7 @@ static int run_case(parsec_execution_stream_t *es, const sched_case_t *tc)
 {
     parsec_task_t *tasks[MAX_TASKS], *task;
     char labels[MAX_TASKS], got[MAX_TASKS + 2];
-    int nb_tasks = 0, nb_got = 0, nb_left, i;
+    int nb_tasks = 0, nb_got = 0, nb_other = 0, nb_left, i;
     int32_t distance;
 
     for( const sched_step_t *step = tc->steps; NULL != step->labels; step++ ) {
@@ -105,6 +108,7 @@ static int run_case(parsec_execution_stream_t *es, const sched_case_t *tc)
                 break;
             }
         }
+        if( 0 != distance ) nb_other++;  /* not from the LIFO of es */
         nb_got++;
     }
     got[nb_got] = '\0';
@@ -129,35 +133,55 @@ static int run_case(parsec_execution_stream_t *es, const sched_case_t *tc)
     }
 
     if( 0 != strcmp(got, tc->expected) ) {
-        fprintf(stderr, "FAIL %s: selected \"%s\", expected \"%s\"\n",
-                tc->what, got, tc->expected);
+        fprintf(stderr, "FAIL stream %d: %s: selected \"%s\", expected \"%s\"\n",
+                es->th_id, tc->what, got, tc->expected);
         return 1;
     }
-    printf("ok   %s: \"%s\"\n", tc->what, got);
+    if( 0 != nb_other ) {
+        fprintf(stderr, "FAIL stream %d: %s: %d tasks came from the LIFO of another stream\n",
+                es->th_id, tc->what, nb_other);
+        return 1;
+    }
+    printf("ok   stream %d: %s: \"%s\"\n", es->th_id, tc->what, got);
     return 0;
 }
 
 int main(int argc, char *argv[])
 {
     parsec_context_t *parsec = NULL;
+    parsec_execution_stream_t *me;
+    parsec_vp_t *vp;
     const char *sched_name;
     int rc, failed = 0;
 
     /* this test is about llp, whatever the environment asks for */
     setenv("PARSEC_MCA_mca_sched", "llp", 1);
 
-    rc = parsec_tests_context_init(1, PARSEC_TEST_THREAD_SERIALIZED,
+    /* two streams: the context is never started, so the thread of the
+     * second one waits while this thread schedules and selects on both */
+    rc = parsec_tests_context_init(2, PARSEC_TEST_THREAD_SERIALIZED,
                                    &argc, &argv, &parsec, NULL, NULL);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
 
     sched_name = parsec_current_scheduler->component->base_version.mca_component_name;
+    me = parsec_my_execution_stream();
+    vp = me->virtual_process;
     if( 0 != strcmp(sched_name, "llp") ) {
         fprintf(stderr, "FAIL the selected scheduler is %s, not llp\n", sched_name);
         failed = 1;
+    } else if( vp->nb_cores < 2 ) {
+        fprintf(stderr, "FAIL the context has %d execution stream, not 2\n", vp->nb_cores);
+        failed = 1;
     } else {
-        for( size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++ ) {
-            failed += run_case(parsec_my_execution_stream(), &cases[c]);
+        for( int t = 0; t < 2; t++ ) {
+            /* the context is never started: this thread takes the place of
+             * the thread of the stream, which waits */
+            parsec_set_my_execution_stream(vp->execution_streams[t]);
+            for( size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++ ) {
+                failed += run_case(vp->execution_streams[t], &cases[c]);
+            }
         }
+        parsec_set_my_execution_stream(me);
     }
 
     rc = parsec_tests_context_fini(&parsec);
