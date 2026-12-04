@@ -35,6 +35,11 @@ static PARSEC_TLS_DECLARE(parsec_papi_sde_basic_counters_tls);
    because most operations do not modify the list and can be done in parallel */
 static parsec_list_t sde_threads;
 static parsec_atomic_rwlock_t sde_threads_lock = PARSEC_RWLOCK_UNLOCKED;
+/* Set by parsec_papi_sde_fini(), under sde_threads_lock, once sde_threads is
+ * gone and the counters of every thread are released. A thread that outlives
+ * it, such as the communication thread joined by parsec_comm_engine_fini(),
+ * still holds a pointer to its released counters in its TLS slot. */
+static int sde_finalized = 1;
 
 typedef struct {
     char                          *name;
@@ -76,6 +81,7 @@ void parsec_papi_sde_init(void)
     PARSEC_TLS_KEY_CREATE(parsec_papi_sde_basic_counters_tls);
     PARSEC_OBJ_CONSTRUCT(&sde_threads, parsec_list_t);
     parsec_atomic_rwlock_init( &sde_threads_lock );
+    sde_finalized = 0;
 
     for(cnt = PARSEC_PAPI_SDE_FIRST_BASIC_COUNTER; cnt <= PARSEC_PAPI_SDE_LAST_BASIC_COUNTER; cnt++) {
         if( hl_counters[cnt].basic ) {
@@ -145,6 +151,15 @@ void parsec_papi_sde_fini(void)
     }
     PARSEC_OBJ_DESTRUCT(&sde_threads);
     parsec_papi_sde_handle = NULL;
+    sde_finalized = 1;
+    /* The counters of the calling thread went with the list. Its slot outlives
+     * this call: with compiler TLS, PARSEC_TLS_KEY_CREATE() does nothing, and
+     * the thread that calls parsec_fini() usually calls the next parsec_init()
+     * too. Left set, the slot would make parsec_papi_sde_thread_init() keep
+     * the freed counters in the next context. */
+    PARSEC_TLS_SET_SPECIFIC(parsec_papi_sde_basic_counters_tls, NULL);
+    /* Threads that are still running take this lock on their way out. */
+    parsec_atomic_rwlock_wrunlock( &sde_threads_lock );
 }
 
 void parsec_papi_sde_thread_init(void)
@@ -162,6 +177,11 @@ void parsec_papi_sde_thread_init(void)
     memset(new_counters->counters, 0, sizeof(long long int) * PARSEC_PAPI_SDE_NB_BASIC_COUNTERS);
 
     parsec_atomic_rwlock_wrlock( &sde_threads_lock );
+    if( sde_finalized ) {
+        parsec_atomic_rwlock_wrunlock( &sde_threads_lock );
+        PARSEC_OBJ_RELEASE(new_counters);
+        return;
+    }
     PARSEC_TLS_SET_SPECIFIC(parsec_papi_sde_basic_counters_tls, new_counters);
     parsec_list_nolock_push_back( &sde_threads, &new_counters->super );
     parsec_atomic_rwlock_wrunlock( &sde_threads_lock );
@@ -176,8 +196,13 @@ void parsec_papi_sde_thread_fini(void)
         return;
     
     parsec_atomic_rwlock_wrlock( &sde_threads_lock );
-    parsec_list_nolock_remove(&sde_threads, &my_counters->super);
     PARSEC_TLS_SET_SPECIFIC(parsec_papi_sde_basic_counters_tls, NULL);
+    if( sde_finalized ) {
+        /* parsec_papi_sde_fini() already released these counters with the list */
+        parsec_atomic_rwlock_wrunlock( &sde_threads_lock );
+        return;
+    }
+    parsec_list_nolock_remove(&sde_threads, &my_counters->super);
     parsec_atomic_rwlock_wrunlock( &sde_threads_lock );
     PARSEC_OBJ_RELEASE(my_counters);
 }
@@ -188,7 +213,7 @@ void parsec_papi_sde_counter_set(parsec_papi_sde_hl_counters_t cnt, long long in
 
     parsec_atomic_rwlock_rdlock( &sde_threads_lock );
     tls_counters = PARSEC_TLS_GET_SPECIFIC(parsec_papi_sde_basic_counters_tls);
-    if( NULL == tls_counters ) {
+    if( sde_finalized || (NULL == tls_counters) ) {
         parsec_atomic_rwlock_rdunlock( &sde_threads_lock );
         return;
     }
@@ -202,7 +227,7 @@ void parsec_papi_sde_counter_add(parsec_papi_sde_hl_counters_t cnt, long long in
 
     parsec_atomic_rwlock_rdlock( &sde_threads_lock );
     tls_counters = PARSEC_TLS_GET_SPECIFIC(parsec_papi_sde_basic_counters_tls);
-    if( NULL == tls_counters ) {
+    if( sde_finalized || (NULL == tls_counters) ) {
         parsec_atomic_rwlock_rdunlock( &sde_threads_lock );
         return;
     }
@@ -216,6 +241,10 @@ static long long int parsec_papi_sde_base_counter_cb(void *arg)
     long long int sum = 0;
     
     parsec_atomic_rwlock_rdlock( &sde_threads_lock );
+    if( sde_finalized ) {
+        parsec_atomic_rwlock_rdunlock( &sde_threads_lock );
+        return 0;
+    }
     for(parsec_list_item_t *it = PARSEC_LIST_ITERATOR_FIRST(&sde_threads);
         it != PARSEC_LIST_ITERATOR_LAST(&sde_threads);
         it = PARSEC_LIST_ITERATOR_NEXT(it)) {
