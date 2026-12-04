@@ -81,11 +81,16 @@ typedef struct {
     parsec_mca_sched_local_queues_scheduler_object_t queues;
     int                 nb_foreign_queues;
     int                 next_foreign_queue;  /**< the one the next visit looks at */
+    int                 shared_streak;       /**< selections since the last one served by the own queue or a foreign one */
     parsec_hbbuffer_t **foreign_queues;      /**< nearest thread first */
     int owner[];  /* VP worker owning each hierarchical queue. */
 } lhq_scheduler_object_t;
 
 #define LHQ_SCHEDULER_OBJECT(es) ((lhq_scheduler_object_t*)(es)->scheduler_object)
+
+/* A thread that keeps finding tasks in the queues it shares with others looks
+ * at the queue of another thread once every this many selections. */
+#define LHQ_FOREIGN_PERIOD 16
 
 /**
  * List, for the thread at position t of vp, the queues of the other threads
@@ -253,6 +258,35 @@ static int flow_lhq_init(parsec_execution_stream_t* ces, struct parsec_barrier_t
     return PARSEC_SUCCESS;
 }
 
+/* Take a task from the queue of another thread. A visit looks at one of these
+ * queues, and moves to the next one only when it is empty, so that a thread
+ * with nothing to do does not keep reading the queues of all the others. The
+ * distance is that of the system queue, so a task that asks to be executed
+ * again goes back to a queue that every thread can reach. */
+static parsec_task_t*
+sched_lhq_select_foreign(parsec_execution_stream_t *es,
+                         int32_t* distance)
+{
+    lhq_scheduler_object_t *obj = LHQ_SCHEDULER_OBJECT(es);
+    parsec_task_t *task;
+    parsec_hbbuffer_t *queue;
+
+    obj->shared_streak = 0;
+    if( 0 == obj->nb_foreign_queues ) {
+        return NULL;
+    }
+    queue = obj->foreign_queues[obj->next_foreign_queue];
+    task = (parsec_task_t*)parsec_hbbuffer_pop_best(queue, parsec_execution_context_priority_comparator);
+    if( NULL != task ) {
+        PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "LQ\t: %d:%d found task %p in the queue %p of another thread",
+                             es->virtual_process->vp_id, es->th_id, task, queue);
+        *distance = 1 + obj->queues.nb_hierarch_queues;
+        return task;
+    }
+    obj->next_foreign_queue = (obj->next_foreign_queue + 1) % obj->nb_foreign_queues;
+    return NULL;
+}
+
 static parsec_task_t*
 sched_lhq_select(parsec_execution_stream_t *es,
                  int32_t* distance)
@@ -263,8 +297,19 @@ sched_lhq_select(parsec_execution_stream_t *es,
     task = (parsec_task_t*)parsec_hbbuffer_pop_best(PARSEC_MCA_SCHED_LOCAL_QUEUES_OBJECT(es)->task_queue,
                                                     parsec_execution_context_priority_comparator);
     if( NULL != task ) {
+        LHQ_SCHEDULER_OBJECT(es)->shared_streak = 0;
         *distance = 0;
         return task;
+    }
+    /* The queues this thread shares need not ever run dry: a task that keeps
+     * returning PARSEC_HOOK_RETURN_AGAIN goes back to them each time. Looking
+     * at the queues of the others only once they are empty would then leave
+     * the tasks of a thread that stopped selecting where they are for good. */
+    if( ++LHQ_SCHEDULER_OBJECT(es)->shared_streak >= LHQ_FOREIGN_PERIOD ) {
+        task = sched_lhq_select_foreign(es, distance);
+        if( NULL != task ) {
+            return task;
+        }
     }
     for(i = 0; i <  PARSEC_MCA_SCHED_LOCAL_QUEUES_OBJECT(es)->nb_hierarch_queues; i++ ) {
         task = (parsec_task_t*)parsec_hbbuffer_pop_best(PARSEC_MCA_SCHED_LOCAL_QUEUES_OBJECT(es)->hierarch_queues[i],
@@ -286,25 +331,8 @@ sched_lhq_select(parsec_execution_stream_t *es,
     }
 
     /* Nothing is left in the queues this thread shares: take a task from the
-     * queues of another thread, which may have stopped selecting. A visit
-     * looks at one of them, and moves to the next one only when it is empty,
-     * so that a thread with nothing to do does not keep reading the queues of
-     * all the others. The distance is that of the system queue, so a task
-     * that asks to be executed again goes back to a queue that every thread
-     * can reach. */
-    lhq_scheduler_object_t *obj = LHQ_SCHEDULER_OBJECT(es);
-    if( 0 < obj->nb_foreign_queues ) {
-        parsec_hbbuffer_t *queue = obj->foreign_queues[obj->next_foreign_queue];
-        task = (parsec_task_t*)parsec_hbbuffer_pop_best(queue, parsec_execution_context_priority_comparator);
-        if( NULL != task ) {
-            PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "LQ\t: %d:%d found task %p in the queue %p of another thread",
-                                 es->virtual_process->vp_id, es->th_id, task, queue);
-            *distance = 1 + obj->queues.nb_hierarch_queues;
-            return task;
-        }
-        obj->next_foreign_queue = (obj->next_foreign_queue + 1) % obj->nb_foreign_queues;
-    }
-    return NULL;
+     * queues of another thread, which may have stopped selecting. */
+    return sched_lhq_select_foreign(es, distance);
 }
 
 static int sched_lhq_schedule(parsec_execution_stream_t* es,

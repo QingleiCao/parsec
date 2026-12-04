@@ -66,6 +66,9 @@ foreach(_sched ${MCA_sched})
   endif()
   parsec_addtest_cmd(dsl/dtd/wait_in_task:${_sched} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_wait_in_task
                      --mca mca_sched ${_sched} --mca runtime_num_cores 2)
+  # The same, with a task that keeps returning AGAIN in the queues the threads share.
+  parsec_addtest_cmd(dsl/dtd/wait_in_task:again:${_sched} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_wait_in_task
+                     --mca mca_sched ${_sched} --mca runtime_num_cores 2 again)
 endforeach()
 parsec_addtest_cmd(dsl/dtd/new_tile:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_tile --mca device_cuda_enabled 0)
 parsec_addtest_cmd(dsl/dtd/new_copy:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_copy --mca device_cuda_enabled 0)
