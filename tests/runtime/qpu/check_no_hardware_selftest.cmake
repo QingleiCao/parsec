@@ -53,6 +53,11 @@ a_definition(good accepted [=[
   qpu_addtest(h ${MPIEXEC_EXECUTABLE} --machinefile hosts -n 2 runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1)
   qpu_addtest(i runtime/qpu/qpu_qrmi_test -- --mca device_qpu_devices "qrmi_test resource=fake target=t.json|mock")
   qpu_addtest(j runtime/qpu/qpu_chain -- --mca device_qpu_backend qrmi_test)
+  # device_qpu_allow_hardware is 1 in no test: a comment is no setting.
+  set_tests_properties(j PROPERTIES ENVIRONMENT "PARSEC_MCA_device_qpu_allow_hardware=0")
+  qpu_addtest(k runtime/qpu/qpu_chain -- --mca;device_qpu_allow_hardware;0)
+  qpu_addtest(l ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_test
+              -L runtime/qpu/qpu_adapter_loopback -d runtime/qpu)
 ]=])
 # ... and a test program that gives qrmi_test its calls, which are not QRMI's.
 a_source(good qpu_qrmi_test.c [=[
@@ -60,10 +65,52 @@ a_source(good qpu_qrmi_test.c [=[
 static int fake_qrmi_start(void *handle, const char *input, char **task_id) { return 0; }
 int main(void) { parsec_qpu_qrmi_test_calls(NULL); return 0; }
 ]=])
-# The first lock.
+# The first lock, and the values that strtol(.., 0) reads as set.
 a_definition(allow_hardware refused [=[
   qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware 1)
 ]=])
+a_definition(allow_hardware_in_hexadecimal refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware 0x1)
+]=] "a test may give it 0")
+a_definition(allow_hardware_in_octal refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware 01)
+]=] "a test may give it 0")
+a_definition(allow_hardware_with_a_plus refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware +1)
+]=] "a test may give it 0")
+a_definition(allow_hardware_negative refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware -1)
+]=] "a test may give it 0")
+a_definition(allow_hardware_in_a_variable refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware ${_allow})
+]=] "a test may give it 0")
+a_definition(allow_hardware_on_the_next_line refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_allow_hardware
+              1)
+]=] "a test may give it 0")
+a_definition(allow_hardware_in_a_list refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca;device_qpu_allow_hardware;1)
+]=] "a test may give it 0")
+a_definition(allow_hardware_in_the_environment refused [=[
+  set_tests_properties(a PROPERTIES ENVIRONMENT "PARSEC_MCA_device_qpu_allow_hardware=0x1")
+]=] "a test may give it 0")
+# The program that qpu_adapter_test starts: the loopback of the tests only.
+a_definition(adapter_test_with_another_program refused [=[
+  qpu_addtest(a ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_test
+              -L /opt/vendor/bin/vendor_gateway -d runtime/qpu)
+]=] "where it may start the loopback")
+a_definition(adapter_test_with_a_quoted_program refused [=[
+  qpu_addtest(a runtime/qpu/qpu_adapter_test "-L" "/opt/vendor/bin/vendor_gateway")
+]=] "where it may start the loopback")
+a_definition(adapter_test_with_its_program_in_a_variable refused [=[
+  qpu_addtest(a runtime/qpu/qpu_adapter_test -L ${_gateway} -d runtime/qpu)
+]=] "where it may start the loopback")
+a_definition(adapter_test_given_a_second_program refused [=[
+  qpu_addtest(a runtime/qpu/qpu_adapter_test -L runtime/qpu/qpu_adapter_loopback -d runtime/qpu -L /usr/bin/gateway)
+]=] "where it may start the loopback")
+a_definition(adapter_test_without_its_program refused [=[
+  qpu_addtest(a runtime/qpu/qpu_adapter_test -d runtime/qpu)
+]=] "without -L")
 # The second lock.
 a_definition(backend_in_a_list refused [=[
   qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_devices "mock|qrmi resource=somewhere")

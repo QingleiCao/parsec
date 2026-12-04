@@ -34,11 +34,21 @@ list(REMOVE_DUPLICATES _test_definitions)
 set(_offenders)
 set(_nb_lists 0)
 foreach(_file ${_test_definitions})
-  file(STRINGS "${_file}" _lines REGEX "allow_hardware")
-  foreach(_line ${_lines})
-    # device_qpu_allow_hardware followed, after a space or an equal sign, by a non-zero value
-    if(_line MATCHES "allow_hardware[ =\"]+[1-9]")
-      list(APPEND _offenders "${_file}: ${_line}")
+  # The first lock. PaRSEC reads device_qpu_allow_hardware with strtol(.., 0),
+  # so 1, 0x1, 01, +1 and -1 all set it: a definition may give it 0, written
+  # as 0, and nothing else, and a value it does not write after the name (in
+  # a variable, say) is one this script cannot read. The file is read as one
+  # text, its comment lines taken out and its list separators and brackets
+  # made blanks, so that the value is found wherever CMake would take it.
+  file(READ "${_file}" _text)
+  string(REGEX REPLACE "(^|\n)[ \t]*#[^\n]*" "\\1" _text "${_text}")
+  string(REPLACE ";" " " _text "${_text}")
+  string(REGEX REPLACE "[][]" " " _text "${_text}")
+  string(REGEX MATCHALL "allow_hardware[ \t\r\n=\"]*[^ \t\r\n=\")]*" _settings "${_text}")
+  foreach(_setting ${_settings})
+    string(REGEX REPLACE "^allow_hardware[ \t\r\n=\"]*" "" _value "${_setting}")
+    if(NOT _value STREQUAL "0")
+      list(APPEND _offenders "${_file}: device_qpu_allow_hardware given '${_value}' (a test may give it 0, written as 0, and nothing else)")
     endif()
   endforeach()
 
@@ -187,6 +197,24 @@ foreach(_file ${_test_definitions})
        NOT _one STREQUAL "\${PROJECT_SOURCE_DIR}/tools/qpu/parsec_qpu_adapter_cudaq.py")
       list(APPEND _offenders "${_file}: ${_one} (an adapter program other than the two of tools/qpu)")
     endif()
+  endforeach()
+  # qpu_adapter_test starts beside itself the program it is given with -L:
+  # it may be given the loopback of the tests, and no other. Each
+  # qpu_adapter_test of a file is read up to the end of its command, and
+  # every -L there is looked at. One with no -L is refused too: it cannot
+  # run without one, so its program is somewhere this script does not see.
+  string(REGEX MATCHALL "qpu_adapter_test[^)]*" _found "${_plain}")
+  foreach(_one ${_found})
+    string(REGEX MATCHALL " -L *[^ )]*" _programs "${_one}")
+    if(NOT _programs)
+      list(APPEND _offenders "${_file}: ${_one} (qpu_adapter_test without -L and the loopback of the tests)")
+    endif()
+    foreach(_program ${_programs})
+      string(REGEX REPLACE "^ -L *" "" _program "${_program}")
+      if(NOT _program STREQUAL "runtime/qpu/qpu_adapter_loopback")
+        list(APPEND _offenders "${_file}: ${_one} (qpu_adapter_test given -L '${_program}', where it may start the loopback of the tests only)")
+      endif()
+    endforeach()
   endforeach()
 endforeach()
 
