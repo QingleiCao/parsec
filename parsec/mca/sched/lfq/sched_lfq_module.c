@@ -78,7 +78,11 @@ static parsec_list_t* sched_lfq_refill_new(void)
     size_t size = (sizeof(parsec_list_t) + SCHED_LFQ_CACHE_LINE - 1) & ~((size_t)SCHED_LFQ_CACHE_LINE - 1);
     void *list = NULL;
     int rc = posix_memalign(&list, SCHED_LFQ_CACHE_LINE, size);
-    assert( (0 == rc) && (NULL != list) ); (void)rc;
+    /* flow_init cannot report an error: its result is not checked, and the
+     * other threads wait for this one in a barrier */
+    if( 0 != rc ) {
+        parsec_fatal("lfq: cannot allocate the refill list of a thread (%s)", strerror(rc));
+    }
     PARSEC_OBJ_CONSTRUCT(list, parsec_list_t);
     return (parsec_list_t*)list;
 }
