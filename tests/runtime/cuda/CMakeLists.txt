@@ -77,6 +77,10 @@ if(PARSEC_HAVE_CUDA)
   target_include_directories(gpu_body_error PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   target_ptg_sources(gpu_body_error PRIVATE "gpu_body_error.jdf")
 
+  # DTD tasks on two GPUs reading what the other one wrote (issue #878)
+  parsec_addtest_executable(C dtd_multi_gpu_read SOURCES dtd_multi_gpu_read.c)
+  target_link_libraries(dtd_multi_gpu_read PRIVATE tests_common tests_runtime_common)
+  target_include_directories(dtd_multi_gpu_read PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   # Testing for communications to and from GPU
   parsec_addtest_executable(C cuda_rtt SOURCES rtt_main.c)
   target_include_directories(cuda_rtt PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
