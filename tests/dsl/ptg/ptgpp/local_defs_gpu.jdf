@@ -29,13 +29,23 @@ extern "C" %{
  *  - (3) C goes through a range of one index and a guard with two calls, to
  *        DEV(j), which has a CUDA body, for the first half of the indices,
  *        and to HOST_C(j), which does not, for the second half.
- * The body fills each tile on the device with a byte of its own, and the
- * tasks on the host check what they read. Every task must run once.
+ * TILE(j) and NAMED(j) have only a CUDA body too, and write their tile of
+ * descT back to the data collection:
+ *  - (4) TILE(j) through a range;
+ *  - (5) NAMED(j) through a named value read by inline C.
+ * Nothing else brings these tiles back to the host: the runtime looks for
+ * the successors that need the data on the host, not for the data
+ * collections.
+ * The bodies fill each tile on the device with a byte of their own. The tasks
+ * on the host check what they read, and the main program checks the tiles of
+ * descT. Every task must run once.
  */
 
 #define FILL_A(j) (0x10 + (j))
 #define FILL_B(j) (0x40 + (j))
 #define FILL_C(j) (0x80 + (j))
+#define FILL_T(j) (0xa0 + (j))
+#define FILL_N(j) (0xc0 + (j))
 
 static int32_t *reached;    /* how many times each task ran in this process, see the SLOT_ macros */
 static int32_t nb_errors = 0;
@@ -43,7 +53,9 @@ static int32_t nb_errors = 0;
 #define SLOT_SRC(NT, j)    (j)
 #define SLOT_HOST(NT, k)   ((NT) + (k))
 #define SLOT_C(NT, t)      (2*(NT) + (t))   /* DEV(t) or HOST_C(t) */
-#define NB_SLOTS(NT)       (3*(NT))
+#define SLOT_TILE(NT, j)   (3*(NT) + (j))
+#define SLOT_NAMED(NT, j)  (4*(NT) + (j))
+#define NB_SLOTS(NT)       (5*(NT))
 
 static void check(const char *what, int idx, const char *flow, const void *data, int byte)
 {
@@ -61,6 +73,7 @@ static void check(const char *what, int idx, const char *flow, const void *data,
 %}
 
 descA      [type = "parsec_matrix_block_cyclic_t*"]
+descT      [type = "parsec_matrix_block_cyclic_t*"]
 NT         [type = int]
 
 SRC(j)
@@ -125,6 +138,38 @@ BODY
   (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_C(NT, t)]);
 END
 
+TILE(j)
+  j = 0 .. NT-1
+: descT(j, 0)
+
+  /* (4) */
+  RW T <- descT(j, 0)
+       -> [ b = 0 .. NT-1 ] b == j ? descT(b, 0)
+
+BODY [type=CUDA]
+{
+    cudaError_t err = cudaMemsetAsync(T, FILL_T(j), sizeof(int32_t), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR( "cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;} );
+    (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_TILE(NT, j)]);
+}
+END
+
+NAMED(j)
+  j = 0 .. NT-1
+: descT(NT+j, 0)
+
+  /* (5) */
+  RW T <- descT(NT+j, 0)
+       -> [ c = NT+j ] %{ return c == NT+j; %} ? descT(c, 0)
+
+BODY [type=CUDA]
+{
+    cudaError_t err = cudaMemsetAsync(T, FILL_N(j), sizeof(int32_t), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR( "cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;} );
+    (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_NAMED(NT, j)]);
+}
+END
+
 extern "C" %{
 
 #define TASKS_PER_PROCESS 8
@@ -133,7 +178,7 @@ int main(int argc, char *argv[])
 {
     parsec_context_t *parsec;
     parsec_local_defs_gpu_taskpool_t *tp;
-    parsec_matrix_block_cyclic_t descA;
+    parsec_matrix_block_cyclic_t descA, descT;
     int32_t *total, errors = 0;
     int rc, rank, world, NT, ret = 0;
 
@@ -166,11 +211,26 @@ int main(int argc, char *argv[])
     memset(descA.mat, 0, descA.super.nb_local_tiles * descA.super.bsiz *
                          parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
     parsec_data_collection_set_key(&descA.super.super, "A");
+    parsec_matrix_block_cyclic_init(&descT, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE,
+                                    rank,
+                                    1, 1,         /* Tile size */
+                                    2 * NT, 1,    /* Global matrix size */
+                                    0, 0,         /* Starting point in the global matrix */
+                                    2 * NT, 1,    /* Submatrix size */
+                                    world, 1,     /* process grid */
+                                    1, 1,         /* k-cyclicity */
+                                    0, 0);
+    descT.mat = parsec_data_allocate(descT.super.nb_local_tiles *
+                                     descT.super.bsiz *
+                                     parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
+    memset(descT.mat, 0, descT.super.nb_local_tiles * descT.super.bsiz *
+                         parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
+    parsec_data_collection_set_key(&descT.super.super, "T");
 
     reached = (int32_t*)calloc(NB_SLOTS(NT), sizeof(int32_t));
     total   = (int32_t*)calloc(NB_SLOTS(NT), sizeof(int32_t));
 
-    tp = parsec_local_defs_gpu_new(&descA, NT);
+    tp = parsec_local_defs_gpu_new(&descA, &descT, NT);
     parsec_arena_datatype_set_type(&tp->arenas_datatypes[PARSEC_local_defs_gpu_DEFAULT_ADT_IDX],
                                    sizeof(int32_t), PARSEC_ARENA_ALIGNMENT_SSE,
                                    parsec_datatype_int32_t);
@@ -181,6 +241,16 @@ int main(int argc, char *argv[])
     PARSEC_CHECK_ERROR(rc, "parsec_context_start");
     rc = parsec_context_wait(parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    /* The tiles of descT that TILE and NAMED wrote back */
+    for(int m = 0; m < 2 * NT; m++) {
+        parsec_data_t *tile;
+        if( (int)descT.super.super.rank_of(&descT.super.super, m, 0) != rank ) continue;
+        tile = descT.super.super.data_of(&descT.super.super, m, 0);
+        check((m < NT) ? "descT of TILE" : "descT of NAMED", m % NT, "T",
+              parsec_data_copy_get_ptr(parsec_data_get_copy(tile, 0)),
+              (m < NT) ? FILL_T(m) : FILL_N(m - NT));
+    }
 
     rc = parsec_tests_allreduce(parsec, reached, total, NB_SLOTS(NT),
                                 parsec_datatype_int32_t, PARSEC_TESTS_REDUCE_SUM);
@@ -195,7 +265,8 @@ int main(int argc, char *argv[])
         for(int i = 0; i < NB_SLOTS(NT); i++) {
             if( 1 != total[i] ) {
                 fprintf(stderr, "%s(%d) ran %d time(s) instead of once\n",
-                        (i < NT) ? "SRC" : (i < 2*NT) ? "HOST" : (i < 2*NT + NT/2) ? "DEV" : "HOST_C",
+                        (i < NT) ? "SRC" : (i < 2*NT) ? "HOST" : (i < 2*NT + NT/2) ? "DEV" :
+                        (i < 3*NT) ? "HOST_C" : (i < 4*NT) ? "TILE" : "NAMED",
                         i % NT, (int)total[i]);
                 ret = 1;
             }
@@ -205,7 +276,7 @@ int main(int argc, char *argv[])
             ret = 1;
         }
         if( 0 == ret ) {
-            printf("The %d tasks ran once, and the host read what the CUDA body wrote\n",
+            printf("The %d tasks ran once, and the host read what the CUDA bodies wrote\n",
                    NB_SLOTS(NT));
         }
     }
@@ -216,6 +287,8 @@ int main(int argc, char *argv[])
     free(total);
     parsec_data_free(descA.mat);
     parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
+    parsec_data_free(descT.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descT);
 
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
