@@ -2948,15 +2948,16 @@ int parsec_qpu_service_stats_of(int qpu, parsec_qpu_stats_t *stats)
  * body writes. */
 static inline void qpu_host_copy_written(parsec_data_copy_t *copy, uint8_t access)
 {
-#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT)
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
     /* An accelerator may hold another copy of the same data: it is not the
-     * one to read any more. */
+     * one to read any more. (The accelerators of the code that jdf2c
+     * generates before a CPU body.) */
     if( NULL != copy->original ) {
         (void)parsec_data_transfer_ownership_to_copy(copy->original, 0, access);
     }
 #else
     (void)access;
-#endif  /* defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) */
+#endif  /* accelerator support */
     copy->version++;
 }
 
