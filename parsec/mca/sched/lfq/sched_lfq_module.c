@@ -36,6 +36,7 @@ sched_lfq_select(parsec_execution_stream_t *es,
                  int32_t* distance);
 static void sched_lfq_remove(parsec_context_t* master);
 static int flow_lfq_init(parsec_execution_stream_t* es, struct parsec_barrier_t* barrier);
+static void sched_lfq_flush(parsec_execution_stream_t* es);
 
 const parsec_sched_module_t parsec_sched_lfq_module = {
     &parsec_sched_lfq_component,
@@ -45,7 +46,8 @@ const parsec_sched_module_t parsec_sched_lfq_module = {
         sched_lfq_schedule,
         sched_lfq_select,
         NULL,
-        sched_lfq_remove
+        sched_lfq_remove,
+        sched_lfq_flush
     }
 };
 
@@ -348,6 +350,27 @@ sched_lfq_select(parsec_execution_stream_t *es,
         }
     }
     return NULL;
+}
+
+/* The thread of es stops selecting tasks for a long time (it starts to manage
+ * a device): the tasks of its refill list go back to the front of the system
+ * queue, which they left before the tasks that are in it now. Left in the list
+ * they would wait until the system queue is empty or another thread takes the
+ * list over, while tasks made ready after them run first. They are still
+ * counted with the system queue, so the PAPI SDE balance does not change. */
+static void sched_lfq_flush(parsec_execution_stream_t* es)
+{
+    sched_lfq_object_t *lfq = SCHED_LFQ_OBJECT(es);
+    parsec_list_item_t *ring;
+
+    if( (NULL == lfq) || parsec_list_nolock_is_empty(lfq->refill) )
+        return;
+    ring = parsec_list_unchain(lfq->refill);
+    if( NULL != ring ) {
+        PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "LQ\t: %d:%d hands back its refill list to the system queue %p",
+                es->virtual_process->vp_id, es->th_id, lfq->super.system_queue);
+        parsec_dequeue_chain_front(lfq->super.system_queue, ring);
+    }
 }
 
 static int sched_lfq_schedule(parsec_execution_stream_t* es,
