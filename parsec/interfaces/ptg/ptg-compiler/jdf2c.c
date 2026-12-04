@@ -3507,7 +3507,8 @@ static  void jdf_generate_deps_key_functions(const jdf_t *jdf, const jdf_functio
  * Set the minimum and the range of each parameter of a task class, as
  * make_key uses them, once internal_init has found the bounds, and check
  * that they fit: each range in an int, and their product in a parsec_key_t
- * (past 2^64 make_key gives one key to different tasks). The width
+ * (past UINTPTR_MAX, 2^64 - 1 on 64-bit targets, make_key gives one key to
+ * different tasks, as it returns its 64-bit sum as a uintptr_t). The width
  * max - min + 1 is computed in 64 bits, as it can pass INT_MAX. A parameter
  * that took no value on this rank (max < min, as the bounds start) means
  * the class has no task here: its range is set to 0, and the class makes no
@@ -3541,7 +3542,7 @@ static void jdf_generate_make_key_ranges(const jdf_function_entry_t *f, const jd
                     "        __parsec_tp->%s_%s_range = 0;\n"
                     "      } else {\n"
                     "        __parsec_tp->%s_%s_range = (int)__parsec_width;\n"
-                    "        if( __parsec_keys > UINT64_MAX / (uint64_t)__parsec_width ) __parsec_overflow = 1;\n"
+                    "        if( __parsec_keys > (uint64_t)UINTPTR_MAX / (uint64_t)__parsec_width ) __parsec_overflow = 1;\n"
                     "        else __parsec_keys *= (uint64_t)__parsec_width;\n"
                     "      }\n"
                     "    }\n",
