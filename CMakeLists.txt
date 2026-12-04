@@ -1318,7 +1318,10 @@ mark_as_advanced(PARSEC_C_INCLUDES)
 # Tell the users of the installed package, in parsec_options.h (installed as
 # parsec_config.h) and PaRSECConfig.cmake, whether the library holds the matrix
 # operations written in JDF, which a cross build without a native parsec-ptgpp
-# leaves out.
+# leaves out. It is not whether the install can compile JDF: a cross build
+# that imports a native parsec-ptgpp holds the operations, but cannot export
+# an imported target, so its install has no PaRSEC::parsec-ptgpp (see
+# parsec/interfaces/ptg/ptg-compiler/CMakeLists.txt).
 if(TARGET parsec-ptgpp)
   set(PARSEC_HAVE_PTGPP ON)
 else(TARGET parsec-ptgpp)

@@ -111,6 +111,9 @@ if(@PARSEC_HAVE_PTGPP@)
   # The library holds the matrix operations written in JDF (parsec_apply,
   # parsec_reduce_col/row, parsec_redistribute), as PARSEC_HAVE_PTGPP in
   # parsec_config.h says. A cross build without a native parsec-ptgpp does not.
+  # It does not say that this install can compile JDF: a cross build that
+  # imports a native parsec-ptgpp sets it, but exports no target
+  # PaRSEC::parsec-ptgpp. To compile JDF, check for that target.
   set(PARSEC_HAVE_PTGPP TRUE)
 endif(@PARSEC_HAVE_PTGPP@)
 
