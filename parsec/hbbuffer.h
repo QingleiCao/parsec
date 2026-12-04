@@ -107,6 +107,33 @@ parsec_list_item_t*
 parsec_hbbuffer_pop_best(parsec_hbbuffer_t *b, off_t priority_offset);
 
 /**
+ * Access to the priority of an element that parsec_hbbuffer_pop_best() may
+ * read without owning it, as int at byte offset off of the element (see
+ * COMPARISON_VAL). The scan reads it while the owner of the element may be
+ * writing it: both sides must use single atomic accesses for this not to be
+ * a data race. No ordering is needed (relaxed): the value only steers the
+ * choice of an element, and the CAS that takes the element orders the
+ * rest. These are plain loads and stores on x86 and aarch64.
+ *
+ * The scan always reads with PARSEC_HBBUFFER_LOAD_PRIORITY. An element whose
+ * priority can change while a scanner may read it, such as a task heap of
+ * ltq whose storage is recycled, must write it with
+ * PARSEC_HBBUFFER_STORE_PRIORITY.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+#define PARSEC_HBBUFFER_LOAD_PRIORITY(elt, off)                         \
+    __atomic_load_n((int*)((uintptr_t)(elt) + (off)), __ATOMIC_RELAXED)
+#define PARSEC_HBBUFFER_STORE_PRIORITY(ptr, value)                      \
+    __atomic_store_n((int*)(ptr), (int)(value), __ATOMIC_RELAXED)
+#else
+/* volatile accesses are single accesses on the toolchains that lack the builtins */
+#define PARSEC_HBBUFFER_LOAD_PRIORITY(elt, off)                         \
+    (*(volatile int*)((uintptr_t)(elt) + (off)))
+#define PARSEC_HBBUFFER_STORE_PRIORITY(ptr, value)                      \
+    (*(volatile int*)(ptr) = (int)(value))
+#endif
+
+/**
  * @brief Returns (approximately) how many items are in the bounded buffer
  *
  * @details This iterates over the bounded buffer, and counts the number of

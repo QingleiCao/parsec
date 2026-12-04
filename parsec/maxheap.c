@@ -12,10 +12,18 @@
 #include "parsec/utils/debug.h"
 #include "parsec/sys/atomic.h"
 #include "parsec/maxheap.h"
+#include "parsec/hbbuffer.h"
 
 #include <stdlib.h>
 #include <stddef.h>
 #include <stdint.h>
+
+/* A scanner of a bounded buffer may read the priority of a heap it does not
+ * own while this is written, see parsec_task_heap_t. */
+static inline void heap_set_priority(parsec_task_heap_t *heap, unsigned int priority)
+{
+    PARSEC_HBBUFFER_STORE_PRIORITY(&heap->priority, priority);
+}
 
 /* list_prev = left child, list_next = right child (same as parsec_heap.c) */
 #define HLEFT(item)  ((parsec_list_item_t *)(item)->list_prev)
@@ -44,7 +52,7 @@ parsec_task_heap_t* heap_create(parsec_thread_mempool_t *mempool)
     parsec_task_heap_t *h = (parsec_task_heap_t*)parsec_thread_mempool_allocate(mempool);
     h->list_item.list_next = (parsec_list_item_t*)h;
     h->list_item.list_prev = (parsec_list_item_t*)h;
-    h->priority = 0;
+    heap_set_priority(h, 0);
     /* parsec_task_t has no spare field to stamp a FIFO sequence into, so
      * priority ties are broken arbitrarily here, as before this heap was
      * backed by the shared parsec_heap engine. */
@@ -67,7 +75,7 @@ void heap_insert(parsec_task_heap_t *heap, parsec_task_t *elem)
     assert(heap != NULL);
     assert(elem != NULL);
     parsec_heap_push(&heap->heap, &elem->super);
-    heap->priority = (unsigned int)COMPARISON_VAL(heap->heap.top, heap->heap.comp_offset);
+    heap_set_priority(heap, (unsigned int)COMPARISON_VAL(heap->heap.top, heap->heap.comp_offset));
 
 #if defined(PARSEC_DEBUG_NOISIER)
     char tmp[MAX_TASK_STRLEN];
@@ -91,7 +99,7 @@ parsec_task_t* heap_remove(parsec_task_heap_t **heap_ptr)
     if (parsec_heap_is_empty(&heap->heap)) {
         heap_destroy(heap_ptr);
     } else {
-        heap->priority = (unsigned int)COMPARISON_VAL(heap->heap.top, heap->heap.comp_offset);
+        heap_set_priority(heap, (unsigned int)COMPARISON_VAL(heap->heap.top, heap->heap.comp_offset));
         /* Restore singleton list links so the wrapper can be re-inserted into a scheduler list */
         heap->list_item.list_prev = (parsec_list_item_t*)*heap_ptr;
         heap->list_item.list_next = (parsec_list_item_t*)*heap_ptr;
@@ -141,7 +149,7 @@ heap_split_and_steal(parsec_task_heap_t **heap_ptr,
         parsec_list_item_t *left = HLEFT(h->top);
         h->top = left;
         h->size = 1;
-        heap->priority = (unsigned int)COMPARISON_VAL(left, h->comp_offset);
+        heap_set_priority(heap, (unsigned int)COMPARISON_VAL(left, h->comp_offset));
         heap->list_item.list_prev = (parsec_list_item_t*)*heap_ptr;
         heap->list_item.list_next = (parsec_list_item_t*)*heap_ptr;
         goto prepare_for_return;
@@ -160,10 +168,10 @@ heap_split_and_steal(parsec_task_heap_t **heap_ptr,
         parsec_list_item_t *right_top = HRIGHT(h->top);
 
         (*new_heap_ptr)->heap.top = left_top;
-        (*new_heap_ptr)->priority = (unsigned int)COMPARISON_VAL(left_top, h->comp_offset);
+        heap_set_priority(*new_heap_ptr, (unsigned int)COMPARISON_VAL(left_top, h->comp_offset));
 
         h->top = right_top;
-        heap->priority = (unsigned int)COMPARISON_VAL(right_top, h->comp_offset);
+        heap_set_priority(heap, (unsigned int)COMPARISON_VAL(right_top, h->comp_offset));
 
         if (twoBit & size) { /* last node is in the right subtree */
             h->size = ~highBit & size;

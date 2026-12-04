@@ -238,7 +238,7 @@ parsec_hbbuffer_pop_best(parsec_hbbuffer_t *b, off_t priority_offset)
 {
     unsigned int idx;
     parsec_list_item_t *best_elt = NULL;
-    int best_idx = -1;
+    int best_idx = -1, best_priority = 0, priority;
     parsec_list_item_t *candidate;
 
     do {
@@ -266,10 +266,16 @@ parsec_hbbuffer_pop_best(parsec_hbbuffer_t *b, off_t priority_offset)
              * their storage comes from memory pools that are only destructed
              * when the scheduler is removed, so the read always finds valid
              * memory (see the description of this function in hbbuffer.h).
+             *
+             * The owner of candidate may be writing its priority: read it
+             * once, with a single atomic access (see
+             * PARSEC_HBBUFFER_LOAD_PRIORITY), and compare the values read.
              */
-            if( (NULL == best_elt) || A_HIGHER_PRIORITY_THAN_B(candidate, best_elt, priority_offset) ) {
-                best_elt  = candidate;
-                best_idx  = idx;
+            priority = PARSEC_HBBUFFER_LOAD_PRIORITY(candidate, priority_offset);
+            if( (NULL == best_elt) || A_HIGHER_PRIORITY_THAN_B(&priority, &best_priority, 0) ) {
+                best_elt      = candidate;
+                best_idx      = idx;
+                best_priority = priority;
             }
         }
 
@@ -281,9 +287,9 @@ parsec_hbbuffer_pop_best(parsec_hbbuffer_t *b, off_t priority_offset)
     /* We now own best_elt: pair with the wmb of whoever pushed it, so that the
      * fields the producer wrote (task locals, data pairs, repo_entry, ...) are
      * visible before the caller starts running the task. The priority reads in
-     * the scan loop above are deliberately left unordered; a stale priority only
-     * costs scheduling quality, as already noted for the ABA case in
-     * parsec_hbbuffer_push_all_by_priority().
+     * the scan loop above are deliberately left unordered (relaxed); a stale
+     * priority only costs scheduling quality, as already noted for the ABA case
+     * in parsec_hbbuffer_push_all_by_priority().
      */
     if( NULL != best_elt )
         parsec_atomic_rmb();

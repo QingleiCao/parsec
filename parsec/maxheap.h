@@ -28,7 +28,10 @@ BEGIN_C_DECLS
  * the read may happen after another thread took the heap, emptied it and
  * destroyed it. The storage of a heap therefore comes from a memory pool and
  * goes back to it when the heap is destroyed: it remains readable (with a
- * stale priority) until the memory pool itself is destructed.
+ * stale priority) until the memory pool itself is destructed. And since the
+ * owner of a heap, or of its recycled storage, may write the priority while
+ * a scanner reads it, the priority is only written with
+ * PARSEC_HBBUFFER_STORE_PRIORITY.
  */
 typedef struct parsec_task_heap_s {
     parsec_list_item_t  list_item;  /**< for compatibility with scheduler lists */
