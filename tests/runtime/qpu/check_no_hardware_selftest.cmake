@@ -25,6 +25,11 @@ function(a_definition name verdict text)
   set(_rule_${name} "${ARGN}" PARENT_SCOPE)
 endfunction()
 
+# A source file beside a definition, for the rule on test programs.
+function(a_source name file text)
+  file(WRITE "${WORK}/${name}/${file}" "${text}\n")
+endfunction()
+
 # The rules hold: the three adapters a test may start, over several lines, with a comment in between;
 # and a --target that is cmake's, not an adapter's.
 a_definition(good accepted [=[
@@ -46,6 +51,14 @@ a_definition(good accepted [=[
   add_test(NAME f COMMAND ${CMAKE_COMMAND} --build . --target must_fail_something)
   add_test(NAME g COMMAND ${CMAKE_COMMAND} --build . --config Release --target must_fail_something_else)
   qpu_addtest(h ${MPIEXEC_EXECUTABLE} --machinefile hosts -n 2 runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1)
+  qpu_addtest(i runtime/qpu/qpu_qrmi_test -- --mca device_qpu_devices "qrmi_test resource=fake target=t.json|mock")
+  qpu_addtest(j runtime/qpu/qpu_chain -- --mca device_qpu_backend qrmi_test)
+]=])
+# ... and a test program that gives qrmi_test its calls, which are not QRMI's.
+a_source(good qpu_qrmi_test.c [=[
+#include "parsec/mca/device/qpu/device_qpu_qiskit.h"
+static int fake_qrmi_start(void *handle, const char *input, char **task_id) { return 0; }
+int main(void) { parsec_qpu_qrmi_test_calls(NULL); return 0; }
 ]=])
 # The first lock.
 a_definition(allow_hardware refused [=[
@@ -54,6 +67,54 @@ a_definition(allow_hardware refused [=[
 # The second lock.
 a_definition(backend_in_a_list refused [=[
   qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_devices "mock|qrmi resource=somewhere")
+]=])
+a_definition(qrmi_in_a_list refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_devices "qrmi_test resource=x|qrmi resource=ibm_somewhere")
+]=] "backend 'qrmi'")
+a_definition(qrmi_as_the_backend refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_backend qrmi)
+]=] "not one a test may use")
+a_definition(qrmi_as_the_backend_with_an_equal_sign refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_backend=qrmi)
+]=] "not one a test may use")
+a_definition(qrmi_test_with_a_longer_name refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_backend "qrmi_test2")
+]=] "not one a test may use")
+a_definition(a_backend_without_its_name refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1 --mca device_qpu_backend)
+]=] "not followed by its name")
+a_definition(settings_of_qrmi refused [=[
+  set_tests_properties(a PROPERTIES ENVIRONMENT "ibm_somewhere_QRMI_IBM_QCS_ENDPOINT=https://example.invalid")
+]=] "belongs to an account")
+a_definition(a_test_that_includes_qrmi_h refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1)
+]=] "a test that calls QRMI")
+a_source(a_test_that_includes_qrmi_h t.c [=[
+#include <qrmi.h>
+]=])
+a_definition(a_test_that_calls_qrmi refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1)
+]=] "a test that calls QRMI")
+a_source(a_test_that_calls_qrmi t.c [=[
+static void *h(void) { return qrmi_resource_new("ibm_somewhere", 1); }
+]=])
+a_definition(a_test_that_names_the_table_of_qrmi refused [=[
+  qpu_addtest(a runtime/qpu/t)
+]=] "a test that calls QRMI")
+a_source(a_test_that_names_the_table_of_qrmi t.c [=[
+static int h(parsec_qpu_backend_t **b) { return parsec_qpu_backend_qrmi_ops.open(b, 0); }
+]=])
+a_definition(a_test_that_sets_the_flag refused [=[
+  qpu_addtest(a runtime/qpu/t)
+]=] "sets the guard's flag itself")
+a_source(a_test_that_sets_the_flag t.c [=[
+static void h(void) { parsec_qpu_params.allow_hardware = 1; }
+]=])
+a_definition(a_python_test_that_imports_qrmi refused [=[
+  qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_enabled 1)
+]=] "a test that calls QRMI")
+a_source(a_python_test_that_imports_qrmi t.py [=[
+from qrmi import QuantumResource
 ]=])
 a_definition(list_on_the_next_line refused [=[
   qpu_addtest(a runtime/qpu/qpu_chain -- --mca device_qpu_devices
@@ -209,7 +270,7 @@ foreach(_entry ${_names})
   elseif(_verdict STREQUAL "refused" AND _rule_${_name})
     # The rule this case is a case of, and no other: one line of the script's, with the rule's words.
     string(FIND "${_err}" "${_rule_${_name}}" _at)
-    string(REGEX MATCHALL "Testings[.]cmake: " _lines "${_err}")
+    string(REGEX MATCHALL "(Testings[.]cmake|[.](c|h|cc|cpp|jdf|py)): " _lines "${_err}")
     list(LENGTH _lines _nb_lines)
     if(_at EQUAL -1 OR NOT _nb_lines EQUAL 1)
       list(APPEND _wrong "${_name}: to be refused by one rule, '${_rule_${_name}}', and it was refused so:\n${_err}")

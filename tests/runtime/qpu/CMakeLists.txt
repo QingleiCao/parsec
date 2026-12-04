@@ -117,4 +117,16 @@ if(PARSEC_HAVE_QPU)
 
   qpu_addtest_executable(qpu_misuse)
   target_ptg_sources(qpu_misuse PRIVATE "qpu_misuse.jdf")
+
+  # The qrmi backends (PARSEC_QPU_WITH_QRMI). What they do with Qiskit's C
+  # library, alone; and the qrmi_test backend in the runtime, on calls the
+  # test gives it in place of QRMI's. Neither reaches QRMI or a provider.
+  if(PARSEC_HAVE_QPU_QRMI)
+    qpu_addtest_executable(qpu_qrmi_lowering SOURCES qpu_qrmi_lowering.c qpu_qrmi_fake.c)
+    target_include_directories(qpu_qrmi_lowering PRIVATE ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(qpu_qrmi_lowering PRIVATE m ${ZLIB_LIBRARIES})
+    qpu_addtest_executable(qpu_qrmi_test SOURCES qpu_qrmi_test.c qpu_qrmi_fake.c)
+    target_include_directories(qpu_qrmi_test PRIVATE ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(qpu_qrmi_test PRIVATE m ${ZLIB_LIBRARIES})
+  endif(PARSEC_HAVE_QPU_QRMI)
 endif(PARSEC_HAVE_QPU)

@@ -130,3 +130,17 @@ endif(PARSEC_PROF_TRACE)
 
 # Define Testings
 include(Testings.cmake)
+
+# No test reaches a quantum device, whatever the environment it is started
+# from allows: device_qpu_allow_hardware is 0 in the environment of every
+# test, which wins over PARSEC_MCA_device_qpu_allow_hardware in the caller's
+# and over a file of MCA parameters. parsec_addtest_cmd sets it already; this
+# covers the tests registered without it. No test sets it otherwise on its
+# command line (runtime/qpu/no_hardware_in_tests), and every test carries it
+# (runtime/qpu/hardware_guard:environment).
+if(PARSEC_HAVE_QPU)
+  get_property(_parsec_all_tests DIRECTORY PROPERTY TESTS)
+  if(_parsec_all_tests)
+    set_property(TEST ${_parsec_all_tests} APPEND PROPERTY ENVIRONMENT "PARSEC_MCA_device_qpu_allow_hardware=0")
+  endif()
+endif(PARSEC_HAVE_QPU)

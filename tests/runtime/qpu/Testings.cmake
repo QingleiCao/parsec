@@ -45,6 +45,20 @@ if(PARSEC_HAVE_QPU)
               ${_qpu} --mca device_qpu_backend guard_physical --mca device_qpu_devices "mock|guard_physical")
   qpu_addtest(runtime/qpu/hardware_guard:list:unknown ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_guard
               ${_qpu} --mca device_qpu_backend guard_missing --mca device_qpu_devices "mock|guard_missing")
+  # The same refusal from a test registered without parsec_addtest_cmd, which
+  # sets the environment of its tests, ...
+  add_test(NAME runtime/qpu/hardware_guard:plain
+           COMMAND ${CMAKE_COMMAND} -DREPEAT=1 -P ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/repeat_test.cmake --
+                   ${PROJECT_BINARY_DIR}/tests/runtime/qpu/qpu_guard
+                   -- --mca device_qpu_enabled 1 --mca device_qpu_backend guard_physical)
+  set_tests_properties(runtime/qpu/hardware_guard:plain PROPERTIES TIMEOUT 180)
+  # ... and both again, run by ctest from an environment that allows hardware,
+  # as a shell left from a run on a device would: every test of the project
+  # sets device_qpu_allow_hardware to 0 for itself (tests/CMakeLists.txt).
+  add_test(NAME runtime/qpu/hardware_guard:environment
+           COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DTESTS=${PROJECT_BINARY_DIR}/tests
+                   -P ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/hardware_guard_environment.cmake)
+  set_tests_properties(runtime/qpu/hardware_guard:environment PROPERTIES TIMEOUT 300)
 
   # The QPU as a device: none unless asked for; one on every rank when it is;
   # a backend on the rank that owns it and nowhere else; and a quantum task on
@@ -1221,6 +1235,71 @@ if(PARSEC_HAVE_QPU)
   else()
     message(STATUS "QPU adapter: no Python with cudaq; the optional tests with CUDA-Q are not registered (PARSEC_QPU_CUDAQ_PYTHON)")
   endif()
+
+  # The qrmi backends (PARSEC_QPU_WITH_QRMI). None of these tests can reach
+  # QRMI or a provider: qpu_qrmi_lowering drives Qiskit's C library alone, on
+  # qrmi_target_made_up.json, the configuration of no device; qpu_qrmi_test
+  # runs the qrmi_test backend, which makes no call but those of the test's
+  # fake service. The qrmi backend itself is never named here
+  # (check_no_hardware.cmake).
+  if(PARSEC_HAVE_QPU_QRMI)
+    set(_qpu_qrmi_target ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qrmi_target_made_up.json)
+    # The target, compiled texts checked line by line, the Sampler's input,
+    # and the decoder on results good and broken.
+    qpu_addtest(runtime/qpu/qrmi:lowering ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_lowering ${_qpu_qrmi_target})
+    # Results of Aer's Sampler, stored as IBM's service encodes them
+    # (qrmi_results, written by qpu_qrmi_check.py with Qiskit 2.6.2 and Aer
+    # 0.18.4, 64 shots, seed 4242), read by the decoder.
+    qpu_addtest(runtime/qpu/qrmi:decode ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_lowering ${_qpu_qrmi_target}
+                --decode ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qrmi_results --shots 64)
+    if(PARSEC_QPU_HAVE_AER_ADAPTER)
+      # The texts read by Qiskit and compared with its own writer, their exact
+      # distributions with the native circuits', and Aer's results of them
+      # read back by the decoder.
+      qpu_addtest(runtime/qpu/qrmi:write ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_lowering ${_qpu_qrmi_target}
+                  --write runtime/qpu/qrmi_texts --shots 64)
+      add_test(NAME runtime/qpu/qrmi:qiskit
+               COMMAND "${_qpu_python}" -I ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_qrmi_check.py runtime/qpu/qrmi_texts --shots 64)
+      qpu_addtest(runtime/qpu/qrmi:aer ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_lowering ${_qpu_qrmi_target}
+                  --decode runtime/qpu/qrmi_texts --shots 64)
+      set_tests_properties(runtime/qpu/qrmi:write PROPERTIES FIXTURES_SETUP qpu_qrmi_texts)
+      set_tests_properties(runtime/qpu/qrmi:qiskit PROPERTIES FIXTURES_REQUIRED qpu_qrmi_texts FIXTURES_SETUP qpu_qrmi_aer
+                           TIMEOUT 300 ENVIRONMENT "OMP_NUM_THREADS=2;OPENBLAS_NUM_THREADS=2")
+      set_tests_properties(runtime/qpu/qrmi:aer PROPERTIES FIXTURES_REQUIRED qpu_qrmi_aer)
+    endif(PARSEC_QPU_HAVE_AER_ADAPTER)
+
+    # The device lists are written out in full: no_hardware_in_tests reads
+    # the backend of each, and takes no variable for one.
+    # A key the qrmi backends do not know is a list that cannot be read, as
+    # for the mock: no QPU at all.
+    qpu_addtest(runtime/qpu/qrmi:badlist ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_discovery -x
+                -- --mca device_qpu_enabled 1 --mca device_qpu_devices "mock|qrmi_test resource=fake pol=5")
+    # Jobs through the backend, the outcomes of each task its own.
+    qpu_addtest(runtime/qpu/qrmi:chain ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test
+                ${_qpu} --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20")
+    # The target given by the service rather than read from a file.
+    qpu_addtest(runtime/qpu/qrmi:chain:target ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -T ${_qpu_qrmi_target}
+                ${_qpu} --mca device_qpu_devices "qrmi_test resource=fake poll=5 poll_max=20")
+    # Tasks together in a job: pubs of several sets, tasks of several pubs.
+    qpu_addtest(runtime/qpu/qrmi:batch ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -B -n 48
+                ${_qpu} --mca device_qpu_max_batch 4 --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20 max_circuits=4 max_outstanding=1")
+    # Batched requests of a circuit that keeps no parameter: a pub each.
+    qpu_addtest(runtime/qpu/qrmi:batch:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -B -Z -n 48
+                ${_qpu} --mca device_qpu_max_batch 4 --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20 max_circuits=4 max_outstanding=1")
+    # More outcomes than a task's block holds: the most frequent are kept.
+    qpu_addtest(runtime/qpu/qrmi:truncated ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -W -s 1830 -n 12
+                ${_qpu} --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20")
+    # Every way the service can misbehave, once or twice, alone and in batches.
+    set(_qpu_qrmi_faults -F refuse:1 -F unknown:1 -F start_denied:1 -F fail:1 -F cancel:1 -F lost:1 -F mute:1 -F hang:1
+                         -F flaky:1 -F denied:1
+                         -F status_error:2 -F result_error:1 -F corrupt:1)
+    qpu_addtest(runtime/qpu/qrmi:faults ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -n 36 ${_qpu_qrmi_faults}
+                ${_qpu} --mca device_qpu_max_retries 8 --mca device_qpu_job_timeout 2000
+                --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20 unavailable_timeout=300")
+    qpu_addtest(runtime/qpu/qrmi:faults:batch ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_qrmi_test -B -n 60 ${_qpu_qrmi_faults}
+                ${_qpu} --mca device_qpu_max_retries 8 --mca device_qpu_job_timeout 2000 --mca device_qpu_max_batch 4
+                --mca device_qpu_devices "qrmi_test resource=fake target=${_qpu_qrmi_target} poll=5 poll_max=20 unavailable_timeout=300 max_circuits=4 max_outstanding=2")
+  endif(PARSEC_HAVE_QPU_QRMI)
 
   if( MPI_C_FOUND )
     # The QPU on rank 0 and on the last rank, tasks on every rank.

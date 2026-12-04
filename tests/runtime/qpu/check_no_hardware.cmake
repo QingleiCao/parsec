@@ -10,8 +10,12 @@
 # enough that no test definition sets it to anything but 0.
 #
 # A second lock on the same door: a test definition that lists its QPUs
-# (device_qpu_devices) may name only the mock, the backends the guard test
-# registers itself, which drive nothing, and the adapter backend. That one is
+# (device_qpu_devices), or names its backend (device_qpu_backend), may name
+# only the mock, the backends the guard test registers itself, which drive
+# nothing, qrmi_test, and the adapter backend. qrmi_test is the qrmi backend
+# on calls the test program gives it, which reach nothing; the qrmi backend
+# itself, which sends jobs to a provider, is never named, and no test source
+# calls QRMI or sets one of its variables. The adapter backend is
 # the client of a separate program, and what that program drives is not in
 # the test definition: so a third lock. A test may start no adapter but the
 # three this script knows: the loopback of the tests and the two adapters of
@@ -57,7 +61,7 @@ foreach(_file ${_test_definitions})
     foreach(_entry ${_entries})
       string(STRIP "${_entry}" _entry)
       string(REGEX REPLACE "[@ ].*$" "" _backend "${_entry}")
-      if(NOT _backend MATCHES "^(mock|adapter|guard_physical|guard_late|guard_missing)$")
+      if(NOT _backend MATCHES "^(mock|adapter|guard_physical|guard_late|guard_missing|qrmi_test)$")
         list(APPEND _offenders "${_file}: ${_line} (backend '${_backend}')")
       endif()
     endforeach()
@@ -78,6 +82,18 @@ foreach(_file ${_test_definitions})
   string(REGEX REPLACE "[][]" " " _text "${_text}")
   # The options are looked for in the text without its quotes: "--target" is --target.
   string(REPLACE "\"" "" _plain "${_text}")
+
+  # The backend of a test that does not list its QPUs: one of the same names.
+  string(REGEX MATCHALL "device_qpu_backend[ =]+[^ )]+" _found "${_plain}")
+  foreach(_one ${_found})
+    string(REGEX REPLACE "^device_qpu_backend[ =]+" "" _value "${_one}")
+    if(NOT _value MATCHES "^(mock|adapter|guard_physical|guard_late|guard_missing|qrmi_test)$")
+      list(APPEND _offenders "${_file}: ${_one} (a backend that is not one a test may use)")
+    endif()
+  endforeach()
+  if(_plain MATCHES "device_qpu_backend[ =]*\\)")
+    list(APPEND _offenders "${_file}: 'device_qpu_backend' (a backend that is not followed by its name)")
+  endif()
 
   # What runs the jobs of an adapter program: the simulator, by its whole name.
   string(REGEX MATCHALL "--backend[ =]+[^ )]+" _found "${_plain}")
@@ -136,7 +152,7 @@ foreach(_file ${_test_definitions})
     list(APPEND _offenders "${_file}: '${CMAKE_MATCH_1}' (an option of an adapter that is not followed by its value)")
   endif()
   # Nothing that names an account, or that an adapter would need to leave the simulator.
-  if(_plain MATCHES "(--allow-hardware|--token|--instance|--channel|--account|--url|--machine[ =]|--credentials|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|IBM_TOKEN|QISKIT_IBM|[A-Z_]*TOKEN[A-Z_]*=|[A-Z_]*CREDENTIALS[A-Z_]*=|[A-Z_]*SECRET[A-Z_]*=|ACCESS_KEY)")
+  if(_plain MATCHES "(--allow-hardware|--token|--instance|--channel|--account|--url|--machine[ =]|--credentials|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|IBM_TOKEN|QISKIT_IBM|[A-Z_]*TOKEN[A-Z_]*=|[A-Z_]*CREDENTIALS[A-Z_]*=|[A-Z_]*SECRET[A-Z_]*=|ACCESS_KEY|[A-Za-z0-9_]*QRMI_[A-Z_]+=)")
     list(APPEND _offenders "${_file}: '${CMAKE_MATCH_1}' (an option or a name that belongs to an account or a device)")
   endif()
   # In a file that names an adapter program, nothing in the environment that
@@ -174,11 +190,31 @@ foreach(_file ${_test_definitions})
   endforeach()
 endforeach()
 
+# The fourth lock: no test program calls QRMI, which is what reaches a
+# provider; qrmi_test makes its calls on the test's own. A source that
+# includes QRMI's header, names one of its calls, or imports its Python
+# module is refused; so is one that names the table of the qrmi backend
+# (its open() is how QRMI is reached), or that sets the guard's flag itself.
+file(GLOB_RECURSE _test_sources "${TESTS_DIR}/*.c" "${TESTS_DIR}/*.h" "${TESTS_DIR}/*.cc" "${TESTS_DIR}/*.cpp"
+                                "${TESTS_DIR}/*.jdf" "${TESTS_DIR}/*.py")
+foreach(_source ${_test_sources})
+  file(STRINGS "${_source}" _lines REGEX "qrmi|allow_hardware")
+  foreach(_line ${_lines})
+    if(_line MATCHES "(#[ \t]*include[ \t]*[<\"]qrmi[.]h|(^|[^A-Za-z0-9_])qrmi_[a-z_]+[ \t]*[(]|^[ \t]*(import|from)[ \t]+qrmi|parsec_qpu_backend_qrmi_ops)")
+      list(APPEND _offenders "${_source}: ${_line} (a test that calls QRMI)")
+    endif()
+    if(_line MATCHES "allow_hardware[ \t]*=[^=]")
+      list(APPEND _offenders "${_source}: ${_line} (a test that sets the guard's flag itself)")
+    endif()
+  endforeach()
+endforeach()
+
 list(LENGTH _test_definitions _nb)
 if(_offenders)
   string(REPLACE ";" "\n  " _offenders "${_offenders}")
   message(FATAL_ERROR "These test definitions allow a physical QPU backend:\n  ${_offenders}")
 endif()
 message(STATUS "Checked ${_nb} test definition files: none allows a physical QPU backend, "
-               "the ${_nb_lists} lists of QPUs name no backend but the mock, the adapter and the guard test's own, "
-               "and the ${_nb_runs} adapters that tests start are the adapter of the tests or a simulator of tools/qpu")
+               "the ${_nb_lists} lists of QPUs name no backend but the mock, the adapter, qrmi_test and the guard test's own, "
+               "the ${_nb_runs} adapters that tests start are the adapter of the tests or a simulator of tools/qpu, "
+               "and none of the sources of the tests calls QRMI")
