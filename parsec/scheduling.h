@@ -79,7 +79,9 @@ int __parsec_schedule_vp( parsec_execution_stream_t*,
  * until the current task is completed, the system is unable to progress.
  *
  * This function tells the scheduler that any enabled tasks that were reserved
- * for private execution must be scheduled by another thread.
+ * for private execution must be scheduled by another thread: the task in
+ * es->next_task, and the tasks the scheduler itself keeps for es (the flush
+ * function of the scheduler module, when it has one).
  *
  * @param[in] es The execution stream whose private queue must be flushed.
  * @return the same return codes as __parsec_schedule (PARSEC_SUCCESS in

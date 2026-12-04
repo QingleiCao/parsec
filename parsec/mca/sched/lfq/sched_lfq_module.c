@@ -36,6 +36,7 @@ sched_lfq_select(parsec_execution_stream_t *es,
                  int32_t* distance);
 static void sched_lfq_remove(parsec_context_t* master);
 static int flow_lfq_init(parsec_execution_stream_t* es, struct parsec_barrier_t* barrier);
+static void sched_lfq_flush(parsec_execution_stream_t* es);
 
 const parsec_sched_module_t parsec_sched_lfq_module = {
     &parsec_sched_lfq_component,
@@ -45,7 +46,8 @@ const parsec_sched_module_t parsec_sched_lfq_module = {
         sched_lfq_schedule,
         sched_lfq_select,
         NULL,
-        sched_lfq_remove
+        sched_lfq_remove,
+        sched_lfq_flush
     }
 };
 
@@ -236,14 +238,19 @@ sched_lfq_keep_ring(sched_lfq_object_t *lfq, parsec_list_item_t *ring)
     return (parsec_task_t*)ring;
 }
 
-/* A thread that stopped selecting tasks (it executes a long one, or it manages
- * a device) leaves its refill list as it is, and the other threads keep away
- * from that list as long as the system queue holds tasks. So, on its way to the
- * system queue, a thread looks at the list of one other thread, a different one
- * each time. A list that is in use changes its first task with every task its
- * owner takes: if the first task is the one that was there on the previous
- * look, the list is taken whole. Taking the list of a thread that was merely
- * slow costs nothing but the move, that thread goes to the system queue next. */
+/* A thread that stopped selecting tasks because it executes a long one leaves
+ * its refill list as it is (a thread that starts to manage a device hands it
+ * back, see sched_lfq_flush()), and the other threads keep away from that list
+ * as long as the system queue holds tasks. So, on its way to the system queue,
+ * a thread looks at the list of one other thread, a different one each time. A
+ * list that is in use changes its first task with every task its owner takes:
+ * if the first task is the one that was there on the previous look, the list
+ * is taken whole. Taking the list of a thread that was merely slow costs
+ * nothing but the move, that thread goes to the system queue next. The same
+ * holds when the first task only looks unchanged: tasks are recycled, so the
+ * owner may have emptied its list and taken a new batch that starts with a
+ * task at the same address. The list is re-checked under its lock, so a
+ * take-over only ever moves tasks. */
 static inline parsec_list_item_t*
 sched_lfq_take_stalled_refill(sched_lfq_object_t *lfq)
 {
@@ -352,6 +359,27 @@ sched_lfq_select(parsec_execution_stream_t *es,
         }
     }
     return NULL;
+}
+
+/* The thread of es stops selecting tasks for a long time (it starts to manage
+ * a device): the tasks of its refill list go back to the front of the system
+ * queue, which they left before the tasks that are in it now. Left in the list
+ * they would wait until the system queue is empty or another thread takes the
+ * list over, while tasks made ready after them run first. They are still
+ * counted with the system queue, so the PAPI SDE balance does not change. */
+static void sched_lfq_flush(parsec_execution_stream_t* es)
+{
+    sched_lfq_object_t *lfq = SCHED_LFQ_OBJECT(es);
+    parsec_list_item_t *ring;
+
+    if( (NULL == lfq) || parsec_list_nolock_is_empty(lfq->refill) )
+        return;
+    ring = parsec_list_unchain(lfq->refill);
+    if( NULL != ring ) {
+        PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "LQ\t: %d:%d hands back its refill list to the system queue %p",
+                es->virtual_process->vp_id, es->th_id, lfq->super.system_queue);
+        parsec_dequeue_chain_front(lfq->super.system_queue, ring);
+    }
 }
 
 static int sched_lfq_schedule(parsec_execution_stream_t* es,
