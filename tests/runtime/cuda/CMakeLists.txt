@@ -57,6 +57,11 @@ if(PARSEC_HAVE_CUDA)
 
   endif( NOT TARGET CUDA::cublas )
 
+  # CUDA bodies that decline the device: every task falls back to its CPU body
+  parsec_addtest_executable(C gpu_decline)
+  target_include_directories(gpu_decline PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_decline PRIVATE "gpu_decline.jdf")
+
   # Testing for getting best device
   parsec_addtest_executable(C testing_get_best_device SOURCES "testing_get_best_device.c")
   target_link_libraries(testing_get_best_device PRIVATE tests_runtime_common)
