@@ -99,7 +99,8 @@ int __parsec_schedule_flush_private( parsec_execution_stream_t* es );
  *          then on the next VP and so on).
  *
  * @param [IN] es, the start execution_stream (normally it is the current one).
- * @param [IN] task, the task to be rescheduled.
+ * @param [IN] task, the task to be rescheduled. One task, not a ring: its
+ *             list links are reset.
  *
  * @return PARSEC_SUCCESS    If the execution was successful and all output
  *                           dependencies have been correctly marked.
