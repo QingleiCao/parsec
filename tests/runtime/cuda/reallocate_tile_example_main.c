@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     parsec_reallocate_tile_example_taskpool_t *tp = NULL;
     parsec_matrix_block_cyclic_t dcA;
     int rank = 0;
-    int ret = 0;
+    int ret = 0, rc;
     const int tile_size = 32; /* 32x32 = 1024 doubles in one tile */
 
 #if defined(DISTRIBUTED)
@@ -48,7 +48,8 @@ int main(int argc, char **argv)
 #if defined(DISTRIBUTED)
         MPI_Finalize();
 #endif
-        return EXIT_SUCCESS;
+        /* A skip, not a pass: SKIP_RETURN_CODE in tests/CMakeLists.txt */
+        return -PARSEC_ERR_DEVICE;
     }
 
     parsec_matrix_block_cyclic_init(&dcA, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE,
@@ -58,11 +59,14 @@ int main(int argc, char **argv)
                                     0, 0,
                                     tile_size, tile_size,
                                     1, 1, 1, 1, 0, 0);
-    dcA.mat = parsec_data_allocate((size_t)dcA.super.nb_local_tiles *
-                                   (size_t)dcA.super.bsiz *
-                                   (size_t)parsec_datadist_getsizeoftype(dcA.super.mtype));
+    const size_t mat_bytes = (size_t)dcA.super.nb_local_tiles * (size_t)dcA.super.bsiz *
+                             (size_t)parsec_datadist_getsizeoftype(dcA.super.mtype);
+    dcA.mat = parsec_data_allocate(mat_bytes);
     assert(NULL != dcA.mat);
     parsec_data_collection_set_key((parsec_data_collection_t *)&dcA, "dcA_reallocate");
+    /* A taskpool only uses the devices the memory of its collections is registered with */
+    rc = parsec_data_collection_register_memory(&dcA.super.super, mat_bytes, PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_register_memory");
 
     tp = parsec_reallocate_tile_example_new((parsec_tiled_matrix_t *)&dcA, &ret);
     assert(NULL != tp);
@@ -86,6 +90,8 @@ int main(int argc, char **argv)
         }
     }
 
+    rc = parsec_data_collection_unregister_memory(&dcA.super.super, PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_unregister_memory");
     parsec_data_free(dcA.mat);
     parsec_tiled_matrix_destroy((parsec_tiled_matrix_t *)&dcA);
     parsec_fini(&parsec);
