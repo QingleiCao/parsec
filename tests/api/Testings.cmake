@@ -32,32 +32,36 @@ set_tests_properties(api/mca_overlay:warnkey PROPERTIES
 set_tests_properties(api/mca_overlay:warnvalue PROPERTIES
   PASS_REGULAR_EXPRESSION "value `wide` of the key `test_overlay_int` of the configuration of the test is not valid for this MCA parameter"
   FAIL_REGULAR_EXPRESSION "check failed|not a registered MCA parameter")
-parsec_addtest_cmd(api/taskpool_config ${SHM_TEST_CMD_LIST} api/taskpool_config)
-# The key of the context selects the scheduler over the MCA parameter, which selects it without the key
-parsec_addtest_cmd(api/taskpool_config:context ${SHM_TEST_CMD_LIST} api/taskpool_config context -- --mca mca_sched lfq)
-parsec_addtest_cmd(api/taskpool_config:scheduler ${SHM_TEST_CMD_LIST} api/taskpool_config scheduler -- --mca mca_sched lfq)
-parsec_addtest_cmd(api/taskpool_config:nowarn ${SHM_TEST_CMD_LIST} api/taskpool_config nowarn)
-parsec_addtest_cmd(api/taskpool_config:warnkey ${SHM_TEST_CMD_LIST} api/taskpool_config warnkey)
-parsec_addtest_cmd(api/taskpool_config:warnvalue ${SHM_TEST_CMD_LIST} api/taskpool_config warnvalue)
-set_tests_properties(api/taskpool_config:nowarn PROPERTIES FAIL_REGULAR_EXPRESSION "${KV_CONFIG_NO_WARNING}")
-set_tests_properties(api/taskpool_config:warnkey PROPERTIES
-  PASS_REGULAR_EXPRESSION "key `no_such_parameter` of the configuration of taskpool [^ ]+ is not a registered MCA parameter"
-  FAIL_REGULAR_EXPRESSION "check failed")
-set_tests_properties(api/taskpool_config:warnvalue PROPERTIES
-  PASS_REGULAR_EXPRESSION "value `wide` of the key `dtd_window_size` of the configuration of taskpool [^ ]+ is not valid for this MCA parameter"
-  FAIL_REGULAR_EXPRESSION "check failed|not a registered MCA parameter")
-parsec_addtest_cmd(api/touch  ${SHM_TEST_CMD_LIST} api/touch_ex -v=5)
-parsec_addtest_cmd(api/touch:inline  ${SHM_TEST_CMD_LIST} api/touch_ex_inline -v=5)
+# taskpool_config, touch_ex, kv_config_f, taskpool_free_unenqueued and
+# taskpool_wait are built only with parsec-ptgpp (see CMakeLists.txt)
+if(TARGET parsec-ptgpp)
+  parsec_addtest_cmd(api/taskpool_config ${SHM_TEST_CMD_LIST} api/taskpool_config)
+  # The key of the context selects the scheduler over the MCA parameter, which selects it without the key
+  parsec_addtest_cmd(api/taskpool_config:context ${SHM_TEST_CMD_LIST} api/taskpool_config context -- --mca mca_sched lfq)
+  parsec_addtest_cmd(api/taskpool_config:scheduler ${SHM_TEST_CMD_LIST} api/taskpool_config scheduler -- --mca mca_sched lfq)
+  parsec_addtest_cmd(api/taskpool_config:nowarn ${SHM_TEST_CMD_LIST} api/taskpool_config nowarn)
+  parsec_addtest_cmd(api/taskpool_config:warnkey ${SHM_TEST_CMD_LIST} api/taskpool_config warnkey)
+  parsec_addtest_cmd(api/taskpool_config:warnvalue ${SHM_TEST_CMD_LIST} api/taskpool_config warnvalue)
+  set_tests_properties(api/taskpool_config:nowarn PROPERTIES FAIL_REGULAR_EXPRESSION "${KV_CONFIG_NO_WARNING}")
+  set_tests_properties(api/taskpool_config:warnkey PROPERTIES
+    PASS_REGULAR_EXPRESSION "key `no_such_parameter` of the configuration of taskpool [^ ]+ is not a registered MCA parameter"
+    FAIL_REGULAR_EXPRESSION "check failed")
+  set_tests_properties(api/taskpool_config:warnvalue PROPERTIES
+    PASS_REGULAR_EXPRESSION "value `wide` of the key `dtd_window_size` of the configuration of taskpool [^ ]+ is not valid for this MCA parameter"
+    FAIL_REGULAR_EXPRESSION "check failed|not a registered MCA parameter")
+  parsec_addtest_cmd(api/touch  ${SHM_TEST_CMD_LIST} api/touch_ex -v=5)
+  parsec_addtest_cmd(api/touch:inline  ${SHM_TEST_CMD_LIST} api/touch_ex_inline -v=5)
 
-# Fortran Testings
-if(MPI_Fortran_FOUND AND CMAKE_Fortran_COMPILER_WORKS AND CMAKE_Fortran_COMPILER_SUPPORTS_F90)
-  parsec_addtest_cmd(api/touchf:fortran  ${SHM_TEST_CMD_LIST} api/touch_exf -v=5)
-endif()
+  # Fortran Testings
+  if(MPI_Fortran_FOUND AND CMAKE_Fortran_COMPILER_WORKS AND CMAKE_Fortran_COMPILER_SUPPORTS_F90)
+    parsec_addtest_cmd(api/touchf:fortran  ${SHM_TEST_CMD_LIST} api/touch_exf -v=5)
+  endif()
 
-# The configurations from Fortran, even where the MPI Fortran bindings are not available
-if(CMAKE_Fortran_COMPILER_WORKS AND CMAKE_Fortran_COMPILER_SUPPORTS_F90)
-  parsec_addtest_cmd(api/kv_config:fortran ${SHM_TEST_CMD_LIST} api/kv_config_f)
-endif()
+  # The configurations from Fortran, even where the MPI Fortran bindings are not available
+  if(CMAKE_Fortran_COMPILER_WORKS AND CMAKE_Fortran_COMPILER_SUPPORTS_F90)
+    parsec_addtest_cmd(api/kv_config:fortran ${SHM_TEST_CMD_LIST} api/kv_config_f)
+  endif()
+endif(TARGET parsec-ptgpp)
 
 # The devices follow the keys of the configuration of the context, over the MCA parameters
 if( PARSEC_HAVE_CUDA )
@@ -85,9 +89,11 @@ if( MPI_C_FOUND )
     FAIL_REGULAR_EXPRESSION "check failed")
 endif( MPI_C_FOUND )
 
-parsec_addtest_cmd(api/taskpool_free_unenqueued ${SHM_TEST_CMD_LIST} api/taskpool_free_unenqueued)
+if(TARGET parsec-ptgpp)
+  parsec_addtest_cmd(api/taskpool_free_unenqueued ${SHM_TEST_CMD_LIST} api/taskpool_free_unenqueued)
 
-parsec_addtest_cmd(api/taskpool_wait ${SHM_TEST_CMD_LIST} api/taskpool_wait/taskpool_wait)
-if( MPI_C_FOUND )
-  parsec_addtest_cmd(api/taskpool_wait:mp ${MPI_TEST_CMD_LIST} 8 api/taskpool_wait/taskpool_wait)
-endif()
+  parsec_addtest_cmd(api/taskpool_wait ${SHM_TEST_CMD_LIST} api/taskpool_wait/taskpool_wait)
+  if( MPI_C_FOUND )
+    parsec_addtest_cmd(api/taskpool_wait:mp ${MPI_TEST_CMD_LIST} 8 api/taskpool_wait/taskpool_wait)
+  endif()
+endif(TARGET parsec-ptgpp)
