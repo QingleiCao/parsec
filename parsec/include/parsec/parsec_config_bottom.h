@@ -168,6 +168,20 @@ typedef int32_t parsec_dependency_t;
 
 #define PARSEC_MAX_DEVICE_NAME_LEN 64
 
+/*
+ * Size of a cache line, used to keep data that different threads write on
+ * different cache lines (thread mempools, hash table readers). It comes from
+ * the target, not from the machine that builds: these structures are in
+ * installed headers, so PaRSEC and the programs built against it must agree
+ * on their layout. 64-bit POWER and Apple's ARM processors have 128-byte
+ * lines.
+ */
+#if defined(__powerpc64__) || defined(__PPC64__) || (defined(__aarch64__) && defined(__APPLE__))
+#define PARSEC_CACHE_LINE_SIZE 128
+#else
+#define PARSEC_CACHE_LINE_SIZE 64
+#endif
+
 #define COMPARISON_VAL(it, off)                 (*((int*)(((uintptr_t)(it))+off)))
 #define HIGHER_IS_BETTER
 #if defined(HIGHER_IS_BETTER)

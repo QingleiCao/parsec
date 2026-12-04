@@ -253,7 +253,7 @@ static void test_mempool(void)
                              offsetof(pooled_t, mempool_owner), NB_THREADS);
     /* and no cache line holds fields of two of them, wherever the array starts */
     assert((char*)&shared_mempool.thread_mempools[1] - (char*)shared_mempool.thread_mempools[0].pad
-           >= PARSEC_MEMPOOL_CACHE_LINE);
+           >= PARSEC_CACHE_LINE_SIZE);
     for(intptr_t t = 0; t < NB_THREADS; t++)
         pthread_create(&threads[t], NULL, mempool_thread, (void*)t);
     for(int t = 0; t < NB_THREADS; t++)
