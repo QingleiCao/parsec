@@ -1430,6 +1430,79 @@ foreach(extra_lib IN ITEMS ${PARSEC_ATOMIC_SUPPORT_LIBS} ${PAPI_LIBRARIES})
   list(APPEND EXTRA_LIBS ${extra_lib})
 endforeach()
 
+# Set <out_var> to the link items given, with every CMake target among them
+# replaced by what a linker needs for it: the file of an imported library, then
+# the items the target links in turn, replaced the same way. A target name means
+# nothing to a linker, and parsec.pc is read by linkers. Items that are not
+# targets are kept in place, duplicates included.
+function(parsec_pkgconfig_expand_targets out_var)
+  set(libs)
+  set(todo ${ARGN})
+  set(seen_targets)
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" build_config)
+  # Not while(todo): an item such as FOO-NOTFOUND would end the loop early.
+  while(NOT "${todo}" STREQUAL "")
+    list(POP_FRONT todo item)
+    if(item MATCHES "^\\$<LINK_ONLY:(.+)>$")
+      list(PREPEND todo "${CMAKE_MATCH_1}")
+      continue()
+    endif()
+    if(item MATCHES "^\\$<")
+      message(STATUS "parsec.pc: link item ${item} left out (generator expression)")
+      continue()
+    endif()
+    if(NOT TARGET ${item})
+      list(APPEND libs "${item}")
+      continue()
+    endif()
+    if(item IN_LIST seen_targets)
+      continue()
+    endif()
+    list(APPEND seen_targets "${item}")
+    get_target_property(type ${item} TYPE)
+    get_target_property(imported ${item} IMPORTED)
+    if(imported AND NOT type STREQUAL "INTERFACE_LIBRARY")
+      # A stub library (CUDA's libcuda.so where no driver is installed) has an
+      # IMPORTED_IMPLIB and no IMPORTED_LOCATION.
+      set(props IMPORTED_LOCATION IMPORTED_IMPLIB)
+      get_target_property(configs ${item} IMPORTED_CONFIGURATIONS)
+      if(configs)
+        foreach(config IN ITEMS ${build_config} ${configs})
+          string(TOUPPER "${config}" config)
+          list(APPEND props IMPORTED_LOCATION_${config} IMPORTED_IMPLIB_${config})
+        endforeach()
+      endif()
+      foreach(prop IN LISTS props)
+        get_target_property(file ${item} ${prop})
+        if(file)
+          break()
+        endif()
+      endforeach()
+      if(file)
+        list(APPEND libs "${file}")
+      else()
+        message(WARNING "parsec.pc: no library file found for the imported target ${item}")
+      endif()
+    endif()
+    get_target_property(deps ${item} INTERFACE_LINK_LIBRARIES)
+    if(deps)
+      list(APPEND todo ${deps})
+    endif()
+  endwhile()
+  set(${out_var} ${libs} PARENT_SCOPE)
+endfunction()
+
+# libparsec links the accelerator runtimes publicly, as imported targets
+# (parsec/CMakeLists.txt), and EXTRA_LIBS holds the targets those link in turn.
+set(pkgconfig_link_items ${EXTRA_LIBS})
+if(PARSEC_HAVE_CUDA)
+  list(APPEND pkgconfig_link_items CUDA::cudart CUDA::cuda_driver)
+endif(PARSEC_HAVE_CUDA)
+if(PARSEC_HAVE_HIP)
+  list(APPEND pkgconfig_link_items hip::host)
+endif(PARSEC_HAVE_HIP)
+parsec_pkgconfig_expand_targets(EXTRA_LIBS ${pkgconfig_link_items})
+
 # Due to the lack of standardization detecting libraries under CMake leads
 # to inconsistent lists of libraries, where some libraries are using full path,
 # other a combination of "-L* and -l*" and others just the library name.
