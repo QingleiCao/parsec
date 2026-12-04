@@ -13,3 +13,6 @@ target_link_libraries(llp_order PRIVATE tests_runtime_common)
 
 parsec_addtest_executable(C llp_concurrent_push SOURCES llp_concurrent_push.c)
 target_link_libraries(llp_concurrent_push PRIVATE tests_runtime_common Threads::Threads)
+parsec_addtest_executable(C executed_tasks SOURCES executed_tasks.c ep_wrapper.c schedmicro_data.c)
+target_ptg_sources(executed_tasks PRIVATE "ep.jdf")
+target_link_libraries(executed_tasks PRIVATE tests_runtime_common)
