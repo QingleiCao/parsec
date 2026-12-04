@@ -10,6 +10,7 @@ extern "C" %{
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
 #include "parsec/data_internal.h"
 #include "parsec/mca/device/device.h"
+#include "parsec/sys/atomic.h"
 #include "tests/tests_runtime.h"
 
 /**
@@ -20,7 +21,10 @@ extern "C" %{
  *
  * ON_CPU(k) has a CPU body with the property and nothing else. Its file did
  * not compile: the function the property becomes was only generated for CUDA
- * and HIP bodies.
+ * and HIP bodies. The property is written as inline C, as DPLASMA writes it,
+ * and counts how many times it is evaluated: with a single CPU device the
+ * task runs on it whatever the property says, so in a run without GPUs this
+ * count is what tells that the property was taken into account.
  *
  * ON_GPU(k) has a CUDA body that asks for device k-1, and a CPU body. Every
  * tile prefers the CPU, so without the property the runtime runs the task
@@ -30,10 +34,18 @@ extern "C" %{
  *
  * Run with GPUs disabled, every task runs on the CPU. Run with CUDA devices,
  * ON_GPU(0) runs on the CPU and ON_GPU(k) on the (k-1) modulo n-th of the n
- * CUDA devices of the taskpool.
+ * CUDA devices of the taskpool. Either way, the property of each ON_CPU(k)
+ * must have been evaluated.
  */
 
-static int *ran_on;  /* index of the device where ON_CPU(k), then ON_GPU(k), ran */
+static int *ran_on;      /* index of the device where ON_CPU(k), then ON_GPU(k), ran */
+static int32_t *asked;   /* how many times the property of ON_CPU(k) was evaluated */
+
+static int ask_for(int k)
+{
+    (void)parsec_atomic_fetch_inc_int32(&asked[k]);
+    return k;
+}
 
 %}
 
@@ -46,7 +58,7 @@ ON_CPU(k)
 
   READ A <- descA(k, 0)
 
-BODY [device = k]
+BODY [device = %{ return ask_for(k); %}]
   ran_on[k] = this_task->selected_device->device_index;
 END
 
@@ -119,6 +131,7 @@ int main(int argc, char *argv[])
                                      parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
     parsec_data_collection_set_key(&descA.super.super, "A");
     ran_on = (int*)malloc(2 * NB_TASKS * sizeof(int));
+    asked = (int32_t*)calloc(NB_TASKS, sizeof(int32_t));
     for(int m = 0; m < 2 * NB_TASKS; m++) {
         ran_on[m] = -1;
         if( (int)descA.super.super.rank_of(&descA.super.super, m, 0) != rank ) continue;
@@ -157,6 +170,10 @@ int main(int argc, char *argv[])
                     device_name(ran_on[m]), ran_on[m], device_name(expected), expected);
             nb_errors++;
         }
+        if( (m < NB_TASKS) && (asked[k] < 1) ) {
+            fprintf(stderr, "ON_CPU(%d) ran without evaluating its property\n", k);
+            nb_errors++;
+        }
     }
 
     rc = parsec_tests_allreduce(parsec, &nb_errors, &total, 1,
@@ -170,6 +187,7 @@ int main(int argc, char *argv[])
     parsec_taskpool_free((parsec_taskpool_t*)tp);
     free(cuda);
     free(ran_on);
+    free(asked);
     parsec_data_free(descA.mat);
     parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
 
