@@ -426,6 +426,12 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
     }
     dc->super.nb_local_tiles = (int)nb_local_tiles;
     dc->super.data_map = (parsec_data_t**)calloc(dc->super.nb_local_tiles, sizeof(parsec_data_t*));
+    if( (NULL == dc->super.data_map) && (dc->super.nb_local_tiles > 0) ) {
+        parsec_warning("SBC Distribution:\tcannot allocate the map of %d local tiles",
+                       dc->super.nb_local_tiles);
+        parsec_tiled_matrix_destroy(&dc->super);  /* also frees col_offset */
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
     dc->super.slm = dc->super.llm = dc->super.lm;
     dc->super.sln = dc->super.lln = dc->super.ln;
 
