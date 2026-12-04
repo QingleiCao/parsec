@@ -529,8 +529,15 @@ int __parsec_schedule_vp(parsec_execution_stream_t* submission_es,
              * the tasks of every stream of the VP go through the queue of that
              * one stream. */
             if( NULL != submission_es && NULL != submission_es->scheduler_object &&
-                vp == submission_es->virtual_process->vp_id )
+                vp == submission_es->virtual_process->vp_id ) {
+#if defined(PARSEC_DEBUG_PARANOID)
+                /* As below, only the thread of submission_es may schedule on
+                 * it: a scheduler may count on a single writer for the queue
+                 * of a stream other than 0 (llp does). */
+                assert( (parsec_my_execution_stream() == submission_es) );
+#endif  /* defined(PARSEC_DEBUG_PARANOID) */
                 target_es = submission_es;
+            }
 
             ret = __parsec_schedule(target_es, ring, distance);
             if( 0 != ret )
