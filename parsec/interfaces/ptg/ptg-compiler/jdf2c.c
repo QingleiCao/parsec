@@ -3625,8 +3625,10 @@ static void jdf_generate_internal_init(const jdf_t *jdf, const jdf_function_entr
                 continue;
             if(vl->expr->op != JDF_RANGE && vl->expr->local_variables == NULL)
                 continue;
-            coutput("int32_t __%s_min = 0x7fffffff, __%s_max = 0;", vl->name, vl->name);
-            coutput("int32_t %s%s_min = 0x7fffffff, %s%s_max = 0;",
+            /* The bounds start empty (max < min), so that the first value
+             * seen sets both, whatever its sign */
+            coutput("int32_t __%s_min = INT32_MAX, __%s_max = INT32_MIN;", vl->name, vl->name);
+            coutput("int32_t %s%s_min = INT32_MAX, %s%s_max = INT32_MIN;",
                     JDF2C_NAMESPACE, vl->name, JDF2C_NAMESPACE, vl->name);
             /* prepare the epilog output to prevent compiler from complaining about initialized but unused data */
             string_arena_add_string(sa_end, "(void)__%s_min; (void)__%s_max;",
