@@ -168,14 +168,11 @@ parsec_reduce_col_New( const parsec_tiled_matrix_t* src,
                       parsec_operator_t op,
                       void* op_data );
 
-extern void parsec_reduce_col_Destruct( struct parsec_taskpool_s *o );
-
 extern struct parsec_taskpool_s*
 parsec_reduce_row_New( const parsec_tiled_matrix_t* src,
                       parsec_tiled_matrix_t* dest,
                       parsec_operator_t op,
                       void* op_data );
-extern void parsec_reduce_row_Destruct( struct parsec_taskpool_s *o );
 
 extern struct parsec_taskpool_s*
 parsec_apply_New(     parsec_matrix_uplo_t uplo,
@@ -212,12 +209,6 @@ parsec_redistribute_New(parsec_tiled_matrix_t *source,
                         int disi_target, int disj_target);
 
 /**
- * @brief Cases other than that of parsec_redistribute_ss_Destruct
- * @param [inout] the parsec object to destroy
- */
-void parsec_redistribute_Destruct(parsec_taskpool_t *taskpool);
-
-/**
  * @brief Redistribute source to target of PTG
  *
  * @details
@@ -239,29 +230,6 @@ int parsec_redistribute(parsec_context_t *parsec,
                         int size_row, int size_col,
                         int disi_source, int disj_source,
                         int disi_target, int disj_target);
-
-/**
- * @brief Non-blocking function of redistribute for DTD
- *
- * @details
- * Source and target could be ANY distribution with ANY displacement
- * in both source and target.
- *
- * @param [in] source: source distribution, already distributed and allocated
- * @param [out] target: target distribution, redistributed and allocated
- * @param [in] size_row: row size to be redistributed
- * @param [in] size_col: column size to be redistributed
- * @param [in] disi_source: row displacement in source
- * @param [in] disj_source: column displacement in source
- * @param [in] disi_target: row displacement in target
- * @param [in] disj_target: column displacement in target
- */
-int parsec_redistribute_dtd_New(parsec_context_t *parsec,
-                            parsec_tiled_matrix_t *source,
-                            parsec_tiled_matrix_t *target,
-                            int size_row, int size_col,
-                            int disi_source, int disj_source,
-                            int disi_target, int disj_target);
 
 /**
  * @brief Redistribute source to target of DTD
