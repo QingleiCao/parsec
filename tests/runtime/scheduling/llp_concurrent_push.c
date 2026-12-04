@@ -23,8 +23,17 @@
  * only: the tasks the other thread pushed in the meantime must still come
  * out in priority order, ahead of the queued ones.
  *
+ * The same rounds then run on stream 1, as the thread of stream 1 (this
+ * thread takes its place: the context is never started, so that thread
+ * waits). llp puts a merged LIFO back with a plain store on the streams other
+ * than 0, which is only right if no other thread pushes into it meanwhile.
+ * Other threads do schedule on such a stream: __parsec_reschedule() from a
+ * GPU manager, the startup of a map operator. Every task must still come out
+ * exactly once, and in priority order among the tasks selected from the same
+ * LIFO (the tasks of the other thread may land in another one).
+ *
  * The race cannot be forced, only made likely: the test reports how many
- * pushes happened while stream 0 was scheduling, and passes without proving
+ * pushes happened while the stream was scheduling, and passes without proving
  * anything if none did (e.g., on a single core).
  */
 #include "parsec.h"
@@ -96,12 +105,15 @@ static parsec_task_t *new_task(int id, int priority)
 static int run_round(parsec_execution_stream_t *es, int merge_distance,
                      int round, int *nb_overlaps)
 {
+    /* the last priority selected from the LIFO of es (distance 0), and from
+     * the LIFOs of the other streams */
+    int last_priority[2] = { INT_MAX, INT_MAX };
     parsec_task_t **tasks = malloc(NB_TASKS * sizeof(parsec_task_t*));
     char *selected = calloc(NB_TASKS, 1);
     race_t race = { .es = es, .tasks = tasks + NB_QUEUED };
     parsec_task_t *task;
     pthread_t thread;
-    int i, nb_merged = 0, nb_expected, nb_got = 0, nb_left, last_priority = INT_MAX;
+    int i, nb_merged = 0, nb_expected, nb_got = 0, nb_left;
     int32_t distance;
     const char *error = NULL;
 
@@ -140,12 +152,12 @@ static int run_round(parsec_execution_stream_t *es, int merge_distance,
             error = "selected an unknown task";
         } else if( selected[id] ) {
             error = "selected a task twice";
-        } else if( task->priority > last_priority ) {
+        } else if( task->priority > last_priority[0 != distance] ) {
             error = "selected a task out of priority order";
         }
         if( NULL != error ) break;
         selected[id] = 1;
-        last_priority = task->priority;
+        last_priority[0 != distance] = task->priority;
         nb_got++;
     }
     if( NULL == error && nb_got != nb_expected ) {
@@ -170,15 +182,15 @@ static int run_round(parsec_execution_stream_t *es, int merge_distance,
         error = "more tasks than scheduled";
     }
     if( NULL != error ) {
-        fprintf(stderr, "FAIL distance %d round %d: %s (%d of %d selected, %d pushes during a merge%s)\n",
-                merge_distance, round, error, nb_got, nb_expected, race.nb_overlaps,
+        fprintf(stderr, "FAIL stream %d distance %d round %d: %s (%d of %d selected, %d pushes during a merge%s)\n",
+                es->th_id, merge_distance, round, error, nb_got, nb_expected, race.nb_overlaps,
                 nb_left > NB_TASKS ? ", and the queue does not empty" :
                 nb_left > 0 ? ", and tasks were still queued" : "");
         return 1;
     }
 
-    printf("ok   distance %d round %d: %d tasks, %d merged by stream 0, %d of the %d pushes during one of these\n",
-           merge_distance, round, nb_got, nb_merged, race.nb_overlaps, NB_PUSHED);
+    printf("ok   stream %d distance %d round %d: %d tasks, %d merged by the stream, %d of the %d pushes during one of these\n",
+           es->th_id, merge_distance, round, nb_got, nb_merged, race.nb_overlaps, NB_PUSHED);
     *nb_overlaps += race.nb_overlaps;
     return 0;
 }
@@ -186,6 +198,7 @@ static int run_round(parsec_execution_stream_t *es, int merge_distance,
 int main(int argc, char *argv[])
 {
     parsec_context_t *parsec = NULL;
+    parsec_execution_stream_t *me;
     const char *sched_name;
     int rc, failed = 0, nb_overlaps = 0;
 
@@ -195,23 +208,35 @@ int main(int argc, char *argv[])
      * free to run on different cores */
     setenv("PARSEC_MCA_runtime_bind_main_thread", "0", 1);
 
-    rc = parsec_tests_context_init(1, PARSEC_TEST_THREAD_SERIALIZED,
+    /* two streams: the context is never started, so the thread of the
+     * second one waits while this thread plays its part */
+    rc = parsec_tests_context_init(2, PARSEC_TEST_THREAD_SERIALIZED,
                                    &argc, &argv, &parsec, NULL, NULL);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
 
     sched_name = parsec_current_scheduler->component->base_version.mca_component_name;
+    me = parsec_my_execution_stream();
     if( 0 != strcmp(sched_name, "llp") ) {
         fprintf(stderr, "FAIL the selected scheduler is %s, not llp\n", sched_name);
         failed = 1;
+    } else if( me->virtual_process->nb_cores < 2 ) {
+        fprintf(stderr, "FAIL the context has %d execution stream, not 2\n",
+                me->virtual_process->nb_cores);
+        failed = 1;
     } else {
-        for( size_t d = 0; d < sizeof(merge_distances) / sizeof(merge_distances[0]); d++ ) {
-            for( int r = 0; r < NB_ROUNDS && 0 == failed; r++ ) {
-                failed += run_round(parsec_my_execution_stream(), merge_distances[d],
-                                    r, &nb_overlaps);
+        for( int t = 0; t < 2 && 0 == failed; t++ ) {
+            parsec_execution_stream_t *es = me->virtual_process->execution_streams[t];
+            /* this thread schedules on es as its own thread would */
+            parsec_set_my_execution_stream(es);
+            for( size_t d = 0; d < sizeof(merge_distances) / sizeof(merge_distances[0]); d++ ) {
+                for( int r = 0; r < NB_ROUNDS && 0 == failed; r++ ) {
+                    failed += run_round(es, merge_distances[d], r, &nb_overlaps);
+                }
             }
         }
+        parsec_set_my_execution_stream(me);
         if( 0 == failed && 0 == nb_overlaps ) {
-            printf("note no push happened while stream 0 was scheduling: "
+            printf("note no push happened while a stream was scheduling: "
                    "the concurrent path was not exercised\n");
         }
     }
