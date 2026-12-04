@@ -622,21 +622,25 @@ static inline int parsec_device_stream_is_counted(const parsec_execution_stream_
 void parsec_device_count_executed_task(parsec_execution_stream_t *es,
                                        parsec_device_module_t *device)
 {
+    parsec_device_module_t *previous;
+    uint64_t count;
+
     if( !parsec_device_stream_is_counted(es) ) {
         parsec_atomic_fetch_inc_int64((int64_t*)&device->executed_tasks);
         return;
     }
-    if( es->executed_tasks_device == device ) {
-        es->executed_tasks++;
+    previous = PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks_device);
+    count    = PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks);
+    if( previous == device ) {
+        PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, count + 1);
         return;
     }
     /* The stream changes device: what it counted goes to the previous one */
-    if( 0 != es->executed_tasks ) {
-        parsec_atomic_fetch_add_int64((int64_t*)&es->executed_tasks_device->executed_tasks,
-                                      (int64_t)es->executed_tasks);
+    if( (NULL != previous) && (0 != count) ) {
+        parsec_atomic_fetch_add_int64((int64_t*)&previous->executed_tasks, (int64_t)count);
     }
-    es->executed_tasks        = 1;
-    es->executed_tasks_device = device;
+    PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, (uint64_t)1);
+    PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks_device, device);
 }
 
 /* Go through the streams that count tasks for device. Return the number of
@@ -657,13 +661,13 @@ static uint64_t parsec_device_executed_tasks_in_streams(parsec_device_module_t *
         if( NULL == vp ) continue;
         for(int32_t t = 0; t < vp->nb_cores; t++) {
             parsec_execution_stream_t *es = vp->execution_streams[t];
-            if( (NULL == es) || (es->executed_tasks_device != device) ) continue;
-            count += es->executed_tasks;
-            if( give || forget ) es->executed_tasks = 0;
-            if( forget ) es->executed_tasks_device = NULL;
+            if( (NULL == es) || (PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks_device) != device) ) continue;
+            count += PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks);
+            if( give || forget ) PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, (uint64_t)0);
+            if( forget ) PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks_device, (parsec_device_module_t*)NULL);
         }
     }
-    if( give ) device->executed_tasks += count;
+    if( give ) parsec_atomic_fetch_add_int64((int64_t*)&device->executed_tasks, (int64_t)count);
     return count;
 }
 
@@ -688,7 +692,8 @@ void parsec_devices_save_statistics(uint64_t **pstats) {
         parsec_device_module_t *device = parsec_devices[i];
         if(NULL == device) continue;
         assert( i == device->device_index );
-        executed_tasks[i] = device->executed_tasks + parsec_device_executed_tasks_in_streams(device, 0, 0);
+        executed_tasks[i] = PARSEC_DEVICE_COUNT_LOAD(&device->executed_tasks) +
+                            parsec_device_executed_tasks_in_streams(device, 0, 0);
         nb_evictions[i]   = device->nb_evictions;
         rejected_tasks[i] = device->nb_rejected_tasks;
         transfer_in[i]    = device->data_in_from_device[0]; /* cpu-core device */

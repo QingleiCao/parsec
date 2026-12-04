@@ -493,9 +493,16 @@ PARSEC_DECLSPEC int parsec_mca_device_remove(parsec_device_module_t* device);
  * A stream that is not one of the streams of a virtual process (the
  * communication thread) is not looked at by the statistics: its tasks are
  * counted in device->executed_tasks directly.
+ *
+ * es->executed_tasks and es->executed_tasks_device are read by the
+ * statistics while the stream writes them: every access to them goes through
+ * PARSEC_DEVICE_COUNT_LOAD/STORE, relaxed atomic loads and stores (a plain
+ * move on the usual targets).
  */
 PARSEC_DECLSPEC void parsec_device_count_executed_task(parsec_execution_stream_t *es,
                                                        parsec_device_module_t *device);
+#define PARSEC_DEVICE_COUNT_LOAD(p)     __atomic_load_n((p), __ATOMIC_RELAXED)
+#define PARSEC_DEVICE_COUNT_STORE(p, v) __atomic_store_n((p), (v), __ATOMIC_RELAXED)
 
 /**
  * Reset the current devices statistics.

@@ -308,8 +308,10 @@ int __parsec_execute( parsec_execution_stream_t* es,
         task->status = PARSEC_TASK_STATUS_COMPLETE;
         if(!PARSEC_DEV_IS_GPU(dev->type)) {
             /* accelerators count their own executed tasks */
-            if( es->executed_tasks_device == dev ) {
-                es->executed_tasks++;  /* in the stream: no other stream writes it */
+            if( PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks_device) == dev ) {
+                /* in the stream: no other stream writes it, the statistics read it */
+                PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks,
+                                          PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks) + 1);
             } else {
                 parsec_device_count_executed_task(es, dev);
             }
