@@ -11,7 +11,10 @@ PKG_CONFIG_PATH += ":${PARSEC_PKGCONFIG}"
 CC = gcc
 
 CFLAGS  = $(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --cflags parsec)
-# Record where libparsec lives, so the programs run without LD_LIBRARY_PATH
+# Record where libparsec lives, so the programs find it when they run.
+# pkg-config names other libraries, such as MPI and hwloc, by their full
+# path, and they get no run path: the environment has to provide them
+# (LD_LIBRARY_PATH, or the default library directories).
 LDFLAGS = $(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --libs parsec) \
           -Wl,-rpath,$(shell PKG_CONFIG_PATH="${PKG_CONFIG_PATH}" pkg-config --variable=libdir parsec)
 
