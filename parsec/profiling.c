@@ -649,6 +649,11 @@ int parsec_profiling_fini( void )
         free(t);
     }
     PARSEC_OBJ_DESTRUCT(&streams);
+    /* The thread that calls parsec_fini() usually calls the next parsec_init()
+     * too, and with compiler TLS its slot outlives this call. Left set, it
+     * would point at the stream freed above, which the binary substrate reads
+     * when the next context opens its profile file. */
+    PARSEC_TLS_SET_SPECIFIC(tls_profiling, NULL);
 
     dictionary_clear();
     for( int i = 0; i < PARSEC_PROFILING_KEYS_MAX / PARSEC_PROFILING_KEYS_CHUNK; i++ ) {

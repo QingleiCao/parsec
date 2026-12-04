@@ -1278,6 +1278,10 @@ static int binary_dump( void )
     close(file_backend_fd);
     file_backend_fd = -1;
     file_backend_extendable = 0;
+    /* The next binary_open(), in a later context, writes a new file from its
+     * first byte. */
+    file_backend_size = 0;
+    file_backend_next_offset = 0;
     free(bpf_filename);
     bpf_filename = NULL;
     pthread_mutex_unlock(&file_backend_lock);
