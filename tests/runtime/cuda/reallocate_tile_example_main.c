@@ -48,7 +48,8 @@ int main(int argc, char **argv)
 #if defined(DISTRIBUTED)
         MPI_Finalize();
 #endif
-        return EXIT_SUCCESS;
+        /* A skip, not a pass: SKIP_RETURN_CODE in tests/CMakeLists.txt */
+        return -PARSEC_ERR_DEVICE;
     }
 
     parsec_matrix_block_cyclic_init(&dcA, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE,
