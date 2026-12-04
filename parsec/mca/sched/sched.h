@@ -322,6 +322,22 @@ typedef void (*parsec_sched_base_module_stats_fn_t)(parsec_execution_stream_t* e
  */
 typedef void (*parsec_sched_base_module_remove_fn_t)(parsec_context_t* master);
 
+/**
+ * @brief Hand back the tasks kept for one execution stream.
+ *
+ * @details
+ *   Called from __parsec_schedule_flush_private() by an execution stream that
+ *   is about to stop selecting tasks for a long time, for instance to manage a
+ *   device. A scheduler that keeps ready tasks for this stream, tasks that the
+ *   other streams do not take, or take only late, puts them where the other
+ *   streams find them.
+ *
+ *   Optional: NULL when the scheduler keeps no such tasks.
+ *
+ *  @param[in] es the calling execution stream
+ */
+typedef void (*parsec_sched_base_module_flush_fn_t)(parsec_execution_stream_t* es);
+
 struct parsec_sched_base_module_1_0_0_t {
     parsec_sched_base_module_install_fn_t      install;
     parsec_sched_base_module_flow_init_fn_t    flow_init;
@@ -329,6 +345,7 @@ struct parsec_sched_base_module_1_0_0_t {
     parsec_sched_base_module_select_fn_t       select;
     parsec_sched_base_module_stats_fn_t        display_stats;
     parsec_sched_base_module_remove_fn_t       remove;
+    parsec_sched_base_module_flush_fn_t        flush;
 };
 
 typedef struct parsec_sched_base_module_1_0_0_t parsec_sched_base_module_1_0_0_t;

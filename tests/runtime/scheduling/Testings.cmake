@@ -28,6 +28,8 @@ endif()
 # the rest.
 if( "lfq" IN_LIST MCA_sched )
     parsec_addtest_cmd(runtime/scheduling/stalled:lfq ${_schedmicro_launcher} runtime/scheduling/stalled -c 4 -- --mca mca_sched lfq)
+    # A thread that starts to manage a device hands back the tasks lfq keeps for it
+    parsec_addtest_cmd(runtime/scheduling/lfq_flush ${SHM_TEST_CMD_LIST} runtime/scheduling/lfq_flush)
 endif( "lfq" IN_LIST MCA_sched )
 
 if( MPI_C_FOUND )
