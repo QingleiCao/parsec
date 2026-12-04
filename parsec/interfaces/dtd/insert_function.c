@@ -3618,6 +3618,19 @@ parsec_dtd_share_tiles_between_flows(parsec_dtd_task_t *this_task)
         if( (NULL == tile) || (flow->op_type & PARSEC_DONT_TRACK) || (flow->flags & FLOW_SHARES_TILE) ) {
             continue;  /* not tracked, or seen with an earlier flow */
         }
+        /* A lead that is not the first flow of its tile has FLOW_SHARES_TILE
+         * cleared below, so this loop reaches it again: its tile is grouped
+         * already, and counting its writers a second time would give back
+         * references the task still needs. */
+        for( other = 0; other < first; other++ ) {
+            if( (FLOW_OF(this_task, other)->tile == tile) &&
+                !(FLOW_OF(this_task, other)->op_type & PARSEC_DONT_TRACK) ) {
+                break;
+            }
+        }
+        if( other < first ) {
+            continue;
+        }
 
         lead = first;
         writers = parsec_dtd_flow_writes(flow);
