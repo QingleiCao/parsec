@@ -15,6 +15,7 @@ extern "C" %{
 
 #include "parsec/parsec_config.h"
 #include "parsec/utils/mca_param.h"
+#include "parsec/data_internal.h"
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
 
 #include <assert.h>
@@ -33,6 +34,22 @@ extern void cuda_pong_kernel(int *dev_data, int idx, void *stream);
 #if defined(PARSEC_HAVE_DEV_HIP_SUPPORT)
 extern void hip_pong_kernel(int *dev_data, int idx, void *stream);
 #endif
+
+/* Once its stage in is over, the copy a writer is handed has to own the
+ * value, on the device of the task. Without that, the values still come out
+ * right: only the assertion in parsec_device_kernel_pop_task() notices, and
+ * a Release build does not have it. Checked here so that every build does. */
+static void check_write_ownership(const parsec_data_copy_t *copy, int device_index,
+                                  int k, int *nb_err)
+{
+    if( (PARSEC_DATA_COHERENCY_OWNED != copy->coherency_state) ||
+        (device_index != copy->original->owner_device) ) {
+        fprintf(stderr, "WRITER(%d): the copy it writes on device %d is in coherency state %d "
+                "and the data names device %d as its owner: the copy should own the data\n",
+                k, device_index, (int)copy->coherency_state, (int)copy->original->owner_device);
+        (*nb_err)++;
+    }
+}
 
 %}
 
@@ -85,12 +102,14 @@ RW T <- T READER(k)
 
 BODY [type=CUDA]
 {
+    check_write_ownership(this_task->data._f_T.data_out, gpu_device->super.device_index, k, NB_ERR);
     cuda_pong_kernel(T, k, (void*)parsec_body.stream);
 }
 END
 
 BODY [type=HIP]
 {
+    check_write_ownership(this_task->data._f_T.data_out, gpu_device->super.device_index, k, NB_ERR);
     hip_pong_kernel(T, k, (void*)parsec_body.stream);
 }
 END
