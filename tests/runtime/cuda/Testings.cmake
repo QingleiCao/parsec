@@ -22,7 +22,20 @@ if(PARSEC_HAVE_CUDA)
       # device_inject_disable is debug-only. It sends a task back out through
       # parsec_device_kernel_cleanout(), the exit that skips the pop stage.
       parsec_addtest_cmd(runtime/cuda/stress:gpu:capped:disable ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/stress -n 512 -d 60 -- --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 32 --mca device_inject_disable 7 --mca device_show_statistics 1)
+      if( "llp" IN_LIST MCA_sched )
+        # llp hands out tasks with the links its LIFO left on them, which the
+        # fallback must not pass on.
+        parsec_addtest_cmd(runtime/cuda/stress:gpu:capped:disable:llp ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/stress -n 512 -d 60 -- --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 32 --mca device_inject_disable 7 --mca mca_sched llp --mca device_show_statistics 1)
+      endif()
     endif()
+  endif()
+  if(TARGET gpu_decline)
+    # Every CUDA body declines the device, so every task goes back to the
+    # scheduler from the device manager. Under each scheduler, as some hand
+    # out tasks with stale list links.
+    foreach(_sched ${MCA_sched})
+      parsec_addtest_cmd(runtime/cuda/gpu_decline:gpu:${_sched} ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_decline --mca device_cuda_enabled 1 --mca mca_sched ${_sched})
+    endforeach()
   endif()
   if(TARGET new_staging)
     # NEW buffers read by GPU tasks (issues #795 and #872). The drain between
