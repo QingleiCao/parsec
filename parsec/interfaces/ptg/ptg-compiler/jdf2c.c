@@ -1451,6 +1451,23 @@ static int jdf_dep_final_write_reads_local_defs(const jdf_dep_t *dl)
 }
 
 /**
+ * Tell if call, one of the calls of the output dependency dl, writes a data
+ * collection with the same tile and the same datatypes for every index of
+ * the ranges of dl: neither its parameters nor the datatypes of dl read the
+ * local definitions of dl, of which one at least is a range.
+ */
+static int jdf_dep_final_write_is_index_free(const jdf_dep_t *dl, const jdf_call_t *call)
+{
+    const jdf_expr_t *defs = dl->local_defs;
+
+    return JDF_CALL_IS_DATA_COLLECTION(call) &&
+           jdf_local_defs_have_range(defs) &&
+           !jdf_call_reads_local_defs(call, defs) &&
+           !jdf_datatype_reads_local_defs(&dl->datatype_local, defs) &&
+           !jdf_datatype_reads_local_defs(&dl->datatype_data, defs);
+}
+
+/**
  * Bring the local definitions of the stack defs in scope, from the outermost
  * to the innermost: add to sa a block that declares each of them and, for a
  * range, a loop over its values. Each value is also stored in the ldef[]
@@ -6624,6 +6641,30 @@ static void jdf_generate_code_call_final_write(const jdf_t *jdf,
     string_arena_free(sa_count_dst);
 }
 
+/**
+ * The final write of call, inside the guard of dl. When once is not NULL, it
+ * names a flag, initialized to 0 outside the ranges of dl, that lets only
+ * the first index for which the guard holds write the tile.
+ */
+static void
+jdf_generate_code_call_final_write_once(const jdf_t *jdf,
+                                        const jdf_function_entry_t *f,
+                                        const jdf_dep_t *dl,
+                                        const jdf_call_t *call,
+                                        const char *once,
+                                        const jdf_dataflow_t *flow)
+{
+    if( NULL == once ) {
+        jdf_generate_code_call_final_write( jdf, f, call, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "  ", flow );
+        return;
+    }
+    coutput("    if( !%s ) {\n"
+            "      %s = 1;\n",
+            once, once);
+    jdf_generate_code_call_final_write( jdf, f, call, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "    ", flow );
+    coutput("    }\n");
+}
+
 static void
 jdf_generate_code_flow_final_writes(const jdf_t *jdf,
                                     const jdf_function_entry_t* f,
@@ -6642,6 +6683,7 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
 
     for(dl = flow->deps; dl != NULL; dl = dl->next) {
         int nb_open_ldef = 0;
+        const char *once_true = NULL, *once_false = NULL;
 
         if( dl->dep_flags & JDF_DEP_FLOW_IN )
             /** No final write for input-only flows */
@@ -6649,6 +6691,23 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
 
         if( jdf_dep_final_write_reads_local_defs(dl) ) {
             string_arena_t *sa_ldef = string_arena_new(64);
+
+            /* Over a range, a tile that does not depend on the index is the
+             * same for every index whose guard holds: write it once */
+            if( (JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) &&
+                jdf_dep_final_write_is_index_free(dl, dl->guard->calltrue) )
+                once_true = JDF2C_NAMESPACE"written_true";
+            if( (JDF_GUARD_TERNARY == dl->guard->guard_type) &&
+                jdf_dep_final_write_is_index_free(dl, dl->guard->callfalse) )
+                once_false = JDF2C_NAMESPACE"written_false";
+            if( (NULL != once_true) || (NULL != once_false) ) {
+                coutput("  {  /* Tiles written once over the range */\n");
+                if( NULL != once_true )
+                    coutput("    int %s = 0;\n", once_true);
+                if( NULL != once_false )
+                    coutput("    int %s = 0;\n", once_false);
+            }
+
             nb_open_ldef = jdf_local_defs_open(sa_ldef, "  ", dl->local_defs, NULL,
                                                "this_task->locals.", &info);
             coutput("%s", string_arena_get_string(sa_ldef));
@@ -6665,7 +6724,7 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
             if( dl->guard->calltrue->var == NULL ) {
                 coutput("  if( %s ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->calltrue, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->calltrue, once_true, flow );
                 coutput("  }\n");
             }
             break;
@@ -6673,16 +6732,16 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
             if( dl->guard->calltrue->var == NULL ) {
                 coutput("  if( %s ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->calltrue, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->calltrue, once_true, flow );
                 if( dl->guard->callfalse->var == NULL ) {
                     coutput("  } else {\n");
-                    jdf_generate_code_call_final_write( jdf, f, dl->guard->callfalse, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "  ", flow );
+                    jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->callfalse, once_false, flow );
                 }
                 coutput("  }\n");
             } else if ( dl->guard->callfalse->var == NULL ) {
                 coutput("  if( !(%s) ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->callfalse, dl->datatype_local, dl->datatype_remote, dl->datatype_data, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->callfalse, once_false, flow );
                 coutput("  }\n");
             }
             break;
@@ -6693,6 +6752,8 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
             coutput("%s", string_arena_get_string(sa_ldef));
             string_arena_free(sa_ldef);
         }
+        if( (NULL != once_true) || (NULL != once_false) )
+            coutput("  }\n");
     }
 
     string_arena_free(sa);
