@@ -2195,15 +2195,35 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
         if( NULL != current_task->super.data[current_dep].data_in ) {
             /* A task that ran on an accelerator comes back with the copy its
              * successors must be given already in data_out: the copy on the
-             * device for a flow it wrote (the host copy once that flow has been
-             * pushed out), and the host copy for a flow it only read. Replacing
-             * it with data_in would hand the successors the copy the task
-             * started from, which a write on the device has made stale; a
-             * successor running on another accelerator would then compute on
-             * the old version. */
-            if( (NULL != current_task->super.data[current_dep].data_out) &&
+             * device for a flow it wrote, and the host copy for a flow it only
+             * read. Replacing it with data_in would hand the successors the
+             * copy the task started from, which a write on the device has made
+             * stale; a successor running on another accelerator would then
+             * compute on the old version. */
+            parsec_data_copy_t *out = current_task->super.data[current_dep].data_out;
+            if( (NULL != out) &&
                 (NULL != this_task->selected_device) &&
                 PARSEC_DEV_IS_GPU(this_task->selected_device->type) ) {
+                /* A flow inserted with PARSEC_PUSHOUT is how a DTD program says
+                 * that a consumer on the host follows: a CPU task, a flush, or a
+                 * communication engine that cannot read device memory. The pop
+                 * has made the host copy current, but it leaves the device copy
+                 * in data_out when MPI may send from GPU memory, and those
+                 * consumers would then be handed a device pointer. Give them the
+                 * host copy, as DTD did before it kept device copies at all.
+                 * The conditions are the ones under which the pop pushed out:
+                 * a written flow, on a copy the runtime manages. */
+                int op_type = FLOW_OF(current_task, current_dep)->op_type;
+                if( (op_type & PARSEC_PUSHOUT) &&
+                    ((PARSEC_OUTPUT == (op_type & PARSEC_GET_OP_TYPE)) ||
+                     (PARSEC_INOUT == (op_type & PARSEC_GET_OP_TYPE))) &&
+                    parsec_mca_device_is_gpu(out->device_index) &&
+                    (out->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) {
+                    parsec_data_copy_t *host = out->original->device_copies[0];
+                    assert(NULL != host);
+                    assert(host->version == out->version);
+                    current_task->super.data[current_dep].data_out = host;
+                }
                 continue;
             }
             current_task->super.data[current_dep].data_out = current_task->super.data[current_dep].data_in;
