@@ -75,6 +75,7 @@ if(PARSEC_HAVE_QPU)
   endif(MPI_C_FOUND)
 
   qpu_addtest_executable(dtd_qpu_chain SOURCES dtd_qpu_chain.c)
+  qpu_addtest_executable(dtd_qpu_mixed SOURCES dtd_qpu_mixed.c)
 
   # The sampler and the mock backend on their own: no runtime is started.
   qpu_addtest_executable(qpu_sampler_test SOURCES qpu_sampler_test.c)

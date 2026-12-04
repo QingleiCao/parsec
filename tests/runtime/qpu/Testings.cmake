@@ -130,6 +130,13 @@ if(PARSEC_HAVE_QPU)
               ${_qpu} --mca device_qpu_mock_delay uniform:200:5000)
   qpu_addtest(runtime/qpu/chain:dtd ${SHM_TEST_CMD_LIST} runtime/qpu/dtd_qpu_chain -n 32
               ${_qpu} --mca device_qpu_mock_delay const:20000)
+  # A DTD class with a CPU and a QPU chore, added in either order: the body
+  # of the chore the device layer selected runs, the QPU's when the context
+  # has a QPU, the CPU's when it has none.
+  qpu_addtest(runtime/qpu/mixed:dtd ${SHM_TEST_CMD_LIST} runtime/qpu/dtd_qpu_mixed -n 8 -x qpu ${_qpu})
+  qpu_addtest(runtime/qpu/mixed:dtd:cpufirst ${SHM_TEST_CMD_LIST} runtime/qpu/dtd_qpu_mixed -n 8 -c -x qpu ${_qpu})
+  qpu_addtest(runtime/qpu/mixed:dtd:noqpu ${SHM_TEST_CMD_LIST} runtime/qpu/dtd_qpu_mixed -n 8 -x cpu)
+  qpu_addtest(runtime/qpu/mixed:dtd:noqpu:cpufirst ${SHM_TEST_CMD_LIST} runtime/qpu/dtd_qpu_mixed -n 8 -c -x cpu)
   # The same chains with a quantum task whose body is not of the QPU type.
   qpu_addtest(runtime/qpu/chain:cputype ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_chain_cputype -n 32 -l 3 -e 5
               ${_qpu} --mca device_qpu_mock_delay uniform:200:5000)
