@@ -59,6 +59,12 @@ void parsec_arena_auto_fini(void);
  * accelerator data) pinned host memory without pinning the data collections,
  * which accelerators register themselves. Each arena keeps the pair it was
  * constructed with.
+ *
+ * Like parsec_data_allocate, the pair belongs to the application: parsec_fini
+ * leaves it set, so arenas constructed after a later parsec_init use it too.
+ * An application whose allocator depends on state it tears down between
+ * contexts (a GPU context for pinned memory, say) sets both to NULL, or to a
+ * new pair, before it constructs arenas in the next context.
  */
 extern parsec_data_allocate_t parsec_arena_data_allocate;
 extern parsec_data_free_t     parsec_arena_data_free;
