@@ -1,6 +1,12 @@
 parsec_addtest_cmd(api/trim_chores ${SHM_TEST_CMD_LIST} api/trim_chores)
 parsec_addtest_cmd(api/init_fini ${SHM_TEST_CMD_LIST} api/init_fini)
 parsec_addtest_cmd(api/reinit ${SHM_TEST_CMD_LIST} api/reinit)
+if( PARSEC_PROF_TRACE )
+  # Every round writes a profile file: the next context must start its file from the first byte.
+  parsec_addtest_cmd(api/reinit:prof ${SHM_TEST_CMD_LIST} api/reinit)
+  set_property(TEST api/reinit:prof APPEND PROPERTY ENVIRONMENT
+               "PARSEC_MCA_profile_filename=${CMAKE_CURRENT_BINARY_DIR}/reinit_prof")
+endif( PARSEC_PROF_TRACE )
 parsec_addtest_cmd(api/touch  ${SHM_TEST_CMD_LIST} api/touch_ex -v=5)
 parsec_addtest_cmd(api/touch:inline  ${SHM_TEST_CMD_LIST} api/touch_ex_inline -v=5)
 
