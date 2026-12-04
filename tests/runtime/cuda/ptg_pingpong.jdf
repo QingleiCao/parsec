@@ -194,6 +194,19 @@ int main( int argc, char** argv )
     int world = 1;
     int rank = 0;
     int nb_err = 0;
+    int need_peerless = 0;
+
+    /* --peerless: the run is meant for devices that cannot all read each
+     * other (ptg_pingpong:gpu:nopeer), and exercises nothing new when they
+     * can. Taken out of argv before parsec_init(), which stops reading its
+     * options at the first one it does not know. */
+    for(int i = 1; i < argc; i++) {
+        if( 0 == strcmp(argv[i], "--peerless") ) {
+            need_peerless = 1;
+            for(int j = i; j < argc; j++) argv[j] = argv[j+1];
+            argc--; i--;
+        }
+    }
 
 #ifdef PARSEC_HAVE_MPI
     {
@@ -236,6 +249,18 @@ int main( int argc, char** argv )
 #endif
         /* Report a skip rather than a pass: this run exercised nothing (see
          * SKIP_RETURN_CODE in tests/CMakeLists.txt). */
+        return -PARSEC_ERR_DEVICE;
+    }
+    if( need_peerless && !parsec_device_peer_mesh_incomplete ) {
+        /* A single device, or devices that all read each other: the run
+         * would be plain ptg_pingpong. */
+        if(0 == rank) {
+            fprintf(stderr, "Warning: test skipped: --peerless needs devices that cannot all read each other, and the %d device(s) of this run all can\n", nb_gpus);
+        }
+        parsec_fini(&parsec);
+#ifdef PARSEC_HAVE_MPI
+        MPI_Finalize();
+#endif
         return -PARSEC_ERR_DEVICE;
     }
     gpu_devices = (int*)malloc(sizeof(int)*nb_gpus);

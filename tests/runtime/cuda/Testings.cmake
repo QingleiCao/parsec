@@ -35,8 +35,10 @@ if(PARSEC_HAVE_CUDA)
     set_tests_properties(runtime/cuda/ptg_pingpong:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     # Two devices that are told they cannot read each other: every write is
     # then mirrored on the host, and the copy a task hands to its successor
-    # is one the device shares with the host instead of owning it.
-    parsec_addtest_cmd(runtime/cuda/ptg_pingpong:gpu:nopeer ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/ptg_pingpong --mca device_cuda_enabled 2 --mca device_cuda_nvlink_mask 0 --mca device_show_statistics 1)
+    # is one the device shares with the host instead of owning it. With a
+    # single device there is no pair to tell that, and --peerless makes the
+    # test report a skip instead of passing as plain ptg_pingpong.
+    parsec_addtest_cmd(runtime/cuda/ptg_pingpong:gpu:nopeer ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/ptg_pingpong --peerless --mca device_cuda_enabled 2 --mca device_cuda_nvlink_mask 0 --mca device_show_statistics 1)
     set_tests_properties(runtime/cuda/ptg_pingpong:gpu:nopeer PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
   if(TARGET ptg_read_then_write)
