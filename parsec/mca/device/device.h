@@ -497,7 +497,8 @@ PARSEC_DECLSPEC int parsec_mca_device_remove(parsec_device_module_t* device);
  * es->executed_tasks and es->executed_tasks_device are read by the
  * statistics while the stream writes them: every access to them goes through
  * PARSEC_DEVICE_COUNT_LOAD/STORE, relaxed atomic loads and stores (a plain
- * move on the usual targets).
+ * move on the usual targets). Only the thread of the stream writes them while
+ * tasks may run: a reset does not (see parsec_mca_device_reset_statistics()).
  */
 PARSEC_DECLSPEC void parsec_device_count_executed_task(parsec_execution_stream_t *es,
                                                        parsec_device_module_t *device);
@@ -506,6 +507,14 @@ PARSEC_DECLSPEC void parsec_device_count_executed_task(parsec_execution_stream_t
 
 /**
  * Reset the current devices statistics.
+ *
+ * The counts of executed tasks are reset by taking what the device and the
+ * streams counted so far away from device->executed_tasks, which may then
+ * hold less than zero: the streams keep their own counts. A reset while tasks
+ * execute is as approximate as a reading of the statistics: a task that
+ * completes during the reset may be counted before or after it, and a stream
+ * that changes device during the reset may keep what it counted before the
+ * reset in the count of the device it leaves.
  */
 PARSEC_DECLSPEC void parsec_mca_device_reset_statistics(parsec_context_t* parsec_context);
 
