@@ -95,8 +95,9 @@ Unreleased
  - PTG: `AUTO` is a reserved datatype name. `[type = AUTO]` on an input
    dependency receives data sized at runtime (see CHANGELOG.ptg.md), so a
    JDF that names one of its own datatypes `AUTO` must rename it. The AUTO
-   buffers are not pinned (`PARSEC_ARENA_AUTO` uses the default allocator): an
-   application that needs pinned receive buffers must use its own arena.
+   buffers come from the default allocator, unless the application sets
+   `parsec_arena_data_allocate` and `parsec_arena_data_free` before
+   `parsec_init()` (to pin them, say).
  - Runtime: the task count of a taskpool (`tp->nb_tasks`) may be higher than
    the number of live tasks, by up to `runtime_nb_tasks_defer_max` (64 by
    default) per execution stream, while streams hold decrements; it is never
