@@ -249,6 +249,7 @@ typedef struct parsec_gpu_pushout_plan_s {
     parsec_gpu_task_t *gpu_task;
     uint32_t remaining_flows;
     int      send_from_gpu_denied;  /**< the engine cannot send from accelerator memory */
+    int      forwards_need_host_copy;  /**< same, and there are other ranks to forward to */
     int      peers_incomplete;      /**< some accelerator cannot read another one */
 } parsec_gpu_pushout_plan_t;
 
@@ -316,6 +317,17 @@ parsec_gpu_pushout_successor(parsec_execution_stream_t *es,
          * medium that reaches it.
          */
         needs_host_copy = plan->peers_incomplete;
+        /* A successor that only reads the flow may pass it on to tasks of
+         * other ranks, and on an accelerator what it passes on is the copy it
+         * read there. When the engine cannot send that one it sends the host
+         * copy, which nobody writes after this task: it must hold the value
+         * from now on.
+         */
+        if( plan->forwards_need_host_copy && (NULL != dep->flow) &&
+            !(dep->flow->flow_flags & PARSEC_FLOW_ACCESS_WRITE) &&
+            (NULL != dep->flow->dep_out[0]) ) {
+            needs_host_copy = 1;
+        }
     }
     if( needs_host_copy ) {
         plan->gpu_task->pushout |= flow_bit;
@@ -357,9 +369,11 @@ parsec_gpu_task_update_pushout(parsec_execution_stream_t *es,
      * handed that pointer only when the engine accepts this device's type. */
     plan.send_from_gpu_denied =
         (0 == (parsec_comm_buffer_device_types & gpu_device->super.type));
+    plan.forwards_need_host_copy = plan.send_from_gpu_denied && (es->virtual_process->parsec_context->nb_nodes > 1);
 #else
     (void)gpu_device;
     plan.send_from_gpu_denied = 0;  /* there are no remote successors to begin with */
+    plan.forwards_need_host_copy = 0;
 #endif  /* defined(DISTRIBUTED) */
     plan.peers_incomplete = parsec_device_peer_mesh_incomplete;
 
