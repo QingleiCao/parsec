@@ -259,6 +259,9 @@ parsec_remote_deps_t* remote_deps_allocate( parsec_lifo_t* lifo )
     if( NULL == remote_deps ) {
         char *ptr;
         remote_deps = (parsec_remote_deps_t*)parsec_lifo_item_alloc( lifo, parsec_remote_dep_context.elem_size );
+        /* Counted to tell, when the elements are released, whether any is
+         * still in use (see remote_deps_allocation_fini). */
+        (void)parsec_atomic_fetch_inc_int32(&parsec_remote_dep_context.nb_elems);
         PARSEC_VALGRIND_MEMPOOL_ALLOC(lifo,
                                       ((unsigned char *)remote_deps)+sizeof(parsec_list_item_t),
                                       parsec_remote_dep_context.elem_size - sizeof(parsec_list_item_t));
@@ -419,15 +422,16 @@ int parsec_remote_dep_init(parsec_context_t* context)
  */
 int parsec_remote_dep_reconfigure(parsec_context_t* context)
 {
-    if(context->nb_nodes > 1)
-        context->remote_dep_fw_mask_sizeof = ((context->nb_nodes + 31) / 32) * sizeof(uint32_t);
+    /* The forwarded mask is one root-relative rank set, sized by
+     * remote_deps_allocation_init for the current number of processes. */
+    context->remote_dep_fw_mask_sizeof = remote_dep_rank_bits_length_for(context->nb_nodes) * sizeof(uint32_t);
     return PARSEC_SUCCESS;
 }
 
 int parsec_remote_dep_fini(parsec_context_t* context)
 {
     int rc = remote_dep_dequeue_fini(context);
-    remote_deps_allocation_fini();
+    (void)remote_deps_allocation_fini();
     return rc;
 }
 
@@ -794,14 +798,31 @@ parsec_remote_dep_context_t parsec_remote_dep_context;
 int parsec_remote_dep_inited = 0;
 
 /* THIS FUNCTION MUST NOT BE CALLED WHILE REMOTE DEP IS ON.
- * NOT THREAD SAFE (AND SHOULD NOT BE) */
+ * NOT THREAD SAFE (AND SHOULD NOT BE)
+ *
+ * Size the remote dependencies for np processes and up to max_output_deps
+ * outputs. It runs every time the communication engine is turned on, and
+ * rebuilds the elements when the communicator changed size since the last
+ * time (parsec_remote_dep_set_ctx), whether it grew or shrank: the rank sets
+ * are root-relative modulo np (remote_dep_rank_to_bit) and travel in the
+ * activations, so all the processes of a communicator must size them for the
+ * same np. */
 void remote_deps_allocation_init(int np, int max_output_deps)
 {
-    /* First, if we have already allocated the list but it is now too tight,
-     * lets redo it at the right size */
     if( parsec_remote_dep_inited &&
-        (max_output_deps > (int)parsec_remote_dep_context.max_dep_count) ) {
-        remote_deps_allocation_fini();
+        ((max_output_deps > (int)parsec_remote_dep_context.max_dep_count) ||
+         (np != (int)parsec_remote_dep_context.max_nodes_number)) ) {
+        int nb_live;
+
+        if( max_output_deps < (int)parsec_remote_dep_context.max_dep_count )
+            max_output_deps = (int)parsec_remote_dep_context.max_dep_count;
+        /* Each element points back to the free list it came from, and has
+         * room for the previous number of processes: none can be in use. */
+        nb_live = remote_deps_allocation_fini();
+        if( 0 != nb_live ) {
+            parsec_fatal("%d remote dependencies are still in use while the communicator changes from %u to %d processes",
+                         nb_live, parsec_remote_dep_context.max_nodes_number, np);
+        }
     }
 
     if( 0 == parsec_remote_dep_inited ) {
@@ -811,6 +832,7 @@ void remote_deps_allocation_init(int np, int max_output_deps)
 
         parsec_remote_dep_context.max_dep_count = max_output_deps;
         parsec_remote_dep_context.max_nodes_number = np;
+        parsec_remote_dep_context.nb_elems = 0;
         parsec_remote_dep_context.elem_size =
             /* sizeof(parsec_remote_deps_t+outputs+padding) */
             ((intptr_t)&fake_rdep.output[parsec_remote_dep_context.max_dep_count])-(intptr_t)&fake_rdep +
@@ -824,21 +846,30 @@ void remote_deps_allocation_init(int np, int max_output_deps)
     }
 
     assert( (int)parsec_remote_dep_context.max_dep_count >= max_output_deps );
-    assert( (int)parsec_remote_dep_context.max_nodes_number >= np );
+    assert( (int)parsec_remote_dep_context.max_nodes_number == np );
 }
 
 
-void remote_deps_allocation_fini(void)
+/* Release the elements of the free list. Returns how many of the elements
+ * allocated since remote_deps_allocation_init are not back in the free list,
+ * that is still in use. */
+int remote_deps_allocation_fini(void)
 {
+    int nb_free = 0, nb_live = 0;
+
     if(1 == parsec_remote_dep_inited) {
         parsec_remote_deps_t* rdeps;
         while(NULL != (rdeps = (parsec_remote_deps_t*) parsec_lifo_pop(&parsec_remote_dep_context.freelist))) {
             free(rdeps);
+            nb_free++;
         }
         PARSEC_OBJ_DESTRUCT(&parsec_remote_dep_context.freelist);
         PARSEC_VALGRIND_DESTROY_MEMPOOL(&parsec_remote_dep_context.freelist);
+        nb_live = parsec_remote_dep_context.nb_elems - nb_free;
+        parsec_remote_dep_context.nb_elems = 0;
     }
     parsec_remote_dep_inited = 0;
+    return nb_live;
 }
 
 /* Bind the communication thread on an unused core if possible */

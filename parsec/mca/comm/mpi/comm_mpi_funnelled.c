@@ -623,12 +623,15 @@ static int parsec_mpi_set_ctx(parsec_comm_engine_t* ce, intptr_t opaque_comm_ctx
         return PARSEC_ERROR;
     }
 
-    /* The engine was never yet started, so there is nothing to clean */
+    /* Only an enabled engine has a sync, and something to release */
     if( NULL != ce->sync ) {
-        ce->disable(ce);
+        /* All the processes of the previous communicator are done with it */
         ce->sync(ce);
-        assert( -1 != context->comm_ctx );
-        MPI_Comm_free((MPI_Comm*)&context->comm_ctx);
+        ce->disable(ce);
+    }
+    /* Built, on first use, from the previous communicator */
+    if( MPI_COMM_NULL != parsec_ce_mpi_node_comm ) {
+        MPI_Comm_free(&parsec_ce_mpi_node_comm);
     }
     mpi_funnelled_release_context_comm(context);
 
@@ -1232,6 +1235,29 @@ static int parsec_ce_rebuild_am_requests(void)
     return PARSEC_SUCCESS;
 }
 
+/* Cancel and release the persistent receives of a tag, and their buffers. */
+static void
+mpi_funnelled_tag_release_requests(mpi_funnelled_tag_t *tag_struct)
+{
+    MPI_Status status;
+
+    for(int flag, i = 0; i < tag_struct->req_count; i++) {
+#if !defined(CRAY_MPICH_VERSION)
+        // MPI Cancel broken on Cray
+        MPI_Cancel(&tag_struct->reqs[i]);
+        MPI_Test(&tag_struct->reqs[i], &flag, &status);
+#endif
+        MPI_Request_free(&tag_struct->reqs[i]);
+        assert( MPI_REQUEST_NULL == tag_struct->reqs[i] );
+    }
+    free(tag_struct->reqs);
+    tag_struct->reqs = NULL;
+    free(tag_struct->reqs_in_testsome);
+    tag_struct->reqs_in_testsome = NULL;
+    free(tag_struct->am_backend_memory);
+    tag_struct->am_backend_memory = NULL;
+}
+
 static int
 mpi_funnelled_tag_unregister_unsafe_internal(parsec_ce_tag_t tag)
 {
@@ -1240,23 +1266,7 @@ mpi_funnelled_tag_unregister_unsafe_internal(parsec_ce_tag_t tag)
 
     if( (PARSEC_CE_TAG_STATUS_ACTIVE == tag_struct->status) ||
         (PARSEC_CE_TAG_STATUS_DISABLE == tag_struct->status) ) {
-        MPI_Status status;
-
-        for(int flag, i = 0; i < tag_struct->req_count; i++) {
-#if !defined(CRAY_MPICH_VERSION)
-            // MPI Cancel broken on Cray
-            MPI_Cancel(&tag_struct->reqs[i]);
-            MPI_Test(&tag_struct->reqs[i], &flag, &status);
-#endif
-            MPI_Request_free(&tag_struct->reqs[i]);
-            assert( MPI_REQUEST_NULL == tag_struct->reqs[i] );
-        }
-        free(tag_struct->reqs);
-        tag_struct->reqs = NULL;
-        free(tag_struct->reqs_in_testsome);
-        tag_struct->reqs_in_testsome = NULL;
-        free(tag_struct->am_backend_memory);
-        tag_struct->am_backend_memory = NULL;
+        mpi_funnelled_tag_release_requests(tag_struct);
     }
     tag_struct->callback = NULL;
     tag_struct->cb_data = NULL;
@@ -1864,10 +1874,98 @@ mpi_no_thread_enable(parsec_comm_engine_t *ce)
     return 1;
 }
 
+/**
+ * Undo what mpi_no_thread_enable() built on the context communicator, and
+ * bring the engine back to the state it is in before its first enable, so
+ * that the next enable builds everything again on whatever communicator the
+ * context holds by then (see parsec_mpi_set_ctx()).
+ *
+ * Nothing built on the previous communicator may outlive it. The persistent
+ * receives of the registered tags are posted on the AM communicators, which
+ * are duplicates of the context communicator: left in place, they keep
+ * matching messages in the rank numbering of the previous communicator, and
+ * report the source of a message as a rank of the previous communicator.
+ * And enable() cannot tell a new communicator from the previous one by its
+ * handle, as MPI may give the new duplicate the handle of the one just freed.
+ *
+ * The engine must be idle: no dynamic request may be pending.
+ */
 int
 mpi_no_thread_disable(parsec_comm_engine_t *ce)
 {
-    (void) ce;
+    parsec_context_t *context = ce->parsec_context;
+
+    if( MPI_COMM_NULL == parsec_ce_mpi_comm ) {
+        return 1;  /* not enabled */
+    }
+
+    parsec_atomic_lock(&parsec_ce_am_build_lock);
+    for(int tag = 0; tag < PARSEC_MAX_REGISTERED_TAGS; tag++) {
+        mpi_funnelled_tag_t *tag_struct = &parsec_mpi_funnelled_array_of_registered_tags[tag];
+
+        if( PARSEC_CE_TAG_STATUS_DISABLE == tag_struct->status ) {
+            /* Unregistered since the last build of the requests */
+            mpi_funnelled_tag_unregister_unsafe_internal(tag);
+        } else if( PARSEC_CE_TAG_STATUS_ACTIVE == tag_struct->status ) {
+            /* Still registered: its receives are posted again by the next
+             * build, on the AM communicators of the next enable. */
+            mpi_funnelled_tag_release_requests(tag_struct);
+            tag_struct->start_idx = -1;
+            tag_struct->req_idx = 0;
+            tag_struct->status = PARSEC_CE_TAG_STATUS_ENABLE;
+        }
+    }
+    parsec_ce_am_design_version++;  /* the next enable rebuilds the requests */
+
+    /* Past the registered tags, the arrays only hold dynamic requests */
+    assert(mpi_funnelled_last_active_req == mpi_funnelled_static_req_idx);
+    assert(0 == mpi_funnelled_num_recv_req_in_arr);
+    free(array_of_callbacks); array_of_callbacks = NULL;
+    free(array_of_requests);  array_of_requests  = NULL;
+    free(array_of_indices);   array_of_indices   = NULL;
+    free(array_of_statuses);  array_of_statuses  = NULL;
+    current_size_of_total_reqs = 0;
+    mpi_funnelled_last_active_req = 0;
+    mpi_funnelled_static_req_idx = 0;
+    parsec_atomic_unlock(&parsec_ce_am_build_lock);
+
+    if( NULL != mpi_funnelled_mem_reg_handle_mempool ) {
+        assert(parsec_list_nolock_is_empty(&mpi_funnelled_dynamic_sendreq_fifo));
+        assert(parsec_list_nolock_is_empty(&mpi_funnelled_dynamic_recvreq_fifo));
+        PARSEC_OBJ_DESTRUCT(&mpi_funnelled_dynamic_sendreq_fifo);
+        PARSEC_OBJ_DESTRUCT(&mpi_funnelled_dynamic_recvreq_fifo);
+
+        parsec_mempool_destruct(mpi_funnelled_mem_reg_handle_mempool);
+        free(mpi_funnelled_mem_reg_handle_mempool); mpi_funnelled_mem_reg_handle_mempool = NULL;
+
+        parsec_mempool_destruct(mpi_funnelled_dynamic_req_mempool);
+        free(mpi_funnelled_dynamic_req_mempool); mpi_funnelled_dynamic_req_mempool = NULL;
+    }
+
+    for(int i = 0; i < PARSEC_MAX_REGISTERED_TAGS; i++) {
+        MPI_Comm_free(&parsec_ce_mpi_am_comm[i]);
+    }
+    /* enable() made its duplicate the context communicator */
+    assert((MPI_Comm)context->comm_ctx == parsec_ce_mpi_comm);
+    MPI_Comm_free(&parsec_ce_mpi_comm);
+    context->comm_ctx = -1;
+    mpi_funnelled_context_comm_owned = 0;
+
+    /* What only an enabled engine can do, as set by mpi_funnelled_init() */
+    parsec_ce.mem_register        = NULL;
+    parsec_ce.mem_unregister      = NULL;
+    parsec_ce.get_mem_handle_size = NULL;
+    parsec_ce.mem_retrieve        = NULL;
+    parsec_ce.put                 = NULL;
+    parsec_ce.get                 = NULL;
+    parsec_ce.progress            = NULL;
+    parsec_ce.pack                = NULL;
+    parsec_ce.pack_size           = NULL;
+    parsec_ce.unpack              = NULL;
+    parsec_ce.sync                = NULL;
+    parsec_ce.reshape             = NULL;
+    parsec_ce.can_serve           = NULL;
+    parsec_ce.send_am             = NULL;
     return 1;
 }
 

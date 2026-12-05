@@ -236,8 +236,10 @@ extern int parsec_param_comm_thread_multiple;
 typedef struct {
     parsec_lifo_t freelist;
     uint32_t     max_dep_count;
-    uint32_t     max_nodes_number;
+    uint32_t     max_nodes_number;  /**< The number of processes the rank sets are sized for: the
+                                     *   size of the communicator, see remote_deps_allocation_init */
     uint32_t     elem_size;
+    int32_t      nb_elems;          /**< Elements allocated, in use or in the free list */
 } parsec_remote_dep_context_t;
 
 extern parsec_remote_dep_context_t parsec_remote_dep_context;
@@ -460,7 +462,7 @@ remote_dep_dec_flying_messages(parsec_taskpool_t *handle)
 parsec_remote_deps_t* remote_deps_allocate( parsec_lifo_t* lifo );
 
 void remote_deps_allocation_init(int np, int max_output_deps);
-void remote_deps_allocation_fini(void);
+int remote_deps_allocation_fini(void);
 
 typedef struct {
     int rank_src;  //  0
