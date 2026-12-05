@@ -884,6 +884,7 @@ parsec_context_t* parsec_init( int nb_cores, int* pargc, char** pargv[] )
 
     PARSEC_PINS_INIT(context);
 #if defined(PARSEC_PROF_TRACE)
+#if defined(PARSEC_PROF_PINS)
     if(profiling_enabled && (0 == parsec_pins_nb_modules_enabled())) {
         if(parsec_debug_rank == 0)
             parsec_warning("*** PaRSEC Profiling warning: creating profile file as requested,\n"
@@ -891,6 +892,17 @@ parsec_context_t* parsec_init( int nb_cores, int* pargc, char** pargv[] )
                            "*** Activate the MCA PINS Module task_profiler to get the previous behavior\n"
                            "***   ( --mca mca_pins task_profiler )\n");
     }
+#else
+    /* The tasks the CPU threads run are traced by the PINS module
+     * task_profiler, which a build without PINS does not have. The events
+     * traced outside PINS (GPU streams, communication) are still traced. */
+    if(profiling_enabled && (parsec_debug_rank == 0))
+        parsec_warning("*** PaRSEC Profiling warning: creating profile file as requested,\n"
+                       "*** but PaRSEC was built without PINS (PARSEC_PROF_PINS), so the file\n"
+                       "*** will hold no events for the tasks run by the CPU threads (the PINS\n"
+                       "*** module task_profiler traces them); GPU stream and communication\n"
+                       "*** events are still traced\n");
+#endif  /* defined(PARSEC_PROF_PINS) */
 #endif  /* defined(PARSEC_PROF_TRACE) */
 
 #if defined(PARSEC_PROF_GRAPHER)
