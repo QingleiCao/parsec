@@ -9,6 +9,7 @@ parsec_addtest_cmd(dsl/dtd/task_inserting_task ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_
 parsec_addtest_cmd(dsl/dtd/task_insertion ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_insertion)
 parsec_addtest_cmd(dsl/dtd/war ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_war)
 parsec_addtest_cmd(dsl/dtd/reader_release ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_reader_release)
+parsec_addtest_cmd(dsl/dtd/war_last_reader ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_war_last_reader 4)
 parsec_addtest_cmd(dsl/dtd/interleave_actions ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_interleave_actions)
 # Few tasks and one rep: as a test this checks that every way of reading a
 # task's arguments returns the values that were inserted. Give it a realistic
