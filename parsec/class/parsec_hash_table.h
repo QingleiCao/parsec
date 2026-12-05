@@ -88,7 +88,7 @@ typedef struct parsec_hash_table_head_s {
 } parsec_hash_table_head_t;
 
 /** Size used to keep fields written by different threads on different cache lines */
-#define PARSEC_HT_CACHE_LINE 64
+#define PARSEC_HT_CACHE_LINE PARSEC_CACHE_LINE_SIZE
 
 /**
  * @brief One type of hash table for task, tiles and functions

@@ -68,6 +68,13 @@ struct __attribute__((aligned(PARSEC_THREAD_MEMPOOL_ALIGNMENT))) parsec_thread_m
     uint32_t nb_elt;             /**< this is the number of elements this thread
                                   *   has allocated since the creation of the pool */
     parsec_lifo_t mempool;       /**< Elements are stored in a LIFO */
+    char pad[PARSEC_CACHE_LINE_SIZE];    /**< The thread mempools of a mempool are the elements of one
+                                          *   array, and each allocation and each release writes the
+                                          *   head of the LIFO and reads the fields before it: without
+                                          *   this, a thread would do so on a cache line that its
+                                          *   neighbour in the array writes. A full cache line keeps
+                                          *   them apart wherever the array starts, as it is not
+                                          *   guaranteed to be cache-line aligned. Must be last. */
 };
 
 /**
