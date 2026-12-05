@@ -10,3 +10,9 @@ if( MPI_C_FOUND )
 endif( MPI_C_FOUND )
 # an arena caching chunks of several elements by power-of-two class
 parsec_addtest_cmd(runtime/arena_classes ${SHM_TEST_CMD_LIST} runtime/arena_classes)
+
+# The inputs of a host task whose class has a flow it only writes
+parsec_addtest_cmd(runtime/host_inputs ${SHM_TEST_CMD_LIST} runtime/host_inputs)
+if(PARSEC_HAVE_CUDA)
+  parsec_addtest_cmd(runtime/host_inputs:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/host_inputs -g -- --mca device_cuda_enabled 1)
+endif()
