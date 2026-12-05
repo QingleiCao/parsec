@@ -2173,6 +2173,40 @@ data_lookup_of_dtd_task(parsec_execution_stream_t *es,
     return PARSEC_HOOK_RETURN_DONE;
 }
 
+/**
+ * Is the value a task executing on an accelerator writes on this flow put back
+ * in host memory when the task completes? A DTD program asks for it with
+ * PARSEC_PUSHOUT, when a consumer on the host follows. The runtime adds it to
+ * every written flow when some accelerator cannot read the memory of another
+ * one: where the next task on the data will execute is not known when this one
+ * completes, and on such an accelerator the host copy is the only one it can
+ * read. PTG does the same in parsec_gpu_task_update_pushout().
+ */
+static inline int
+parsec_dtd_written_flow_pushes_out(int op_type)
+{
+    const int access = op_type & PARSEC_GET_OP_TYPE;
+
+    if( (PARSEC_INOUT != access) && (PARSEC_OUTPUT != access) ) {
+        return 0;
+    }
+    return (0 != (op_type & PARSEC_PUSHOUT)) || parsec_device_peer_mesh_incomplete;
+}
+
+/* Has the task a chore for an accelerator, among the ones its insertion selected? */
+static inline int
+parsec_dtd_task_has_gpu_chore(const parsec_dtd_task_t *task)
+{
+    const parsec_task_class_t *tc = task->super.task_class;
+
+    for( int chore = 0; NULL != tc->incarnations[chore].hook; chore++ ) {
+        if( (task->super.chore_mask & (1 << chore)) && PARSEC_DEV_IS_GPU(tc->incarnations[chore].type) ) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Prepare_output function */
 int
 output_data_of_dtd_task(parsec_execution_stream_t *es,
@@ -2193,7 +2227,40 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
                          "No dependency tracking is performed for a flow when NULL is passed as as INPUT for that flow.\n");
         }
         if( NULL != current_task->super.data[current_dep].data_in ) {
-            /* printf("[output_data_of_dtd_task] %s, data_in = %p, data_out = %p\n", current_task->super.task_class->name, current_task->super.data[current_dep].data_in, current_task->super.data[current_dep].data_out); */
+            /* A task that ran on an accelerator comes back with the copy its
+             * successors must be given already in data_out: the copy on the
+             * device for a flow it wrote, and the host copy for a flow it only
+             * read. Replacing it with data_in would hand the successors the
+             * copy the task started from, which a write on the device has made
+             * stale; a successor running on another accelerator would then
+             * compute on the old version. */
+            parsec_data_copy_t *out = current_task->super.data[current_dep].data_out;
+            if( (NULL != out) &&
+                (NULL != this_task->selected_device) &&
+                PARSEC_DEV_IS_GPU(this_task->selected_device->type) ) {
+                /* A flow inserted with PARSEC_PUSHOUT is how a DTD program says
+                 * that a consumer on the host follows: a CPU task, a flush, or a
+                 * communication engine that cannot read device memory. The pop
+                 * has made the host copy current, but it leaves the device copy
+                 * in data_out when MPI may send from GPU memory, and those
+                 * consumers would then be handed a device pointer. Give them the
+                 * host copy, as DTD did before it kept device copies at all.
+                 * The same holds for the flows the runtime pushes out by itself,
+                 * when an accelerator cannot read another one: the host copy is
+                 * the one every device can read. The conditions are the ones
+                 * under which the pop pushed out: a written flow, on a copy the
+                 * runtime manages. */
+                int op_type = FLOW_OF(current_task, current_dep)->op_type;
+                if( parsec_dtd_written_flow_pushes_out(op_type) &&
+                    parsec_mca_device_is_gpu(out->device_index) &&
+                    (out->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) {
+                    parsec_data_copy_t *host = out->original->device_copies[0];
+                    assert(NULL != host);
+                    assert(host->version == out->version);
+                    current_task->super.data[current_dep].data_out = host;
+                }
+                continue;
+            }
             current_task->super.data[current_dep].data_out = current_task->super.data[current_dep].data_in;
         }
     }
@@ -2461,7 +2528,7 @@ static parsec_hook_return_t parsec_dtd_gpu_task_submit(parsec_execution_stream_t
     gpu_task->nb_flows = dtd_tc->super.nb_flows;  /* inherit the flows from the task class */
     for(int i = 0; i < dtd_tc->super.nb_flows; i++) {
         parsec_dtd_flow_info_t *flow = FLOW_OF(dtd_task, i);
-        if(flow->op_type & PARSEC_PUSHOUT)
+        if( (flow->op_type & PARSEC_PUSHOUT) || parsec_dtd_written_flow_pushes_out(flow->op_type) )
             gpu_task->pushout |= 1<<i;
         gpu_task->flow_info[i].flow = dtd_tc->super.in[i];
         gpu_task->flow_info[i].flow_span = this_task->data[i].data_in->original->span;
@@ -2485,8 +2552,9 @@ static parsec_hook_return_t parsec_dtd_cpu_task_submit(parsec_execution_stream_t
     parsec_dtd_task_t *dtd_task = (parsec_dtd_task_t *)this_task;
     parsec_dtd_task_class_t *dtd_tc = (parsec_dtd_task_class_t*)this_task->task_class;
 
-    /* The fences of the ATOMIC_WRITE runs touch no data: no version bump, no ownership change */
-    if( parsec_dtd_is_atomic_write_fence(dtd_tc) ) {
+    /* The fences of the ATOMIC_WRITE runs and of the flushes touch no data: no version bump, no
+     * ownership change */
+    if( parsec_dtd_is_atomic_write_fence(dtd_tc) || parsec_dtd_is_flush_fence(dtd_tc) ) {
         return dtd_tc->cpu_func_ptr(es, this_task);
     }
 
@@ -3172,6 +3240,9 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
             tile->last_writer.flow_index = flow_index;
             tile->last_writer.op_type = tile_op_type;
             tile->last_writer.alive = TASK_IS_ALIVE;
+            /* Read before the task can be scheduled, and the device layer clear
+             * the bits of the chores it declines: a flush decides from it */
+            tile->last_writer_gpu = parsec_dtd_task_has_gpu_chore(this_task);
 
             /* retaining every remote_write task */
             if( parsec_dtd_task_is_remote(this_task)) {

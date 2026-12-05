@@ -68,6 +68,10 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_cmd(runtime/cuda/dtd_pingpong:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_pingpong --mca device_cuda_enabled 2 --mca device_show_statistics 1)
     set_tests_properties(runtime/cuda/dtd_pingpong:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
+  if(TARGET dtd_multi_gpu_read)
+    # Needs two GPUs in the process; skipped with fewer.
+    parsec_addtest_cmd(runtime/cuda/dtd_multi_gpu_read:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_multi_gpu_read 32 4 -- --mca device_cuda_enabled 2 --mca device cuda)
+  endif()
   if(MPI_C_FOUND AND TARGET ptg_pingpong)
     # Eviction with remote dependencies: the comm thread reads copies the
     # device may be reclaiming, and a forwarded output is read by both the

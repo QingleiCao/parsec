@@ -173,7 +173,7 @@ struct parsec_remote_deps_s {
     uint32_t                         incoming_mask; /**< track all incoming actions (receives) */
     uint32_t                         outgoing_mask; /**< track all outgoing actions (send) */
     uint32_t                         pinned_mask;   /**< outputs holding a reader on their copy; a pin can be refused */
-    uint32_t                         dtd_reader_mask; /**< outputs on which a DTD forwarder retained a DTD reader (the root of a broadcast retains none) */
+    uint32_t                         dtd_reader_mask; /**< outputs holding a DTD reader: a forwarder always takes one, the root only when it sends a copy other than the host copy */
     remote_dep_wire_activate_t       msg;           /**< A copy of the message control */
     void                            *eager_msg;     /**< A pointer to the eager buffer if this is an eager msg, otherwise NULL */
     int32_t                          max_priority;

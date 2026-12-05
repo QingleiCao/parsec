@@ -231,9 +231,11 @@ remote_dep_complete_and_cleanup(parsec_remote_deps_t** deps,
                         parsec_device_data_copy_unpin_reader((*deps)->output[i].data.data);
                     }
                     /* The reference a DTD forwarder took on the copy it received
-                     * (see remote_dep_release_incoming). The pin above does not
-                     * stand in for it: the gate DTD puts in front of a writer
-                     * only counts what it retained itself. */
+                     * (see remote_dep_release_incoming), or the one the root of
+                     * a DTD send took when it sends a copy other than the host
+                     * copy (see parsec_remote_dep_activate). The pin above does
+                     * not stand in for it: the gate DTD puts in front of a
+                     * writer only counts what it retained itself. */
                     if( (1U << i) & (*deps)->dtd_reader_mask ) {
                         (*deps)->dtd_reader_mask ^= (1U << i);
                         parsec_dtd_data_copy_reader_release((*deps)->output[i].data.data);
@@ -695,6 +697,25 @@ int parsec_remote_dep_activate(parsec_execution_stream_t* es,
                  * empty answer means the value is readable nowhere.
                  */
                 parsec_data_copy_t *readable = parsec_device_data_copy_pin_value(output->data.data);
+                if( (NULL == readable) && (PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type) ) {
+                    /* In DTD the value is readable nowhere the engine can reach
+                     * when an accelerator wrote it and nobody pushed it out. */
+                    parsec_data_copy_t *copy = output->data.data;
+                    parsec_data_copy_t *host = (NULL == copy->original) ? NULL : copy->original->device_copies[0];
+                    parsec_device_module_t *holder = parsec_mca_device_get(copy->device_index);
+                    char task_str[MAX_TASK_STRLEN];
+                    parsec_fatal("DTD task %s sends version %u of data %p (key %llx) to another rank, but that "
+                                 "version is on device %d (%s), whose memory the communication engine cannot "
+                                 "read, and the host copy holds version %d: the task that wrote it on that "
+                                 "accelerator was inserted without PARSEC_PUSHOUT on this data. When the engine "
+                                 "cannot read accelerator memory, insert an accelerator write that a task on "
+                                 "another rank reads next with PARSEC_PUSHOUT on that flow.",
+                                 parsec_task_snprintf(task_str, MAX_TASK_STRLEN, (parsec_task_t*)task),
+                                 copy->version, copy->original,
+                                 (NULL == copy->original) ? 0ULL : (unsigned long long)copy->original->key,
+                                 (int)copy->device_index, (NULL == holder) ? "removed" : holder->name,
+                                 (NULL == host) ? -1 : (int)host->version);
+                }
                 if( NULL == readable ) {
                     parsec_fatal("Data copy %p holds version %u of data %p, which is no longer readable "
                                  "on any device: the communication engine has nothing to send.",
@@ -709,6 +730,21 @@ int parsec_remote_dep_activate(parsec_execution_stream_t* es,
                         output->data.data = readable;
                     }
                     remote_deps->pinned_mask |= (1U << i);
+                    /* DTD holds a later writer back on the reader count of the
+                     * host copy, whichever copy it handed the flow. The pin
+                     * above counts on the copy it sends, which is the host copy
+                     * only when that is what is sent. When the engine reads the
+                     * copy an accelerator wrote, the gate would not see this
+                     * message, and a writer on that accelerator could overwrite
+                     * the memory under it. Hold the gate as well, until the
+                     * message completes (remote_dep_complete_and_cleanup).
+                     */
+                    if( (PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type) &&
+                        (readable != parsec_dtd_data_copy_gate(readable)) &&
+                        !(remote_deps->dtd_reader_mask & (1U << i)) ) {
+                        (void)parsec_dtd_data_copy_reader_retain(readable);
+                        remote_deps->dtd_reader_mask |= (1U << i);
+                    }
                 }
             }
         }
