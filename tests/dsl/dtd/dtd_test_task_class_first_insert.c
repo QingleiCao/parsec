@@ -17,6 +17,13 @@
  * own that spreads the insertions over the time the mempools take to build.
  * The test repeats this over many classes and taskpools; it fails by crashing,
  * and checks that every inserted task ran.
+ *
+ * With --implicit the classes are not described at all: the roots insert with
+ * parsec_dtd_insert_task(), which creates the class of a function at its first
+ * insertion. The threads of a round must end up with one class between them:
+ * the taskpool has room for PARSEC_DTD_NB_TASK_CLASSES of them, and a class per
+ * thread uses it up. The test then also checks the number of classes of each
+ * taskpool.
  */
 
 #include "parsec.h"
@@ -40,7 +47,8 @@
 #define MAX_TASKS_PER_TASKPOOL   3000
 
 typedef struct round_s {
-    parsec_task_class_t *leaf_tc;    /* its first tasks are inserted by this round */
+    parsec_task_class_t  *leaf_tc;   /* its first tasks are inserted by this round, */
+    parsec_dtd_funcptr_t *leaf_body; /* or the first tasks of this function if NULL */
     int32_t              nb_roots;
     int32_t              max_delay;  /* upper bound of a root's delay, in spins */
     volatile int32_t     arrived;    /* roots that are running */
@@ -58,17 +66,33 @@ now_ns(void)
     return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
 
-static int
-leaf(parsec_execution_stream_t *es, parsec_task_t *this_task)
-{
-    int value;
+/* One body per class of a taskpool: an implicit class is found by its body.
+ * The bodies differ, so that no compiler makes one function of them. */
+#define NB_LEAF_BODIES 16
+static volatile int32_t leaves_run_by_body[NB_LEAF_BODIES];
 
-    parsec_dtd_unpack_args(this_task, &value);
-    (void)parsec_atomic_fetch_add_int32(&leaves_run, value);
+#define LEAF_BODY(N)                                                        \
+    static int                                                              \
+    leaf_##N(parsec_execution_stream_t *es, parsec_task_t *this_task)       \
+    {                                                                       \
+        int value;                                                          \
+                                                                            \
+        parsec_dtd_unpack_args(this_task, &value);                          \
+        (void)parsec_atomic_fetch_add_int32(&leaves_run_by_body[N], value); \
+        (void)parsec_atomic_fetch_add_int32(&leaves_run, value);            \
+                                                                            \
+        (void)es;                                                           \
+        return PARSEC_HOOK_RETURN_DONE;                                     \
+    }
+LEAF_BODY(0)  LEAF_BODY(1)  LEAF_BODY(2)  LEAF_BODY(3)
+LEAF_BODY(4)  LEAF_BODY(5)  LEAF_BODY(6)  LEAF_BODY(7)
+LEAF_BODY(8)  LEAF_BODY(9)  LEAF_BODY(10) LEAF_BODY(11)
+LEAF_BODY(12) LEAF_BODY(13) LEAF_BODY(14) LEAF_BODY(15)
 
-    (void)es;
-    return PARSEC_HOOK_RETURN_DONE;
-}
+static parsec_dtd_funcptr_t *leaf_bodies[NB_LEAF_BODIES] = {
+    leaf_0,  leaf_1,  leaf_2,  leaf_3,  leaf_4,  leaf_5,  leaf_6,  leaf_7,
+    leaf_8,  leaf_9,  leaf_10, leaf_11, leaf_12, leaf_13, leaf_14, leaf_15
+};
 
 static int
 root(parsec_execution_stream_t *es, parsec_task_t *this_task)
@@ -105,16 +129,35 @@ root(parsec_execution_stream_t *es, parsec_task_t *this_task)
         /* spin */
     }
 
-    parsec_dtd_insert_task_with_task_class(this_task->taskpool, round->leaf_tc, 0,
-                                           PARSEC_DEV_CPU,
-                                           PARSEC_DTD_EMPTY_FLAG, &value,
-                                           PARSEC_DTD_ARG_END);
+    if( NULL != round->leaf_tc ) {
+        parsec_dtd_insert_task_with_task_class(this_task->taskpool, round->leaf_tc, 0,
+                                               PARSEC_DEV_CPU,
+                                               PARSEC_DTD_EMPTY_FLAG, &value,
+                                               PARSEC_DTD_ARG_END);
+    } else {
+        parsec_dtd_insert_task(this_task->taskpool, round->leaf_body, 0,
+                               PARSEC_DEV_CPU, "leaf",
+                               sizeof(int), &value, PARSEC_VALUE,
+                               PARSEC_DTD_ARG_END);
+    }
 
     (void)es;
     return PARSEC_HOOK_RETURN_DONE;
 }
 
-/* Takes "flag value" out of the command line, which PaRSEC parses next */
+/* Take "flag" and "flag value" out of the command line, which PaRSEC parses next */
+static int
+consume_flag(int *argc, char **argv, const char *flag)
+{
+    for( int i = 1; i < *argc; i++ ) {
+        if( 0 != strcmp(argv[i], flag) ) continue;
+        for( int j = i; j < *argc; j++ ) argv[j] = argv[j+1];
+        (*argc)--;
+        return 1;
+    }
+    return 0;
+}
+
 static int
 consume_value(int *argc, char **argv, const char *flag, int default_value)
 {
@@ -141,7 +184,8 @@ main(int argc, char **argv)
      * cores. */
     int threads = consume_value(&argc, argv, "--threads", 8);
     int taskpools = consume_value(&argc, argv, "--taskpools", 20);
-    int classes = consume_value(&argc, argv, "--classes", 16);
+    int classes = consume_value(&argc, argv, "--classes", NB_LEAF_BODIES);
+    int implicit = consume_flag(&argc, argv, "--implicit");
     int expected = 0;
     /* The time the mempools take to build depends on the machine and on the
      * number of threads: sweep the delay over three orders of magnitude. */
@@ -160,6 +204,9 @@ main(int argc, char **argv)
     if( classes > PARSEC_DTD_NB_TASK_CLASSES - 2 ) {
         classes = PARSEC_DTD_NB_TASK_CLASSES - 2;
     }
+    if( classes > NB_LEAF_BODIES ) {
+        classes = NB_LEAF_BODIES;
+    }
     if( classes > MAX_TASKS_PER_TASKPOOL / (2 * threads) ) {
         classes = MAX_TASKS_PER_TASKPOOL / (2 * threads);
     }
@@ -177,10 +224,15 @@ main(int argc, char **argv)
         /* Before the taskpool has a context: these classes have no mempools
          * until their first task is inserted. */
         for( int c = 0; c < classes; c++ ) {
+            if( implicit ) {
+                leaf_tc[c] = NULL;
+                continue;
+            }
             leaf_tc[c] = parsec_dtd_create_task_class(dtd_tp, "leaf",
                                                       sizeof(int), PARSEC_VALUE,
                                                       PARSEC_DTD_ARG_END);
-            rc = parsec_dtd_task_class_add_chore(dtd_tp, leaf_tc[c], PARSEC_DEV_CPU, leaf);
+            rc = parsec_dtd_task_class_add_chore(dtd_tp, leaf_tc[c], PARSEC_DEV_CPU,
+                                                 leaf_bodies[c]);
             PARSEC_CHECK_ERROR(rc, "parsec_dtd_task_class_add_chore");
         }
 
@@ -198,6 +250,7 @@ main(int argc, char **argv)
             round_t *round_ptr = &round;
 
             round.leaf_tc = leaf_tc[c];
+            round.leaf_body = leaf_bodies[c];
             round.nb_roots = threads;
             round.max_delay = delays[(t * classes + c) % nb_delays];
             round.arrived = 0;
@@ -214,9 +267,18 @@ main(int argc, char **argv)
             PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
         }
 
+        /* The flush class, the class of the roots, and one per round */
+        if( (uint32_t)(classes + 2) != dtd_tp->nb_task_classes ) {
+            parsec_warning("Taskpool %d has %u task classes, %d were expected\n",
+                           t, dtd_tp->nb_task_classes, classes + 2);
+            ret = 1;
+        }
+
         parsec_dtd_task_class_release(dtd_tp, root_tc);
         for( int c = 0; c < classes; c++ ) {
-            parsec_dtd_task_class_release(dtd_tp, leaf_tc[c]);
+            if( NULL != leaf_tc[c] ) {
+                parsec_dtd_task_class_release(dtd_tp, leaf_tc[c]);
+            }
         }
         parsec_taskpool_free(dtd_tp);
     }
@@ -228,10 +290,18 @@ main(int argc, char **argv)
         parsec_warning("%d tasks ran, %d were inserted\n", (int)leaves_run, expected);
         ret = 1;
     }
+    for( int c = 0; c < classes; c++ ) {
+        if( taskpools * threads != leaves_run_by_body[c] ) {
+            parsec_warning("%d tasks ran body %d, %d were inserted\n",
+                           (int)leaves_run_by_body[c], c, taskpools * threads);
+            ret = 1;
+        }
+    }
     if( 0 == rank ) {
-        printf("%d threads, %d taskpools of %d classes: %d first insertions, "
+        printf("%d threads, %d taskpools of %d %s classes: %d first insertions, "
                "%d rounds started before every thread was in a root\n",
-               threads, taskpools, classes, expected, (int)gather_timeouts);
+               threads, taskpools, classes, implicit ? "implicit" : "described",
+               expected, (int)gather_timeouts);
     }
 
     free(leaf_tc);
