@@ -44,6 +44,20 @@ parsec_addtest_cmd(dsl/dtd/untie ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_untie)
 parsec_addtest_cmd(dsl/dtd/tp_enqueue_dequeue ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_tp_enqueue_dequeue)
 # A regression leaves parsec_context_wait() spinning forever: fail rather than hang
 set_tests_properties(dsl/dtd/tp_enqueue_dequeue PROPERTIES TIMEOUT 120)
+# The thread that runs the waiting task holds all the other tasks in its own
+# queues: every scheduler has to let the other threads take them. llp is left
+# out: in a PARSEC_DEBUG_PARANOID build it fails an assertion of its own (the
+# reference count of a list item) as soon as this test schedules a task.
+foreach(_sched ${MCA_sched})
+  if(_sched STREQUAL "llp")
+    continue()
+  endif()
+  parsec_addtest_cmd(dsl/dtd/wait_in_task:${_sched} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_wait_in_task
+                     --mca mca_sched ${_sched} --mca runtime_num_cores 2)
+  # The same, with a task that keeps returning AGAIN in the queues the threads share.
+  parsec_addtest_cmd(dsl/dtd/wait_in_task:again:${_sched} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_wait_in_task
+                     --mca mca_sched ${_sched} --mca runtime_num_cores 2 again)
+endforeach()
 parsec_addtest_cmd(dsl/dtd/new_tile:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_tile --mca device_cuda_enabled 0)
 parsec_addtest_cmd(dsl/dtd/new_copy:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_copy --mca device_cuda_enabled 0)
 if(PARSEC_HAVE_CUDA AND CMAKE_CUDA_COMPILER)
