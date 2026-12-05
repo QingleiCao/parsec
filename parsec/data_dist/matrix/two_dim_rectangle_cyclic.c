@@ -106,6 +106,32 @@ void parsec_matrix_block_cyclic_lapack_init(parsec_matrix_block_cyclic_t * dc,
     }
 }
 
+/*
+ * The elements of [start, start + size) that the process of index `me`
+ * among `procs` stores, when tiles of b elements are dealt out k at a time:
+ * tile t belongs to process (t / k) % procs.
+ */
+static int twoDBC_local_extent(int start, int size, int b, int k, int procs, int me)
+{
+    /* 64-bit: the end of the last tile, (t + 1) * b, can pass INT_MAX
+     * even when start + size does not */
+    const int64_t end = (int64_t)start + size;
+    int64_t t, first, last, count = 0;
+
+    if( size <= 0 ) {
+        return 0;
+    }
+    for( t = start / b; t <= (end - 1) / b; t++ ) {
+        if( ((t / k) % procs) != me ) {
+            continue;
+        }
+        first = (t * b > start) ? t * b : start;
+        last  = ((t + 1) * b < end) ? (t + 1) * b : end;
+        count += last - first;
+    }
+    return (int)count;  /* at most size */
+}
+
 void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
                                parsec_matrix_type_t mtype,
                                parsec_matrix_storage_t storage,
@@ -136,18 +162,16 @@ void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
 #endif /* PARSEC_KCYCLIC_WITH_VIEW */
 
     if(storage == PARSEC_MATRIX_LAPACK) {
-        tdesc->slm = tdesc->sln = 0;
+        /* The rows (columns) of the submatrix A(i:i+m-1, j:j+n-1) that this
+         * process row (column) stores */
+        tdesc->slm = twoDBC_local_extent(i, m, mb, dc->grid.krows, dc->grid.rows, dc->grid.rrank);
+        tdesc->sln = twoDBC_local_extent(j, n, nb, dc->grid.kcols, dc->grid.cols, dc->grid.crank);
     }
 
     /* Compute the number of rows handled by the local process */
     dc->nb_elem_r = 0;
     temp = dc->grid.rrank * dc->grid.krows; /* row coordinate of the first tile to handle */
     while( temp < tdesc->lmt ) {
-        if(storage == PARSEC_MATRIX_LAPACK) {
-            tdesc->slm += temp == 0          ? ((i % mb) == 0 ? mb : mb - i) /* first row */
-                        : temp == tdesc->lmt ? ( m % mb)                     /* last row */
-                        : mb; /* middle row */
-        }
         if( (temp + (dc->grid.krows)) < tdesc->lmt ) {
             dc->nb_elem_r += (dc->grid.krows);
             temp += ((dc->grid.rows) * (dc->grid.krows));
@@ -161,11 +185,6 @@ void parsec_matrix_block_cyclic_init(parsec_matrix_block_cyclic_t * dc,
     dc->nb_elem_c = 0;
     temp = dc->grid.crank * dc->grid.kcols;
     while( temp < tdesc->lnt ) {
-        if(storage == PARSEC_MATRIX_LAPACK) {
-            tdesc->sln += temp == 0          ? ((j % nb) == 0 ? nb : nb - j) /* first col */
-                        : temp == tdesc->lnt ? ( n % nb)                     /* last col*/
-                        : nb; /* middle col*/
-        }
         if( (temp + (dc->grid.kcols)) < tdesc->lnt ) {
             dc->nb_elem_c += (dc->grid.kcols);
             temp += (dc->grid.cols) * (dc->grid.kcols);
@@ -250,6 +269,46 @@ void parsec_matrix_block_cyclic_key2coords(parsec_data_collection_t *desc,
     *n = _n - dc->j / dc->nb;
 }
 
+int64_t parsec_matrix_block_cyclic_column_local_tiles(const parsec_matrix_block_cyclic_t *dc,
+                                                      uint32_t rank, int n, int first, int last)
+{
+    const parsec_grid_2Dcyclic_t *g = &dc->grid;
+    const int64_t P = g->rows, Q = g->cols;
+    int64_t kr, kc, io, gn, t;
+
+    /* twoDBC_rank_of deals single tiles, twoDBC_kcyclic_rank_of krows x
+     * kcols blocks; a k-cyclic view permutes the tiles first */
+    if( twoDBC_rank_of == dc->super.super.rank_of ) {
+        kr = kc = 1;
+    }
+#if !PARSEC_KCYCLIC_WITH_VIEW
+    else if( twoDBC_kcyclic_rank_of == dc->super.super.rank_of ) {
+        kr = g->krows;
+        kc = g->kcols;
+    }
+#endif
+    else {
+        return -1;
+    }
+    if( (P <= 0) || (Q <= 0) || (kr <= 0) || (kc <= 0) || (g->ip < 0) || (g->jq < 0) ||
+        (dc->super.i < 0) || (dc->super.j < 0) ) {
+        return -1;
+    }
+    if( (first > last) || ((int64_t)rank >= P * Q) ) {
+        return 0;  /* rank_of gives every tile to a rank below P * Q */
+    }
+    /* rank_of offsets (m, n) by (i, j) and gives tile (gm, gn) to process
+     * row ((gm / kr) % P + ip) % P and process column ((gn / kc) % Q + jq) % Q */
+    io = dc->super.i / dc->super.mb;
+    gn = (int64_t)n + dc->super.j / dc->super.nb;
+    if( ((gn / kc) % Q + g->jq) % Q != (int64_t)rank % Q ) {
+        return 0;
+    }
+    t = (((int64_t)rank / Q - g->ip) % P + P) % P;
+    return parsec_matrix_cyclic_count_upto((int64_t)last + io, kr, P, t) -
+           parsec_matrix_cyclic_count_upto((int64_t)first + io - 1, kr, P, t);
+}
+
 /*
  *
  * Set of functions with no k-cyclicity support
@@ -321,7 +380,9 @@ static int32_t twoDBC_vpid_of(parsec_data_collection_t *desc, ...)
     assert( n < dc->super.nt );
 
 #if defined(DISTRIBUTED)
-    assert(desc->myrank == desc->rank_of(desc, m, n));
+    /* twoDBC_rank_of, not desc->rank_of: a k-cyclic view calls this
+     * function with coordinates it already translated */
+    assert(desc->myrank == twoDBC_rank_of(desc, m, n));
 #endif
 
     /* Offset by (i,j) to translate (m,n) in the global matrix */
@@ -384,7 +445,9 @@ static parsec_data_t* twoDBC_data_of(parsec_data_collection_t *desc, ...)
     assert( n < dc->super.nt );
 
 #if defined(DISTRIBUTED)
-    assert(desc->myrank == desc->rank_of(desc, m, n));
+    /* twoDBC_rank_of, not desc->rank_of: a k-cyclic view calls this
+     * function with coordinates it already translated */
+    assert(desc->myrank == twoDBC_rank_of(desc, m, n));
 #endif
 
     /* Offset by (i,j) to translate (m,n) in the global matrix */

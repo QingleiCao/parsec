@@ -162,6 +162,15 @@ parsec_map_operator_New(const parsec_tiled_matrix_t* src,
                        parsec_operator_t op,
                        void* op_data);
 
+/**
+ * Reduces each tile column n of src into the tile dest(0, n), and each tile
+ * row m of src into the tile dest(m, 0), with a binary tree per column (row).
+ * op(es, tile, result, op_data, m, n) adds the tile data `tile`, whose first
+ * tile coordinates are (m, n), into `result`. src is only read. src and dest
+ * use tile storage, with the same element type and tile size; dest has at
+ * least 1 x src->nt tiles (columns) or src->mt x 1 tiles (rows). Returns NULL
+ * when they do not.
+ */
 extern struct parsec_taskpool_s*
 parsec_reduce_col_New( const parsec_tiled_matrix_t* src,
                       parsec_tiled_matrix_t* dest,
@@ -241,12 +250,16 @@ int parsec_redistribute(parsec_context_t *parsec,
                         int disi_target, int disj_target);
 
 /**
- * @brief Non-blocking function of redistribute for DTD
+ * @brief Redistribute for DTD in a context the caller manages
  *
  * @details
  * Source and target could be ANY distribution with ANY displacement
- * in both source and target.
+ * in both source and target. The redistribution runs in a DTD taskpool of
+ * the context parsec, which must be started, and the call returns when that
+ * taskpool is done. Unlike parsec_redistribute_dtd, it neither starts nor
+ * waits on the context.
  *
+ * @param [in] parsec: the started context
  * @param [in] source: source distribution, already distributed and allocated
  * @param [out] target: target distribution, redistributed and allocated
  * @param [in] size_row: row size to be redistributed

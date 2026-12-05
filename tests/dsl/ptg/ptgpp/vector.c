@@ -68,7 +68,6 @@ static parsec_data_t* data_of(parsec_data_collection_t *desc, ...)
     return (void*)(dat->data);
 }
 
-#if defined(PARSEC_PROF_TRACE)
 static parsec_data_key_t data_key(parsec_data_collection_t *desc, ...)
 {
     int k;
@@ -80,7 +79,6 @@ static parsec_data_key_t data_key(parsec_data_collection_t *desc, ...)
 
     return (uint32_t)k;
 }
-#endif
 
 parsec_data_collection_t*
 create_vector(int me, int world, int start_rank,
@@ -101,9 +99,9 @@ create_vector(int me, int world, int start_rank,
       if(len == -1)
 	d->key_dim = NULL;
       d->key_base = NULL;
-      d->data_key = data_key;
     }
 #endif
+    d->data_key = data_key;  /* generated affinity code calls it in every build */
 
     m->start_rank = start_rank;
     m->block_size = block_size;
