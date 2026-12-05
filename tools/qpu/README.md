@@ -267,7 +267,9 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   one can run it. A QPU whose backend takes no job for `unavailable_timeout`
   is given up on: its tasks go to the others, a task that named it completes
   as unavailable, and it is tried again with one job after a while, then
-  after twice as long. A QPU whose backend cannot be opened is left out, with
+  after twice as long. A job its backend has not taken by then is asked once
+  more before it is given up, since its answer may have come since it was
+  last asked. A QPU whose backend cannot be opened is left out, with
   a warning, and the others are used.
 - **Nothing can reach a quantum device** through a list either: one entry
   whose backend drives hardware, without `device_qpu_allow_hardware`, and no
@@ -510,6 +512,7 @@ with the keys below, besides those every QPU takes (`max_outstanding`,
 | `max_shots` | the target's | Most shots a task may ask for |
 | `poll` | 500 | Milliseconds before the first question about a job's state; each next one comes twice as late |
 | `poll_max` | 5000 | The longest wait between two questions |
+| `call_timeout` | `device_qpu_qrmi_call_timeout` | Milliseconds the runtime waits for one call to QRMI before it takes it for unanswered (see "A call that does not return") |
 
 - **How a circuit is sent.** It is lowered to a Qiskit circuit, every gate
   first, then a barrier on every qubit, then the measures (otherwise the
@@ -527,7 +530,8 @@ with the keys below, besides those every QPU takes (`max_outstanding`,
   finds a task again by one, so a start that fails is final for its job, and
   its tasks are retried as new jobs. When QRMI cannot say whether the task was
   created, one may run, and be paid for, that nobody reads: a warning says so
-  once, and `device_qpu_verbose 3` each time. A start whose credentials are
+  once, and `device_qpu_verbose 3` each time. A start that has not returned by
+  its deadline is kept under the job's tag (see below). A start whose credentials are
   refused created nothing: the QPU is taken as out of reach, the same job is
   asked again later, and the QPU is given up after
   `device_qpu_unavailable_timeout`, as for any provider out of reach.
@@ -537,14 +541,46 @@ with the keys below, besides those every QPU takes (`max_outstanding`,
   task being unknown (credentials that expired, say) counts as no answer.
   Only a task QRMI says it does not know fails at once. A job the provider
   cancels is not retried: its tasks complete as cancelled.
-- **A call that does not return.** A QRMI call holds the QPU's progress
-  thread for as long as it lasts, and QRMI's HTTP client for
-  `ibm-quantum-compute-service` sets no time limit (reqwest's defaults, read
-  in its sources, 0.12.28: none on a request and none on a connection; TCP
-  closes a connection whose peer stops answering at all, after some tens of
-  seconds). A service that keeps the connection and never answers holds the
-  QPU: `device_qpu_job_timeout` does not bound the call, and the end of the
-  context waits for it.
+- **A call that does not return.** QRMI's HTTP client for
+  `ibm-quantum-compute-service` sets no time limit on a call, and none can be
+  set (read in QRMI's sources, 0.28.1, and reqwest's, 0.12.28: TCP keepalive
+  ends a connection whose peer disappeared, in about a minute, and not one
+  whose peer stays and does not answer). So no thread of the runtime makes a
+  call on a QRMI handle (the one that opens the backend creates the handle):
+  each QPU has a thread of its own that makes every call, one at a time, as
+  QRMI requires of a handle, and the runtime waits for an answer for
+  `call_timeout` (20 s by default). Then:
+  - a question about a job's state or result is taken for no answer, and the
+    time without one counts from the question: the job fails after
+    `unavailable_timeout` of silence, as when QRMI answers with errors;
+  - a start is kept under the job's tag, and the backend answers that the
+    job is pending. The runtime asks again with the tag every `retry_backoff`
+    (100 ms), without doubling, and the backend answers from what it kept,
+    without a call: still pending; the job runs, once the start has returned
+    with a task; the provider is out of reach, once it has returned with the
+    credentials refused; the start failed, once it has returned refused or
+    unknown. A pending job is no sign of a provider out of reach: the job
+    that tells whether a QPU that was down is back waits for its start, and
+    the QPU is up again when the start returns with a task. A job is given
+    up when it has waited `unavailable_timeout` (it is asked once more
+    first, as any job is, above); then the task is stopped when the start
+    returns, but it may have run, and been paid for, and the job's tasks
+    run elsewhere. So a start may take longer than `call_timeout`, but not
+    longer than `unavailable_timeout`. A QPU whose starts do not come back
+    is taken for down by the runtime's own rules;
+  - stops are not waited for: they are sent when the thread is free;
+  - the target, at open: the QPU does not open.
+
+  While that thread is in a call past its deadline, the calls asked of it are
+  not made, and fail at once. The end of the context waits at most two
+  deadlines for the progress threads and one per QPU to close its backend
+  (60 s with one QPU and the default). A call still unanswered then is left
+  to the QPU's thread, with a warning: it stops a task its start created
+  late, sends the stops it owes, frees the handle, and ends; if the process
+  ends first, they are never sent. A provider whose questions take longer
+  than `call_timeout`, but answer, has its jobs failed and retried as a
+  silent one would: raise it for such a provider, and keep it under half of
+  `unavailable_timeout` (a warning says when it is not).
 - **Threads.** Qiskit's transpiler and QRMI's runtime each start a pool of
   threads as wide as the node unless told otherwise: `device_qpu_qrmi_threads`
   (2) sets `RAYON_NUM_THREADS` and `TOKIO_WORKER_THREADS` in `parsec_init`,
@@ -578,7 +614,7 @@ All are MCA parameters (`--mca device_qpu_<name> <value>`, or
 | `max_retries` | 2 | Jobs a task may have after its first |
 | `job_timeout` | 0 | Milliseconds a job of one task may take (n times that for a job of n tasks); 0: no limit |
 | `unavailable_timeout` | 60000 | Milliseconds a backend may take nothing before its QPU is given up on; the tasks that no other QPU can run complete as unavailable |
-| `retry_backoff` | 100 | Milliseconds before a submission that was not taken is asked again (doubles, up to 30 s) |
+| `retry_backoff` | 100 | Milliseconds before a submission that was not taken is asked again (doubles, up to 30 s); a submission the backend says is pending is asked again at this interval, without doubling |
 | `poll_max` | 1000 | Longest a progress thread sleeps (each QPU has one) |
 | `bind` | `free` | Which waiting task a QPU with a free place takes: `free`, the first it may run; `finish`, a task that costs more on it than on another QPU (a first job of its circuit, slower jobs, jobs its backend holds ahead of it, a submission interval) waits for the other first, for as long as it costs more (see "Several QPUs") |
 | `bind_first_weight` | 1 | With `finish`: how much of what a first job adds counts in the comparison (0: none of it) |
@@ -617,6 +653,7 @@ The qrmi backend:
 | Parameter | Default | What it does |
 |---|---|---|
 | `qrmi_threads` | 2 | Threads of Qiskit's transpiler and of QRMI's runtime, each set in `parsec_init` when the list names a qrmi backend, unless the environment sets `RAYON_NUM_THREADS` or `TOKIO_WORKER_THREADS` |
+| `qrmi_call_timeout` | 20000 | Milliseconds the runtime waits for one call to QRMI (a start, a question about a job, the target) before it takes it for unanswered; `call_timeout=` in `devices` |
 
 `device_show_statistics 1` prints one line per QPU (tasks, jobs, failures,
 retries, the most jobs outstanding, the jobs that carried several tasks, and
