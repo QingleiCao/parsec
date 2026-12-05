@@ -1060,47 +1060,56 @@ mark_as_advanced(PARSEC_SCOREP_INCLUDE_DIR PARSEC_SCOREP_CONFIG)
 add_subdirectory(tools)
 if(CMAKE_CROSSCOMPILING)
   #
-  # Import the EXPORT file from external native ptgpp.
+  # Import the EXPORT file from external native ptgpp. Without one, there is
+  # no parsec-ptgpp target, and everything generated from JDF is left out:
+  # all the code that needs parsec-ptgpp checks for its target.
   #
   set(IMPORT_EXECUTABLES "IMPORTFILE-NOTFOUND" CACHE FILEPATH "Point it to the export file from a native build")
-  message(STATUS "Prepare cross-compiling using ${IMPORT_EXECUTABLES}")
-  include(${IMPORT_EXECUTABLES})
-  set_target_properties(parsec-ptgpp PROPERTIES IMPORTED_GLOBAL ON)
-  get_target_property(PARSEC_PTGPP_EXECUTABLE parsec-ptgpp LOCATION)
-  # Build it, now
-  get_filename_component(NATIVE_BINARY_DIR "${IMPORT_EXECUTABLES}" DIRECTORY BASE_DIR ${PROJECT_BINARY_DIR} CACHE)
-  include(ExternalProject)
-  ExternalProject_add(native
-    PREFIX ${NATIVE_BINARY_DIR}/CMakeFiles
-    SOURCE_DIR ${PROJECT_SOURCE_DIR}
-    BINARY_DIR ${NATIVE_BINARY_DIR}
-    CONFIGURE_COMMAND "" # Do not reconfigure, this must have been done before to produce $IMPORT_EXECUTABLES
-    # Do not do BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR>/parsec/interfaces/ptg
-    #   because that breaks parallel make
-    BUILD_COMMAND "$(MAKE)" -C parsec/interfaces/ptg
-          COMMAND "$(MAKE)" -C tools
-    BUILD_ALWAYS TRUE
-    INSTALL_COMMAND "$(MAKE)" -C parsec/interfaces/ptg install
-            COMMAND "$(MAKE)" -C tools install
-    EXCLUDE_FROM_ALL TRUE
-    STEP_TARGETS build install test clean
-    BYPRODUCTS ${PARSEC_PTGPP_EXECUTABLE}
-  )
-  ExternalProject_Add_Step(native test
-    WORKING_DIRECTORY <BINARY_DIR>
-    ALWAYS TRUE
-    COMMAND "$(MAKE)" -C parsec/interfaces/ptg test
-    COMMAND "$(MAKE)" -C tools test
-  )
-  ExternalProject_Add_Step(native clean
-    WORKING_DIRECTORY <BINARY_DIR>
-    ALWAYS TRUE
-    COMMAND "$(MAKE)" -C parsec/interfaces/ptg clean
-    COMMAND "$(MAKE)" -C tools clean
-  )
-  add_dependencies(parsec-ptgpp native-build)
-  install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} --build ${PROJECT_BINARY_DIR} --target native-install)")
-  add_test(NAME native-test COMMAND ${CMAKE_COMMAND} --build ${PROJECT_BINARY_DIR} --target native-test)
+  if(NOT IMPORT_EXECUTABLES)
+    message(WARNING "Cross-compiling without a native parsec-ptgpp (IMPORT_EXECUTABLES is not set): "
+                    "what is written in JDF will not be built: the matrix operations parsec_apply, "
+                    "parsec_reduce_col/row and parsec_redistribute, and the examples and tests in JDF.")
+    set(PARSEC_PTGPP_EXECUTABLE "PARSEC_PTGPP_EXECUTABLE-NOTFOUND")
+  else(NOT IMPORT_EXECUTABLES)
+    message(STATUS "Prepare cross-compiling using ${IMPORT_EXECUTABLES}")
+    include(${IMPORT_EXECUTABLES})
+    set_target_properties(parsec-ptgpp PROPERTIES IMPORTED_GLOBAL ON)
+    get_target_property(PARSEC_PTGPP_EXECUTABLE parsec-ptgpp LOCATION)
+    # Build it, now
+    get_filename_component(NATIVE_BINARY_DIR "${IMPORT_EXECUTABLES}" DIRECTORY BASE_DIR ${PROJECT_BINARY_DIR} CACHE)
+    include(ExternalProject)
+    ExternalProject_add(native
+      PREFIX ${NATIVE_BINARY_DIR}/CMakeFiles
+      SOURCE_DIR ${PROJECT_SOURCE_DIR}
+      BINARY_DIR ${NATIVE_BINARY_DIR}
+      CONFIGURE_COMMAND "" # Do not reconfigure, this must have been done before to produce $IMPORT_EXECUTABLES
+      # Do not do BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR>/parsec/interfaces/ptg
+      #   because that breaks parallel make
+      BUILD_COMMAND "$(MAKE)" -C parsec/interfaces/ptg
+            COMMAND "$(MAKE)" -C tools
+      BUILD_ALWAYS TRUE
+      INSTALL_COMMAND "$(MAKE)" -C parsec/interfaces/ptg install
+              COMMAND "$(MAKE)" -C tools install
+      EXCLUDE_FROM_ALL TRUE
+      STEP_TARGETS build install test clean
+      BYPRODUCTS ${PARSEC_PTGPP_EXECUTABLE}
+    )
+    ExternalProject_Add_Step(native test
+      WORKING_DIRECTORY <BINARY_DIR>
+      ALWAYS TRUE
+      COMMAND "$(MAKE)" -C parsec/interfaces/ptg test
+      COMMAND "$(MAKE)" -C tools test
+    )
+    ExternalProject_Add_Step(native clean
+      WORKING_DIRECTORY <BINARY_DIR>
+      ALWAYS TRUE
+      COMMAND "$(MAKE)" -C parsec/interfaces/ptg clean
+      COMMAND "$(MAKE)" -C tools clean
+    )
+    add_dependencies(parsec-ptgpp native-build)
+    install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} --build ${PROJECT_BINARY_DIR} --target native-install)")
+    add_test(NAME native-test COMMAND ${CMAKE_COMMAND} --build ${PROJECT_BINARY_DIR} --target native-test)
+  endif(NOT IMPORT_EXECUTABLES)
 else()
   set(PARSEC_PTGPP_EXECUTABLE parsec-ptgpp)
 endif(CMAKE_CROSSCOMPILING)
@@ -1294,6 +1303,19 @@ endforeach()
 set(PARSEC_C_INCLUDES "${CMAKE_INSTALL_PREFIX}/${PARSEC_INSTALL_INCLUDEDIR};${EXTRA_INCLUDES}"
     CACHE STRING "List of directories used to compile the parsec_ptgpp generated code")
 mark_as_advanced(PARSEC_C_INCLUDES)
+
+# Tell the users of the installed package, in parsec_options.h (installed as
+# parsec_config.h) and PaRSECConfig.cmake, whether the library holds the matrix
+# operations written in JDF, which a cross build without a native parsec-ptgpp
+# leaves out. It is not whether the install can compile JDF: a cross build
+# that imports a native parsec-ptgpp holds the operations, but cannot export
+# an imported target, so its install has no PaRSEC::parsec-ptgpp (see
+# parsec/interfaces/ptg/ptg-compiler/CMakeLists.txt).
+if(TARGET parsec-ptgpp)
+  set(PARSEC_HAVE_PTGPP ON)
+else(TARGET parsec-ptgpp)
+  set(PARSEC_HAVE_PTGPP OFF)
+endif(TARGET parsec-ptgpp)
 
 # Configuration header
 configure_file (

@@ -162,6 +162,11 @@ parsec_map_operator_New(const parsec_tiled_matrix_t* src,
                        parsec_operator_t op,
                        void* op_data);
 
+#if defined(PARSEC_HAVE_PTGPP)
+/* Up to the matching #endif, the operations are written in JDF: a PaRSEC
+ * built without parsec-ptgpp (a cross build without a native one) does not
+ * have them. */
+
 extern struct parsec_taskpool_s*
 parsec_reduce_col_New( const parsec_tiled_matrix_t* src,
                       parsec_tiled_matrix_t* dest,
@@ -239,6 +244,7 @@ int parsec_redistribute(parsec_context_t *parsec,
                         int size_row, int size_col,
                         int disi_source, int disj_source,
                         int disi_target, int disj_target);
+#endif  /* defined(PARSEC_HAVE_PTGPP) */
 
 /**
  * @brief Non-blocking function of redistribute for DTD
