@@ -1,0 +1,225 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
+#include "parsec/mca/device/device.h"
+#include "parsec/sys/atomic.h"
+#include "tests/tests_runtime.h"
+
+/**
+ * The hook of a GPU body decides which outputs go back to the host once the
+ * body has run: those toward a task class without a body of the same type.
+ * It tests the guard of each such dependency, and did not declare the names
+ * the dependency defines for itself: the generated file did not compile when
+ * a guard read the index of its range or a named value. A guard written as
+ * inline C compiled, but read the names from slots of the locals that nothing
+ * had set.
+ *
+ * SRC(j) has only a CUDA body. Each of its flows has one output, whose guard
+ * reads a name of the dependency, and nothing else that needs the data on the
+ * host:
+ *  - (1) A goes to HOST(j) through a range, a guard with one call;
+ *  - (2) B goes to HOST(j) through a named value read by inline C;
+ *  - (3) C goes through a range of one index and a guard with two calls, to
+ *        DEV(j), which has a CUDA body, for the first half of the indices,
+ *        and to HOST_C(j), which does not, for the second half.
+ * The body fills each tile on the device with a byte of its own, and the
+ * tasks on the host check what they read. Every task must run once.
+ */
+
+#define FILL_A(j) (0x10 + (j))
+#define FILL_B(j) (0x40 + (j))
+#define FILL_C(j) (0x80 + (j))
+
+static int32_t *reached;    /* how many times each task ran in this process, see the SLOT_ macros */
+static int32_t nb_errors = 0;
+
+#define SLOT_SRC(NT, j)    (j)
+#define SLOT_HOST(NT, k)   ((NT) + (k))
+#define SLOT_C(NT, t)      (2*(NT) + (t))   /* DEV(t) or HOST_C(t) */
+#define NB_SLOTS(NT)       (3*(NT))
+
+static void check(const char *what, int idx, const char *flow, const void *data, int byte)
+{
+    const unsigned char *bytes = (const unsigned char*)data;
+
+    for(size_t i = 0; i < sizeof(int32_t); i++) {
+        if( bytes[i] == (unsigned char)byte ) continue;
+        fprintf(stderr, "%s(%d): read 0x%02x instead of 0x%02x on flow %s\n",
+                what, idx, bytes[i], (unsigned char)byte, flow);
+        (void)parsec_atomic_fetch_inc_int32(&nb_errors);
+        return;
+    }
+}
+
+%}
+
+descA      [type = "parsec_matrix_block_cyclic_t*"]
+NT         [type = int]
+
+SRC(j)
+  j = 0 .. NT-1
+: descA(j, 0)
+
+  /* (1) */
+  RW A <- descA(j, 0)
+       -> [ k = 0 .. NT-1 ] k == j ? A HOST(k)
+  /* (2) */
+  WRITE B <- NEW
+          -> [ c = j ] %{ return c == j; %} ? B HOST(c)
+  /* (3) */
+  WRITE C <- NEW
+          -> [ t = j .. j ] t < NT/2 ? C DEV(t) : C HOST_C(t)
+
+BODY [type=CUDA]
+{
+    cudaError_t err;
+
+    err = cudaMemsetAsync(A, FILL_A(j), sizeof(int32_t), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR( "cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;} );
+    err = cudaMemsetAsync(B, FILL_B(j), sizeof(int32_t), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR( "cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;} );
+    err = cudaMemsetAsync(C, FILL_C(j), sizeof(int32_t), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR( "cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;} );
+    (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_SRC(NT, j)]);
+}
+END
+
+HOST(k)
+  k = 0 .. NT-1
+: descA(k, 0)
+
+  READ A <- A SRC(k)
+  READ B <- B SRC(k)
+
+BODY
+  check("HOST", k, "A", A, FILL_A(k));
+  check("HOST", k, "B", B, FILL_B(k));
+  (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_HOST(NT, k)]);
+END
+
+DEV(t)
+  t = 0 .. NT/2-1
+: descA(t, 0)
+
+  READ C <- C SRC(t)
+
+BODY [type=CUDA]
+  (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_C(NT, t)]);
+END
+
+HOST_C(t)
+  t = NT/2 .. NT-1
+: descA(t, 0)
+
+  READ C <- C SRC(t)
+
+BODY
+  check("HOST_C", t, "C", C, FILL_C(t));
+  (void)parsec_atomic_fetch_inc_int32(&reached[SLOT_C(NT, t)]);
+END
+
+extern "C" %{
+
+#define TASKS_PER_PROCESS 8
+
+int main(int argc, char *argv[])
+{
+    parsec_context_t *parsec;
+    parsec_local_defs_gpu_taskpool_t *tp;
+    parsec_matrix_block_cyclic_t descA;
+    int32_t *total, errors = 0;
+    int rc, rank, world, NT, ret = 0;
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED,
+                                   &argc, &argv, &parsec, &rank, &world);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+
+    /* SRC has no body but the CUDA one */
+    if( parsec_context_query(parsec, PARSEC_CONTEXT_QUERY_DEVICES, PARSEC_DEV_CUDA) <= 0 ) {
+        parsec_warning("This test needs a CUDA device but none is enabled");
+        rc = parsec_tests_context_fini(&parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+        return -PARSEC_ERR_DEVICE;  /* a skip, see SKIP_RETURN_CODE in tests/CMakeLists.txt */
+    }
+
+    /* Tile (m, 0) lives on process m modulo the number of processes */
+    NT = TASKS_PER_PROCESS * world;
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE,
+                                    rank,
+                                    1, 1,         /* Tile size */
+                                    NT, 1,        /* Global matrix size */
+                                    0, 0,         /* Starting point in the global matrix */
+                                    NT, 1,        /* Submatrix size */
+                                    world, 1,     /* process grid */
+                                    1, 1,         /* k-cyclicity */
+                                    0, 0);
+    descA.mat = parsec_data_allocate(descA.super.nb_local_tiles *
+                                     descA.super.bsiz *
+                                     parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
+    memset(descA.mat, 0, descA.super.nb_local_tiles * descA.super.bsiz *
+                         parsec_datadist_getsizeoftype(PARSEC_MATRIX_INTEGER));
+    parsec_data_collection_set_key(&descA.super.super, "A");
+
+    reached = (int32_t*)calloc(NB_SLOTS(NT), sizeof(int32_t));
+    total   = (int32_t*)calloc(NB_SLOTS(NT), sizeof(int32_t));
+
+    tp = parsec_local_defs_gpu_new(&descA, NT);
+    parsec_arena_datatype_set_type(&tp->arenas_datatypes[PARSEC_local_defs_gpu_DEFAULT_ADT_IDX],
+                                   sizeof(int32_t), PARSEC_ARENA_ALIGNMENT_SSE,
+                                   parsec_datatype_int32_t);
+
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    rc = parsec_tests_allreduce(parsec, reached, total, NB_SLOTS(NT),
+                                parsec_datatype_int32_t, PARSEC_TESTS_REDUCE_SUM);
+    if( PARSEC_ERR_NOT_IMPLEMENTED == rc ) memcpy(total, reached, NB_SLOTS(NT) * sizeof(int32_t));
+    else PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
+    rc = parsec_tests_allreduce(parsec, &nb_errors, &errors, 1,
+                                parsec_datatype_int32_t, PARSEC_TESTS_REDUCE_SUM);
+    if( PARSEC_ERR_NOT_IMPLEMENTED == rc ) errors = nb_errors;
+    else PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
+
+    if( 0 == rank ) {
+        for(int i = 0; i < NB_SLOTS(NT); i++) {
+            if( 1 != total[i] ) {
+                fprintf(stderr, "%s(%d) ran %d time(s) instead of once\n",
+                        (i < NT) ? "SRC" : (i < 2*NT) ? "HOST" : (i < 2*NT + NT/2) ? "DEV" : "HOST_C",
+                        i % NT, (int)total[i]);
+                ret = 1;
+            }
+        }
+        if( 0 != errors ) {
+            fprintf(stderr, "%d value(s) read by the tasks are wrong\n", (int)errors);
+            ret = 1;
+        }
+        if( 0 == ret ) {
+            printf("The %d tasks ran once, and the host read what the CUDA body wrote\n",
+                   NB_SLOTS(NT));
+        }
+    }
+
+    PARSEC_OBJ_DESTRUCT(&tp->arenas_datatypes[PARSEC_local_defs_gpu_DEFAULT_ADT_IDX]);
+    parsec_taskpool_free((parsec_taskpool_t*)tp);
+    free(reached);
+    free(total);
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
+
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return ret;
+}
+
+%}
