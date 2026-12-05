@@ -17,6 +17,10 @@ Unreleased
  - GPU: worker threads now handle eligible accelerator task completions by
    default. Set `--mca device_shift_completion 0` to restore the previous default.
 
+ - PTG: the buffers of `[ shape = AUTO ]` come from the default allocator,
+   unless the application sets `parsec_arena_data_allocate` and
+   `parsec_arena_data_free` before `parsec_init()` (to pin them, say).
+
 ### Deprecated
 
 ### Removed
