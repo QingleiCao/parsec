@@ -11,6 +11,10 @@ parsec_addtest_executable(C new_copy)
 target_link_libraries(new_copy PRIVATE tests_runtime_common)
 target_ptg_sources(new_copy PRIVATE "new_copy.jdf")
 
+parsec_addtest_executable(C named_ranges)
+target_link_libraries(named_ranges PRIVATE tests_runtime_common)
+target_ptg_sources(named_ranges PRIVATE "named_ranges.jdf")
+
 parsec_addtest_executable(C jdf_forward_RW_NULL)
 target_link_libraries(jdf_forward_RW_NULL PRIVATE tests_runtime_common)
 target_ptg_sources(jdf_forward_RW_NULL PRIVATE "forward_RW_NULL.jdf")
