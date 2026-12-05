@@ -205,6 +205,29 @@ if(PARSEC_GPU_WITH_OPENCL)
   message(WARNING "Open CL is not supported yet, ignored.")
 endif()
 
+### QPU engine parameters
+option(PARSEC_DEVICE_WITH_QPU
+  "Enable support for quantum processing units (experimental). Builds the
+  device/qpu component and its mock backend; no provider SDK is required." OFF)
+# PARSEC_HAVE_QPU says the component is built. PARSEC_HAVE_DEV_QPU_SUPPORT is
+# the name the PTG compiler expects for a body of type QPU to be compiled in.
+# Both follow the option and nothing else, so they are not cached.
+if(PARSEC_DEVICE_WITH_QPU)
+  set(PARSEC_HAVE_QPU ON)
+  set(PARSEC_HAVE_DEV_QPU_SUPPORT ON)
+else()
+  set(PARSEC_HAVE_QPU OFF)
+  set(PARSEC_HAVE_DEV_QPU_SUPPORT OFF)
+endif()
+option(PARSEC_QPU_WITH_QRMI
+  "Build the qrmi backend of the device/qpu component, which sends jobs
+  through QRMI to IBM's Sampler and compiles circuits with Qiskit's C
+  library. Needs QRMI, Qiskit's C library with the libpython it was built
+  against, and zlib. Requires PARSEC_DEVICE_WITH_QPU." OFF)
+if(PARSEC_QPU_WITH_QRMI AND NOT PARSEC_DEVICE_WITH_QPU)
+  message(FATAL_ERROR "PARSEC_QPU_WITH_QRMI requires PARSEC_DEVICE_WITH_QPU")
+endif()
+
 ### Debug options
 if( "Debug" STREQUAL CMAKE_BUILD_TYPE )
   set(PARSEC_DEBUG ON)
@@ -879,6 +902,16 @@ int main(int argc, char *argv[]) {
       endif(DPCPP_EXECUTABLE)
     endif(PARSEC_HAVE_LEVEL_ZERO)
   endif( PARSEC_GPU_WITH_LEVEL_ZERO )
+
+  # The qrmi backend of the device/qpu component: nothing is searched for
+  # unless it is asked for, and then everything it needs must be there.
+  set(PARSEC_HAVE_QPU_QRMI OFF)
+  if( PARSEC_HAVE_QPU AND PARSEC_QPU_WITH_QRMI )
+    find_package(QiskitC REQUIRED)
+    find_package(QRMI REQUIRED)
+    find_package(ZLIB REQUIRED)
+    set(PARSEC_HAVE_QPU_QRMI ON)
+  endif( PARSEC_HAVE_QPU AND PARSEC_QPU_WITH_QRMI )
 
   find_package(AYUDAME QUIET)
   set(PARSEC_HAVE_AYUDAME ${AYUDAME_FOUND})
