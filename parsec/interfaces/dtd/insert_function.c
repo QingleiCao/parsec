@@ -248,16 +248,45 @@ parsec_dtd_value_slot_cursor(void *cursor)
     return (void *)(uintptr_t)parsec_dtd_align_up_size((uintptr_t)cursor, sizeof(void *));
 }
 
+/*
+ * Are the task mempools and the task layout of the class complete?
+ *
+ * They are built once, under the task_class_lock of the taskpool, by the first
+ * thread that needs them, while other threads may be inserting the first tasks
+ * of the same class. The builder publishes mempools_ready last, with release
+ * semantics; a thread that reads it set, with acquire semantics, can use both
+ * mempools and the layout fields without the lock. No field of the mempools can
+ * play this role: parsec_mempool_construct() sets them, thread_mempools
+ * included, before it constructs the per-thread pools.
+ *
+ * The acquire load is a plain load on x86 and a single load-acquire on aarch64,
+ * and the flag is written once: the check costs an insertion nothing more than
+ * the pointer test it replaces. Compiler builtins as in parsec_object.h, the
+ * atomic layer of PaRSEC has no acquire load.
+ */
 static inline int
 parsec_dtd_task_class_has_mempools(const parsec_dtd_task_class_t *dtd_tc)
 {
-    /*
-     * The local task mempool is constructed last, after the remote mempool, so
-     * its thread_mempools pointer is the task-class layout-ready sentinel.
-     */
-    return NULL != dtd_tc->local_task_mempool.thread_mempools;
+#if defined(__GNUC__) || defined(__clang__)
+    return 0 != __atomic_load_n(&dtd_tc->mempools_ready, __ATOMIC_ACQUIRE);
+#else
+    /* volatile accesses are acquire/release on the toolchains that lack the builtins */
+    return 0 != *(volatile const int *)&dtd_tc->mempools_ready;
+#endif
 }
 
+static inline void
+parsec_dtd_task_class_publish_mempools(parsec_dtd_task_class_t *dtd_tc)
+{
+#if defined(__GNUC__) || defined(__clang__)
+    __atomic_store_n(&dtd_tc->mempools_ready, 1, __ATOMIC_RELEASE);
+#else
+    *(volatile int *)&dtd_tc->mempools_ready = 1;
+#endif
+}
+
+/* Called with the task_class_lock of the taskpool held, see
+ * parsec_dtd_task_class_ensure_layout(). */
 static void
 parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
                                          parsec_dtd_task_class_t *dtd_tc)
@@ -294,6 +323,9 @@ parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
                              PARSEC_OBJ_CLASS(parsec_dtd_task_t), local_task_size,
                              offsetof(parsec_dtd_task_t, mempool_owner),
                              es->virtual_process->nb_cores);
+
+    /* Last: from here on the other threads use the mempools without the lock */
+    parsec_dtd_task_class_publish_mempools(dtd_tc);
 }
 
 static void
