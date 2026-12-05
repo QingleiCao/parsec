@@ -586,6 +586,91 @@ void parsec_compute_best_unit( uint64_t length, float* updated_value, char** bes
     return;
 }
 
+/* Whether the statistics find es when they go through the streams of the
+ * virtual processes. */
+static inline int parsec_device_stream_is_counted(const parsec_execution_stream_t *es)
+{
+    const parsec_vp_t *vp = es->virtual_process;
+    return (NULL != vp) && ((uint32_t)es->th_id < (uint32_t)vp->nb_cores) &&
+           (vp->execution_streams[es->th_id] == es);
+}
+
+void parsec_device_count_executed_task(parsec_execution_stream_t *es,
+                                       parsec_device_module_t *device)
+{
+    parsec_device_module_t *previous;
+    uint64_t count;
+
+    if( !parsec_device_stream_is_counted(es) ) {
+        parsec_atomic_fetch_inc_int64((int64_t*)&device->executed_tasks);
+        return;
+    }
+    previous = PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks_device);
+    count    = PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks);
+    if( previous == device ) {
+        PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, count + 1);
+        return;
+    }
+    /* The stream changes device: what it counted goes to the previous one.
+     * It stops counting for that device first. The statistics and the reset
+     * read device->executed_tasks before the streams, so one that reads in
+     * between misses this count rather than counting it twice: a reset never
+     * takes away more than the device counted. The new count is set before
+     * the new device, for the same reason. */
+    if( NULL != previous ) {
+        PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks_device, (parsec_device_module_t*)NULL);
+        parsec_atomic_wmb();
+        if( 0 != count ) {
+            parsec_atomic_fetch_add_int64((int64_t*)&previous->executed_tasks, (int64_t)count);
+        }
+    }
+    PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, (uint64_t)1);
+    parsec_atomic_wmb();
+    PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks_device, device);
+}
+
+/* Go through the streams that count tasks for device. Return the number of
+ * tasks they hold. With forget, that number is also added to
+ * device->executed_tasks and the streams stop counting for device: this
+ * writes the counts of other streams, and is for when no stream executes a
+ * task on device.
+ */
+static uint64_t parsec_device_executed_tasks_in_streams(parsec_device_module_t *device,
+                                                        int forget)
+{
+    parsec_context_t *context = device->context;
+    uint64_t count = 0;
+
+    if( NULL == context ) return 0;
+    for(int32_t p = 0; p < context->nb_vp; p++) {
+        parsec_vp_t *vp = context->virtual_processes[p];
+        if( NULL == vp ) continue;
+        for(int32_t t = 0; t < vp->nb_cores; t++) {
+            parsec_execution_stream_t *es = vp->execution_streams[t];
+            if( (NULL == es) || (PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks_device) != device) ) continue;
+            parsec_atomic_rmb();  /* the count of a stream is set before its device */
+            count += PARSEC_DEVICE_COUNT_LOAD(&es->executed_tasks);
+            if( forget ) {
+                PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks, (uint64_t)0);
+                PARSEC_DEVICE_COUNT_STORE(&es->executed_tasks_device, (parsec_device_module_t*)NULL);
+            }
+        }
+    }
+    if( forget ) parsec_atomic_fetch_add_int64((int64_t*)&device->executed_tasks, (int64_t)count);
+    return count;
+}
+
+/* The tasks executed on device so far: device->executed_tasks, read before
+ * the counts of the streams (see parsec_device_count_executed_task()). The
+ * sum is modulo 2^64, as device->executed_tasks may hold less than zero after
+ * a reset (see parsec_mca_device_reset_statistics()). */
+static uint64_t parsec_device_executed_tasks_now(parsec_device_module_t *device)
+{
+    uint64_t count = PARSEC_DEVICE_COUNT_LOAD(&device->executed_tasks);
+    parsec_atomic_rmb();
+    return count + parsec_device_executed_tasks_in_streams(device, 0);
+}
+
 void parsec_devices_save_statistics(uint64_t **pstats) {
     if(NULL == *pstats) {
         *pstats = (uint64_t*)calloc(parsec_nb_devices * PARSEC_DEVICE_STAT_COUNT, sizeof(uint64_t));
@@ -607,7 +692,7 @@ void parsec_devices_save_statistics(uint64_t **pstats) {
         parsec_device_module_t *device = parsec_devices[i];
         if(NULL == device) continue;
         assert( i == device->device_index );
-        executed_tasks[i] = device->executed_tasks;
+        executed_tasks[i] = parsec_device_executed_tasks_now(device);
         nb_evictions[i]   = device->nb_evictions;
         rejected_tasks[i] = device->nb_rejected_tasks;
         transfer_in[i]    = device->data_in_from_device[0]; /* cpu-core device */
@@ -731,7 +816,13 @@ void parsec_mca_device_reset_statistics(parsec_context_t *parsec_context) {
     for(uint32_t i = 0; i < parsec_nb_devices; i++) {
         if( NULL == (device = parsec_devices[i]) ) continue;
         assert( i == device->device_index );
-        device->executed_tasks       = 0;
+        /* The streams go on with their counts, which only their own thread
+         * writes (a plain load and store per task: one that stored 0 here
+         * could be overwritten with the whole count from before the reset).
+         * What the device and its streams counted so far is taken away from
+         * device->executed_tasks instead. */
+        parsec_atomic_fetch_add_int64((int64_t*)&device->executed_tasks,
+                                      -(int64_t)parsec_device_executed_tasks_now(device));
         memset(device->data_in_from_device, 0, sizeof(uint64_t)*device->data_in_array_size);
         device->data_out_to_host     = 0;
         device->required_data_in     = 0;
@@ -1297,6 +1388,8 @@ int parsec_mca_device_remove(parsec_device_module_t* device)
         goto unlock_and_return_rc;
     }
     parsec_devices[device->device_index] = NULL;
+    /* No stream may keep counting for a device that is gone */
+    (void)parsec_device_executed_tasks_in_streams(device, 1);
     device->context = NULL;
     device->device_index = -1;
     if(NULL != device->data_in_from_device) {

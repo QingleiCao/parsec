@@ -392,7 +392,43 @@ PARSEC_DECLSPEC int parsec_mca_device_is_gpu(uint32_t devindex);
 PARSEC_DECLSPEC int parsec_mca_device_remove(parsec_device_module_t* device);
 
 /**
+ * Count one task that the stream es executed on device, which is not an
+ * accelerator, when it is not the device es is already counting for (that
+ * case only increments es->executed_tasks, see __parsec_execute()).
+ *
+ * The tasks a stream executes are counted in the stream and not in
+ * device->executed_tasks, to keep every stream from writing the same cache
+ * line of the device for every task. What a stream counted goes to
+ * device->executed_tasks when the stream starts counting for another device
+ * and when the device is removed; until then the statistics add the counts of
+ * the streams to it (parsec_devices_save_statistics()). They are exact once
+ * the tasks are complete, and approximate while streams execute tasks.
+ *
+ * A stream that is not one of the streams of a virtual process (the
+ * communication thread) is not looked at by the statistics: its tasks are
+ * counted in device->executed_tasks directly.
+ *
+ * es->executed_tasks and es->executed_tasks_device are read by the
+ * statistics while the stream writes them: every access to them goes through
+ * PARSEC_DEVICE_COUNT_LOAD/STORE, relaxed atomic loads and stores (a plain
+ * move on the usual targets). Only the thread of the stream writes them while
+ * tasks may run: a reset does not (see parsec_mca_device_reset_statistics()).
+ */
+PARSEC_DECLSPEC void parsec_device_count_executed_task(parsec_execution_stream_t *es,
+                                                       parsec_device_module_t *device);
+#define PARSEC_DEVICE_COUNT_LOAD(p)     __atomic_load_n((p), __ATOMIC_RELAXED)
+#define PARSEC_DEVICE_COUNT_STORE(p, v) __atomic_store_n((p), (v), __ATOMIC_RELAXED)
+
+/**
  * Reset the current devices statistics.
+ *
+ * The counts of executed tasks are reset by taking what the device and the
+ * streams counted so far away from device->executed_tasks, which may then
+ * hold less than zero: the streams keep their own counts. A reset while tasks
+ * execute is as approximate as a reading of the statistics: a task that
+ * completes during the reset may be counted before or after it, and a stream
+ * that changes device during the reset may keep what it counted before the
+ * reset in the count of the device it leaves.
  */
 PARSEC_DECLSPEC void parsec_mca_device_reset_statistics(parsec_context_t* parsec_context);
 
