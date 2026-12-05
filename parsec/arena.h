@@ -51,6 +51,25 @@ PARSEC_DECLSPEC extern parsec_arena_t parsec_arena_auto;
 int  parsec_arena_auto_init(void);
 void parsec_arena_auto_fini(void);
 
+/**
+ * Allocator and deallocator of the arenas constructed from now on, when both
+ * are set; otherwise parsec_data_allocate and parsec_data_free. An application
+ * can make arena memory (received data, new and temporary data, host copies of
+ * accelerator data) pinned host memory without pinning the data collections,
+ * which accelerators register themselves. Each arena keeps the pair it was
+ * constructed with. PARSEC_ARENA_AUTO is constructed by parsec_init() and
+ * released by parsec_fini(): it takes the pair set before parsec_init(), and
+ * gives its memory back with that pair in parsec_fini().
+ *
+ * Like parsec_data_allocate, the pair belongs to the application: parsec_fini
+ * leaves it set, so arenas constructed after a later parsec_init use it too.
+ * An application whose allocator depends on state it tears down between
+ * contexts (a GPU context for pinned memory, say) sets both to NULL, or to a
+ * new pair, before it constructs arenas in the next context.
+ */
+extern parsec_data_allocate_t parsec_arena_data_allocate;
+extern parsec_data_free_t     parsec_arena_data_free;
+
 #define PARSEC_ALIGN(x,a,t) (((x)+((t)(a)-1)) & ~(((t)(a)-1)))
 #define PARSEC_ALIGN_PTR(x,a,t) ((t)PARSEC_ALIGN((uintptr_t)x, a, uintptr_t))
 #define PARSEC_ALIGN_PAD_AMOUNT(x,s) ((~((uintptr_t)(x))+1) & ((uintptr_t)(s)-1))

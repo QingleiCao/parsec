@@ -41,6 +41,8 @@ parsec_addtest_executable(C arena_datatype SOURCES arena_datatype.c)
 # embedded in the arena only has its real layout with BUILDING_PARSEC.
 target_compile_definitions(arena_datatype PRIVATE BUILDING_PARSEC)
 target_compile_options(arena_datatype PRIVATE ${PARSEC_ATOMIC_SUPPORT_OPTIONS})
+parsec_addtest_executable(C arena_allocator SOURCES arena_allocator.c)
 target_link_libraries(init_fini PRIVATE tests_runtime_common)
 target_link_libraries(operator PRIVATE tests_runtime_common)
 target_link_libraries(compose PRIVATE tests_runtime_common)
+target_link_libraries(arena_allocator PRIVATE tests_runtime_common)
