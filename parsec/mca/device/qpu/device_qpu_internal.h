@@ -73,6 +73,7 @@ typedef struct parsec_qpu_params_s {
     char *mock_first_delay;       /**< device_qpu_mock_first_delay */
     int   mock_keep_circuits;     /**< device_qpu_mock_keep_circuits */
     int   qrmi_threads;           /**< device_qpu_qrmi_threads (with PARSEC_QPU_WITH_QRMI) */
+    int   qrmi_call_timeout_ms;   /**< device_qpu_qrmi_call_timeout (with PARSEC_QPU_WITH_QRMI) */
 } parsec_qpu_params_t;
 
 PARSEC_DECLSPEC extern parsec_qpu_params_t parsec_qpu_params;
@@ -196,6 +197,9 @@ typedef struct parsec_qpu_stats_s {
     uint64_t jobs_timed_out;    /**< jobs cancelled because they took too long */
     uint64_t retries;           /**< jobs submitted again after a failure or a time-out */
     uint64_t submit_deferred;   /**< submissions the backend could not take at that moment */
+    uint64_t submit_pending;    /**< ... of which: the provider was asked, and had not answered yet
+                                 *   (PARSEC_QPU_SUBMIT_PENDING) */
+    uint64_t qpus_back;         /**< times a QPU that was taken for down took a job again */
     uint64_t stray_events;      /**< final states reported for a job that was not in flight */
     uint64_t tasks_failed;      /**< tasks completed with a status other than OK, in total */
     uint64_t tasks_rejected;    /**< ... of which: the backend cannot run the job */

@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 /**
@@ -49,14 +50,17 @@
  * the question (its jobs still go to the provider).
  *
  * Tags. QRMI gives an IBM task no tag, and nothing finds a task again by
- * one, so submit() cannot be idempotent on its tag. It answers
- * PARSEC_ERR_OUT_OF_RESOURCE only when no task can have been created: QRMI
- * refused the credentials (the provider is out of reach until it takes them
- * again), or memory ran short before any call; abandon() has nothing to
- * cancel then. Any other start that fails is final for its job, whose tasks
- * the runtime retries as new jobs. When QRMI cannot say whether the task was
- * created, one may run, and be paid for, that nobody reads; that is said
- * once as a warning and counted (start_unknown).
+ * one at the provider. submit() answers PARSEC_ERR_OUT_OF_RESOURCE when no
+ * task can have been created: QRMI refused the credentials (the provider is
+ * out of reach until it takes them again), the start was not made (see
+ * Threads), or memory ran short before any call; abandon() has nothing to
+ * cancel then. It answers PARSEC_QPU_SUBMIT_PENDING for a start that did not
+ * return by its deadline, which the backend keeps under the job's tag (see
+ * Threads): that is the one case where it holds a job by its tag. Any other
+ * start that fails is final for its job, whose tasks the runtime retries as
+ * new jobs. When QRMI cannot say whether the task was created, one may run,
+ * and be paid for, that nobody reads; that is said once as a warning and
+ * counted (start_unknown).
  *
  * Waiting. QRMI says nothing by itself: wait() asks the state of each task
  * in flight, at first after `poll` milliseconds and then twice as late each
@@ -69,12 +73,33 @@
  * not take) says nothing of the task, and counts as no answer. wakeup()
  * writes a byte to a pipe that wait() sleeps on.
  *
- * Threads. As for every backend, the progress thread makes all the calls.
- * A QRMI call holds it as long as the service takes to answer. QRMI's HTTP
- * client for this resource type sets no time limit of its own (reqwest's
- * defaults: no time limit on a request, none on a connection; TCP ends one
- * whose peer stops answering at all), so device_qpu_job_timeout does not
- * bound a call, and the end of the context waits for it.
+ * Threads. The runtime calls the backend from one thread at a time: the
+ * progress thread, and the thread that opens or stops the service. The one
+ * that opens it creates the QRMI handle (and frees it again if no caller can
+ * be started); none of them makes a call on it. A call is handed over to the
+ * backend's caller, a thread of its own that makes every call on the QRMI
+ * handle, one at a time, as QRMI requires: each of its C calls runs QRMI's
+ * runtime on the calling thread, and the resource renews its token in place.
+ * Whoever handed a call over waits for its answer until
+ * device_qpu_qrmi_call_timeout (call_timeout=) has passed since, and takes it
+ * for unanswered then; a call the caller has not taken by then is not made.
+ * QRMI's HTTP client for IBM's resource types sets no time limit on a call of
+ * the default type, and none can be set; reqwest's TCP keepalive ends a
+ * connection whose peer disappeared, in about a minute, and not one whose
+ * peer stays and does not answer. A caller inside a call past its deadline is
+ * held: the calls handed over meanwhile are not made, and fail at once.
+ *
+ * A state or a result past its deadline is no answer, and the time without
+ * an answer counts from the call. A start past its deadline is kept under
+ * its job's tag, and submit() answers PARSEC_QPU_SUBMIT_PENDING: asked again
+ * with the tag, it answers so while the start is inside QRMI, gives the job
+ * once the start has returned a task, and abandon() has that task stopped. wait() makes one call at most after a
+ * wake-up, and none after its own time is up but its first. Stops are not
+ * waited for: they go on a list the caller sends when it has nothing else to
+ * do. close() gives the caller one deadline to send them and free the
+ * handle. A caller still in a call then is left to finish on its own: it
+ * stops a task its start created too late, sends the stops, frees the handle
+ * and ends. It logs nothing: PaRSEC's output may be closed by then.
  *
  * What it keeps to itself. The backend reads no credential: QRMI reads its
  * own settings from the environment of the process. QRMI's error messages
@@ -218,6 +243,439 @@ void parsec_qpu_qrmi_stats(parsec_qpu_qrmi_stats_t *stats)
     for( size_t i = 0; i < sizeof(*stats) / sizeof(uint64_t); i++ ) to[i] = __atomic_load_n(&from[i], __ATOMIC_RELAXED);
 }
 
+static void qrmi_count_max(uint64_t *at, int64_t value)
+{
+    uint64_t old = __atomic_load_n(at, __ATOMIC_RELAXED);
+
+    while( (value > 0) && ((uint64_t)value > old) &&
+           !__atomic_compare_exchange_n(at, &old, (uint64_t)value, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED) ) ;
+}
+
+/* ------------------------------------------------------------------------
+ * The caller: the thread that makes the calls on a QRMI handle
+ * --------------------------------------------------------------------- */
+
+/* What became of a call that was handed over. */
+enum {
+    QRMI_ANSWERED = 0,   /* made, and answered by its deadline: QRMI's answer */
+    QRMI_LATE,           /* made, and not answered by its deadline */
+    QRMI_NOT_MADE        /* not made: the caller was held, or had not taken it by its deadline */
+};
+
+enum { QRMI_CALL_TARGET = 1, QRMI_CALL_START, QRMI_CALL_STATUS, QRMI_CALL_RESULT };
+
+/* A stop owed: a copy of the name of the task. */
+typedef struct qrmi_owed_s {
+    struct qrmi_owed_s *next;
+    char                task[];
+} qrmi_owed_t;
+
+struct qrmi_job_s;
+
+/* A start that did not return by its deadline, from then on. The caller
+ * fills in what it returned; the backend keeps its job here, under its tag,
+ * until the job is taken by a submission of that tag or abandoned. Freed by
+ * the backend once returned, and by the caller once abandoned. */
+typedef struct qrmi_late_s {
+    struct qrmi_late_s *next;
+    uint64_t            seq;           /* the call */
+    uint64_t            tag;
+    struct qrmi_job_s  *job;           /* the backend's, NULL once abandoned */
+    uint32_t            nb_circuits, nb_pubs;
+    int                 returned, rc;
+    int64_t             t_returned;
+    char               *task;          /* what it returned, QRMI's string */
+    int                 abandoned;     /* nobody takes it: a task it created is stopped */
+} qrmi_late_t;
+
+typedef struct qrmi_caller_s {
+    pthread_mutex_t                lock;
+    pthread_cond_t                 cond;          /* on the monotonic clock, for both sides */
+    pthread_t                      thread;
+    const parsec_qpu_qrmi_calls_t *calls;
+    void                          *handle;
+    int64_t                        timeout_ns;
+    /* The slot: one call handed over and not yet taken (0: none). */
+    uint64_t                       seq;           /* the last call handed over */
+    uint64_t                       slot;
+    int                            kind;
+    char                          *input, *task;  /* copies: the slot's, then the caller's */
+    int64_t                        t_given;
+    /* The call being made, a stop or the end of the handle included. */
+    int                            in_call;
+    int64_t                        t_due;
+    uint64_t                       given_up;      /* whoever handed this call over stopped waiting */
+    uint64_t                       withdrawn;     /* found in the slot past its deadline: not made */
+    /* The answer to the call `answered` (0: none). */
+    uint64_t                       answered;
+    int                            rc, state;
+    char                          *text;
+    int64_t                        call_ns;
+    qrmi_late_t                   *late;
+    qrmi_owed_t                   *owed, **owed_tail;
+    uint32_t                       nb_owed;
+    int                            closing, detached, finished;
+} qrmi_caller_t;
+
+/* Is the caller inside a call past its deadline? Under the lock. */
+static inline int qrmi_caller_held(const qrmi_caller_t *c, int64_t now)
+{
+    return c->in_call && (now > c->t_due);
+}
+
+static void qrmi_deadline(struct timespec *ts, int64_t until_ns)
+{
+    ts->tv_sec  = (time_t)(until_ns / 1000000000LL);
+    ts->tv_nsec = (long)(until_ns % 1000000000LL);
+}
+
+/* Put a stop on the list. Under the lock. */
+static void qrmi_owe(qrmi_caller_t *c, const char *task)
+{
+    const size_t n = strlen(task) + 1;
+    qrmi_owed_t *stop = (qrmi_owed_t*)malloc(sizeof(qrmi_owed_t) + n);
+
+    if( NULL == stop ) return;          /* the task runs on: nothing else to do about it */
+    memcpy(stop->task, task, n);
+    stop->next = NULL;
+    *c->owed_tail = stop;
+    c->owed_tail = &stop->next;
+    c->nb_owed++;
+    QRMI_COUNT(stops_owed, 1);
+    pthread_cond_broadcast(&c->cond);
+}
+
+static void qrmi_count_start(int rc, const char *task, uint32_t nb_circuits, uint32_t nb_pubs)
+{
+    if( (PARSEC_QPU_QRMI_OK == rc) && (NULL != task) ) {
+        QRMI_COUNT(starts, 1);
+        QRMI_COUNT(circuits, nb_circuits);
+        QRMI_COUNT(pubs, nb_pubs);
+    } else if( (PARSEC_QPU_QRMI_OK == rc) || (PARSEC_QPU_QRMI_UNKNOWN == rc) ) {
+        QRMI_COUNT(start_unknown, 1);
+    } else if( PARSEC_QPU_QRMI_DENIED == rc ) {
+        QRMI_COUNT(start_denied, 1);
+    } else {
+        QRMI_COUNT(start_refused, 1);
+    }
+}
+
+/* A late start that nobody takes: the task it created is stopped. Under the
+ * lock, with r out of the list. */
+static void qrmi_late_drop(qrmi_caller_t *c, qrmi_late_t *r)
+{
+    if( (PARSEC_QPU_QRMI_OK == r->rc) && (NULL != r->task) ) {
+        qrmi_owe(c, r->task);
+        QRMI_COUNT(starts_kept_stopped, 1);
+    }
+    if( NULL != r->task ) c->calls->release(r->task);
+    free(r);
+}
+
+/* The answer to a call whose caller stopped waiting. Under the lock. */
+static void qrmi_late_answer(qrmi_caller_t *c, uint64_t seq, int kind, int rc, char *text)
+{
+    qrmi_late_t **at, *r;
+
+    QRMI_COUNT(late_answers, 1);
+    if( QRMI_CALL_START != kind ) {
+        if( NULL != text ) c->calls->release(text);
+        return;
+    }
+    for( at = &c->late; (NULL != (r = *at)) && (r->seq != seq); at = &r->next ) ;
+    if( NULL == r ) {                   /* cannot be: the record went in when the call was given up */
+        if( NULL != text ) c->calls->release(text);
+        return;
+    }
+    qrmi_count_start(rc, text, r->nb_circuits, r->nb_pubs);
+    r->returned   = 1;
+    r->t_returned = parsec_qpu_now_ns();
+    r->rc         = rc;
+    r->task     = text;
+    if( r->abandoned ) {
+        *at = r->next;
+        qrmi_late_drop(c, r);
+    }
+}
+
+static void qrmi_job_free(struct qrmi_job_s *job);
+
+static void qrmi_caller_free(qrmi_caller_t *c)
+{
+    while( NULL != c->late ) {
+        qrmi_late_t *r = c->late;
+        c->late = r->next;
+        /* close() abandoned every record, so none has a job left; a guard. */
+        if( NULL != r->job ) qrmi_job_free(r->job);
+        if( NULL != r->task ) c->calls->release(r->task);
+        free(r);
+    }
+    while( NULL != c->owed ) {
+        qrmi_owed_t *stop = c->owed;
+        c->owed = stop->next;
+        free(stop);
+    }
+    free(c->input);
+    free(c->task);
+    if( NULL != c->text ) c->calls->release(c->text);
+    pthread_cond_destroy(&c->cond);
+    pthread_mutex_destroy(&c->lock);
+    free(c);
+}
+
+static void *qrmi_caller_main(void *arg)
+{
+    qrmi_caller_t *c = (qrmi_caller_t*)arg;
+
+    /* It keeps the binding of the thread that opened the backend: none in
+     * parsec_init(), where the main thread is not bound yet; a worker's core
+     * when a task brings the service up again. (parsec_bindthread_mask()
+     * would not change that: it binds nothing.) It sleeps but for calls. */
+    pthread_mutex_lock(&c->lock);
+    for( ;; ) {
+        if( 0 != c->slot ) {
+            /* A call somebody waits for comes first. */
+            const uint64_t seq = c->slot;
+            const int kind = c->kind;
+            char *input = c->input, *task = c->task, *text = NULL;
+            int rc, state = PARSEC_QPU_QRMI_QUEUED;
+            int64_t t0 = parsec_qpu_now_ns();
+
+            if( t0 >= c->t_given + c->timeout_ns ) {
+                /* Taken too late (whoever handed it over has not woken up
+                 * yet): it is not made. The copies stay the waiter's. */
+                c->slot      = 0;
+                c->input     = c->task = NULL;
+                c->withdrawn = seq;
+                QRMI_COUNT(calls_withdrawn, 1);
+                pthread_cond_broadcast(&c->cond);
+                continue;
+            }
+            c->slot    = 0;
+            c->input   = c->task = NULL;
+            c->in_call = 1;
+            c->t_due   = c->t_given + c->timeout_ns;
+            QRMI_COUNT(handovers, 1);
+            QRMI_COUNT(handover_ns, t0 - c->t_given);
+            pthread_mutex_unlock(&c->lock);
+            switch( kind ) {
+            case QRMI_CALL_TARGET: rc = c->calls->target(c->handle, &text);        break;
+            case QRMI_CALL_START:  rc = c->calls->start(c->handle, input, &text);  break;
+            case QRMI_CALL_STATUS: rc = c->calls->status(c->handle, task, &state); break;
+            default:               rc = c->calls->result(c->handle, task, &text);  break;
+            }
+            t0 = parsec_qpu_now_ns() - t0;
+            free(input);
+            free(task);
+            pthread_mutex_lock(&c->lock);
+            c->in_call = 0;
+            if( c->given_up != seq ) {
+                c->answered = seq;
+                c->rc       = rc;
+                c->state    = state;
+                c->text     = text;
+                c->call_ns  = t0;
+            } else {
+                qrmi_late_answer(c, seq, kind, rc, text);
+            }
+            pthread_cond_broadcast(&c->cond);
+            continue;
+        }
+        if( NULL != c->owed ) {
+            qrmi_owed_t *stop = c->owed;
+
+            if( NULL == (c->owed = stop->next) ) c->owed_tail = &c->owed;
+            c->in_call = 1;
+            c->t_due   = parsec_qpu_now_ns() + c->timeout_ns;
+            pthread_mutex_unlock(&c->lock);
+            QRMI_COUNT(stops, 1);
+            (void)c->calls->stop(c->handle, stop->task);
+            free(stop);
+            pthread_mutex_lock(&c->lock);
+            c->in_call = 0;
+            c->nb_owed--;
+            pthread_cond_broadcast(&c->cond);
+            continue;
+        }
+        if( c->closing ) break;
+        pthread_cond_wait(&c->cond, &c->lock);
+    }
+    /* No call is waited for any more, and every stop was sent: the handle
+     * goes, which can take time of its own (its runtime ends with it). */
+    c->in_call = 1;
+    c->t_due   = parsec_qpu_now_ns() + c->timeout_ns;
+    pthread_mutex_unlock(&c->lock);
+    c->calls->close(c->handle);
+    QRMI_COUNT(handles_freed, 1);
+    pthread_mutex_lock(&c->lock);
+    c->in_call  = 0;
+    c->handle   = NULL;
+    c->finished = 1;
+    if( c->detached ) {
+        /* Nobody waits for this thread: it is the last to use c. */
+        pthread_mutex_unlock(&c->lock);
+        qrmi_caller_free(c);
+        return NULL;
+    }
+    pthread_cond_broadcast(&c->cond);
+    pthread_mutex_unlock(&c->lock);
+    return NULL;
+}
+
+static qrmi_caller_t *qrmi_caller_new(const parsec_qpu_qrmi_calls_t *calls, void *handle, int64_t timeout_ns)
+{
+    qrmi_caller_t *c = (qrmi_caller_t*)calloc(1, sizeof(qrmi_caller_t));
+    pthread_condattr_t attr;
+
+    if( NULL == c ) return NULL;
+    c->calls      = calls;
+    c->handle     = handle;
+    c->timeout_ns = timeout_ns;
+    c->owed_tail  = &c->owed;
+    pthread_mutex_init(&c->lock, NULL);
+    pthread_condattr_init(&attr);
+    pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+    pthread_cond_init(&c->cond, &attr);
+    pthread_condattr_destroy(&attr);
+    if( 0 != pthread_create(&c->thread, NULL, qrmi_caller_main, c) ) {
+        pthread_cond_destroy(&c->cond);
+        pthread_mutex_destroy(&c->lock);
+        free(c);
+        return NULL;
+    }
+    return c;
+}
+
+/* Hand a call over to the caller and wait for its answer, until its
+ * deadline. input and task are copies, the caller's from here on. late, for
+ * a start, is linked to the caller's list if the start is given up, and is
+ * the caller's then; it stays the one who called otherwise. */
+static int qrmi_call(qrmi_caller_t *c, int kind, char *input, char *task, qrmi_late_t *late,
+                     int *rc, int *state, char **text)
+{
+    const int64_t t0 = parsec_qpu_now_ns(), due = t0 + c->timeout_ns;
+    int64_t now = t0, call_ns = 0;
+    uint64_t seq;
+    int how;
+
+    *text = NULL;
+    pthread_mutex_lock(&c->lock);
+    if( qrmi_caller_held(c, now) ) {
+        pthread_mutex_unlock(&c->lock);
+        QRMI_COUNT(calls_refused, 1);
+        free(input);
+        free(task);
+        return QRMI_NOT_MADE;
+    }
+    seq        = ++c->seq;
+    c->slot    = seq;
+    c->kind    = kind;
+    c->input   = input;
+    c->task    = task;
+    c->t_given = now;
+    pthread_cond_broadcast(&c->cond);
+    for( ;; ) {
+        int64_t until = due;
+        struct timespec ts;
+
+        if( c->answered == seq ) {
+            *rc         = c->rc;
+            if( NULL != state ) *state = c->state;
+            *text       = c->text;
+            call_ns     = c->call_ns;
+            c->answered = 0;
+            c->text     = NULL;
+            how = QRMI_ANSWERED;
+            break;
+        }
+        if( c->withdrawn == seq ) {
+            how = QRMI_NOT_MADE;
+            break;
+        }
+        now = parsec_qpu_now_ns();
+        if( c->slot == seq ) {
+            /* Not taken yet; not made at all if its time is up, or if the
+             * caller is in a call past its own. */
+            if( (now >= due) || qrmi_caller_held(c, now) ) {
+                c->slot  = 0;
+                c->input = c->task = NULL;
+                QRMI_COUNT(calls_withdrawn, 1);
+                how = QRMI_NOT_MADE;
+                break;
+            }
+            if( c->in_call && (c->t_due < until) ) until = c->t_due + 1;
+        } else if( now >= due ) {
+            c->given_up = seq;
+            if( NULL != late ) {
+                late->seq  = seq;
+                late->next = c->late;
+                c->late    = late;
+            }
+            QRMI_COUNT(calls_late, 1);
+            how = QRMI_LATE;
+            break;
+        }
+        qrmi_deadline(&ts, until);
+        (void)pthread_cond_timedwait(&c->cond, &c->lock, &ts);
+    }
+    pthread_mutex_unlock(&c->lock);
+    now = parsec_qpu_now_ns();
+    qrmi_count_max(&qrmi_stats_all.call_wait_max_ns, now - t0);
+    if( QRMI_NOT_MADE == how ) {
+        free(input);
+        free(task);
+    } else if( QRMI_ANSWERED == how ) {
+        QRMI_COUNT(answered, 1);
+        QRMI_COUNT(answer_ns, now - t0);
+        QRMI_COUNT(answer_call_ns, call_ns);
+    }
+    return how;
+}
+
+/* The caller ends, within one deadline: it sends the stops it owes and
+ * frees the handle. If it is held, or the deadline passes, it is left to
+ * end on its own. */
+static void qrmi_caller_end(qrmi_caller_t *c, int number)
+{
+    const int64_t due = parsec_qpu_now_ns() + c->timeout_ns;
+    pthread_t thread;
+    uint32_t owed;
+    int starting = 0;
+
+    pthread_mutex_lock(&c->lock);
+    c->closing = 1;
+    pthread_cond_broadcast(&c->cond);
+    while( !c->finished ) {
+        const int64_t now = parsec_qpu_now_ns();
+        int64_t until = due;
+        struct timespec ts;
+
+        if( (now >= due) || qrmi_caller_held(c, now) ) break;
+        if( c->in_call && (c->t_due < until) ) until = c->t_due + 1;
+        qrmi_deadline(&ts, until);
+        (void)pthread_cond_timedwait(&c->cond, &c->lock, &ts);
+    }
+    if( c->finished ) {
+        pthread_mutex_unlock(&c->lock);
+        pthread_join(c->thread, NULL);
+        qrmi_caller_free(c);
+        return;
+    }
+    c->detached = 1;
+    thread = c->thread;
+    owed   = c->nb_owed;
+    for( qrmi_late_t *r = c->late; NULL != r; r = r->next ) starting |= !r->returned;
+    pthread_mutex_unlock(&c->lock);
+    /* c is the caller's from here on. */
+    (void)pthread_detach(thread);
+    QRMI_COUNT(closed_held, 1);
+    parsec_warning("QPU %d: a call to QRMI was still unanswered when the backend was closed. Its thread frees the "
+                   "handle when the call returns%s%s; %u stop(s) of tasks at the provider were not sent yet, and are "
+                   "sent then. If the process ends first, they are never sent",
+                   number, starting ? ", and stops the task of a start that returned too late" : "",
+                   starting ? " (one may run, and be paid for, that nobody reads)" : "", owed);
+}
+
 typedef struct qrmi_circuit_s {
     uint64_t                 digest, check;
     uint64_t                 used;          /* the submission that last used it */
@@ -247,7 +705,7 @@ typedef struct qrmi_job_s {
 typedef struct qrmi_backend_s {
     parsec_qpu_backend_t           super;
     const parsec_qpu_qrmi_calls_t *calls;
-    void                          *handle;
+    qrmi_caller_t                 *caller;        /* makes every call on the handle, which is its own */
     int                            number;
     int                            wake[2];
     parsec_qpu_qk_target_t        *target;
@@ -301,10 +759,13 @@ static int qrmi_open_with(const parsec_qpu_backend_ops_t *ops, const parsec_qpu_
     const int poll_ms      = parsec_qpu_list_option_int(device_index, "poll", 500);
     const int poll_max_ms  = parsec_qpu_list_option_int(device_index, "poll_max", 5000);
     const int unavailable_ms = parsec_qpu_list_option_int(device_index, "unavailable_timeout", parsec_qpu_params.unavailable_timeout_ms);
+    const int call_ms      = parsec_qpu_list_option_int(device_index, "call_timeout", parsec_qpu_params.qrmi_call_timeout_ms);
+    const int64_t call_ns  = (int64_t)((call_ms > 0) ? call_ms : 20000) * 1000000LL;
     qrmi_backend_t *be;
     char why[256] = "", *text = NULL;
     size_t length = 0;
-    int rc;
+    void *handle;
+    int rc, how, qrc = PARSEC_QPU_QRMI_UNKNOWN;
 
     *backend = NULL;
     if( NULL == calls ) {
@@ -338,10 +799,23 @@ static int qrmi_open_with(const parsec_qpu_backend_ops_t *ops, const parsec_qpu_
         return PARSEC_ERR_OUT_OF_RESOURCE;
     }
 
-    if( NULL == (be->handle = calls->open(resource, type, why, sizeof(why))) ) {
+    /* QRMI makes no request to create a handle: it reads its settings. */
+    if( NULL == (handle = calls->open(resource, type, why, sizeof(why))) ) {
         parsec_warning("QPU %d: %s", device_index, why);
         (void)qrmi_close(&be->super);
         return PARSEC_ERR_NOT_FOUND;
+    }
+    if( NULL == (be->caller = qrmi_caller_new(calls, handle, call_ns)) ) {
+        parsec_warning("QPU %d: could not start the thread that makes the calls on QRMI", device_index);
+        calls->close(handle);
+        QRMI_COUNT(handles_freed, 1);
+        (void)qrmi_close(&be->super);
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
+    if( (unavailable_ms > 0) && (call_ns > (int64_t)unavailable_ms * 1000000LL / 2) ) {
+        parsec_warning("QPU %d: device_qpu_qrmi_call_timeout (%lld ms) is more than half of unavailable_timeout (%d ms): "
+                       "one call past its deadline leaves a job little time to be answered", device_index,
+                       (long long)(call_ns / 1000000), unavailable_ms);
     }
     if( (NULL != file) && ('\0' != file[0]) ) {
         if( NULL == (text = qrmi_read_file(file, &length)) ) {
@@ -352,7 +826,15 @@ static int qrmi_open_with(const parsec_qpu_backend_ops_t *ops, const parsec_qpu_
         rc = parsec_qpu_qk_target_read(text, length, &be->target, why, sizeof(why));
         free(text);
     } else {
-        if( PARSEC_QPU_QRMI_OK != calls->target(be->handle, &text) ) {
+        how = qrmi_call(be->caller, QRMI_CALL_TARGET, NULL, NULL, NULL, &qrc, NULL, &text);
+        if( QRMI_ANSWERED != how ) {
+            parsec_warning("QPU %d: QRMI did not give the target of %s within %lld ms (device_qpu_qrmi_call_timeout)",
+                           device_index, resource, (long long)(call_ns / 1000000));
+            (void)qrmi_close(&be->super);
+            return PARSEC_ERR_NOT_FOUND;
+        }
+        if( PARSEC_QPU_QRMI_OK != qrc ) {
+            if( NULL != text ) calls->release(text);
             parsec_warning("QPU %d: QRMI did not give the target of %s", device_index, resource);
             (void)qrmi_close(&be->super);
             return PARSEC_ERR_NOT_FOUND;
@@ -489,12 +971,99 @@ static void qrmi_forget(qrmi_backend_t *be, qrmi_job_t *job)
     free(job);
 }
 
-/* Ask QRMI to stop a task that may still run; what it answers changes nothing here. */
+static void qrmi_job_free(qrmi_job_t *job)
+{
+    free(job->expect);
+    free(job);
+}
+
+/* Ask QRMI to stop a task that may still run: the caller sends the stop
+ * when it has nothing else to do, and what QRMI answers changes nothing
+ * here. */
 static void qrmi_stop(qrmi_backend_t *be, qrmi_job_t *job)
 {
     if( (NULL == job->task) || (NULL != job->result) || (QRMI_NO_EVENT != job->pending) || job->reported ) return;
-    QRMI_COUNT(stops, 1);
-    (void)be->calls->stop(be->handle, job->task);
+    pthread_mutex_lock(&be->caller->lock);
+    qrmi_owe(be->caller, job->task);
+    pthread_mutex_unlock(&be->caller->lock);
+}
+
+/* A job QRMI has a task for: in flight from now. */
+static void qrmi_in_flight(qrmi_backend_t *be, qrmi_job_t *job, char *task, parsec_qpu_job_id_t *id)
+{
+    job->id      = be->next_id++;
+    job->task    = task;
+    job->pending = QRMI_NO_EVENT;
+    job->poll_ns = be->poll_min_ns;
+    job->t_poll  = parsec_qpu_now_ns() + job->poll_ns;
+    job->next    = be->jobs;
+    be->jobs     = job;
+    *id          = job->id;
+}
+
+static void qrmi_warn_unknown(qrmi_backend_t *be, int nb)
+{
+    if( !be->warned_unknown ) {
+        parsec_warning("QPU %d: QRMI could not say whether the provider took a job of %d circuit(s): one may run, and be "
+                       "paid for, that nobody reads; its tasks are retried as new jobs (said once; device_qpu_verbose "
+                       "3 says each)", be->number, nb);
+        be->warned_unknown = 1;
+    } else {
+        parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: QRMI could not say whether the provider took a job "
+                             "of %d circuit(s)", be->number, nb);
+    }
+}
+
+/* A submission asked again under the tag of a start that did not return by
+ * its deadline: *found, and the answer. The job once the start has returned
+ * a task; PARSEC_QPU_SUBMIT_PENDING while it is inside QRMI;
+ * PARSEC_ERR_OUT_OF_RESOURCE when it returned with the credentials refused
+ * (no task: the next asking starts it again); what a start that failed says
+ * otherwise. */
+static int qrmi_kept(qrmi_backend_t *be, uint64_t tag, int nb, parsec_qpu_job_id_t *id, int *found)
+{
+    qrmi_caller_t *c = be->caller;
+    qrmi_late_t **at, *r;
+    qrmi_job_t *job;
+    char *task;
+    int64_t t_returned;
+    int rc;
+
+    pthread_mutex_lock(&c->lock);
+    for( at = &c->late; (NULL != (r = *at)) && (r->abandoned || (r->tag != tag)); at = &r->next ) ;
+    *found = (NULL != r);
+    if( (NULL == r) || !r->returned ) {
+        /* Not kept: started below. Still inside QRMI: pending. */
+        pthread_mutex_unlock(&c->lock);
+        return (NULL == r) ? PARSEC_SUCCESS : PARSEC_QPU_SUBMIT_PENDING;
+    }
+    *at = r->next;
+    if( (uint32_t)nb != r->job->nb ) {
+        /* Not the job it was kept for, which the interface rules out: that
+         * one is given up, and this one started. */
+        qrmi_job_free(r->job);
+        qrmi_late_drop(c, r);
+        pthread_mutex_unlock(&c->lock);
+        *found = 0;
+        return PARSEC_SUCCESS;
+    }
+    pthread_mutex_unlock(&c->lock);
+    job        = r->job;
+    task       = r->task;
+    rc         = r->rc;
+    t_returned = r->t_returned;
+    free(r);
+    if( (PARSEC_QPU_QRMI_OK == rc) && (NULL != task) ) {
+        QRMI_COUNT(starts_kept_taken, 1);
+        qrmi_count_max(&qrmi_stats_all.kept_wait_max_ns, parsec_qpu_now_ns() - t_returned);
+        qrmi_in_flight(be, job, task, id);
+        return PARSEC_SUCCESS;
+    }
+    if( NULL != task ) be->calls->release(task);
+    qrmi_job_free(job);
+    if( PARSEC_QPU_QRMI_DENIED == rc ) return PARSEC_ERR_OUT_OF_RESOURCE;
+    if( (PARSEC_QPU_QRMI_OK == rc) || (PARSEC_QPU_QRMI_UNKNOWN == rc) ) qrmi_warn_unknown(be, nb);
+    return PARSEC_ERR_NOT_SUPPORTED;
 }
 
 static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t *requests, int nb,
@@ -505,15 +1074,17 @@ static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
     parsec_qpu_qk_pub_t *pubs = NULL;
     const double **sets = NULL;
     uint32_t *pub_of = NULL, *set_in = NULL, *first_set = NULL, nb_pubs = 0;
-    int *now = NULL, rc = PARSEC_SUCCESS;
+    int *now = NULL, rc = PARSEC_SUCCESS, found = 0, how, qrc = PARSEC_QPU_QRMI_UNKNOWN;
     qrmi_job_t *job = NULL;
-    char *task = NULL;
+    qrmi_late_t *late = NULL;
+    char *task = NULL, *input = NULL;
 
-    (void)tag;                                      /* QRMI has no use for it: see above */
     if( nb < 1 ) return PARSEC_ERR_BAD_PARAM;
     for( int i = 1; i < nb; i++ ) {
         if( requests[i].shots != requests[0].shots ) return PARSEC_ERR_BAD_PARAM;
     }
+    rc = qrmi_kept(be, tag, nb, id, &found);
+    if( found ) return rc;
     be->submissions++;
     compiled  = (const parsec_qpu_qk_compiled_t**)calloc((size_t)nb, sizeof(*compiled));
     pubs      = (parsec_qpu_qk_pub_t*)calloc((size_t)nb, sizeof(*pubs));
@@ -523,8 +1094,9 @@ static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
     first_set = (uint32_t*)calloc((size_t)nb + 1, sizeof(uint32_t));
     now       = (int*)calloc((size_t)nb, sizeof(int));
     job       = (qrmi_job_t*)calloc(1, sizeof(qrmi_job_t) + (size_t)nb * sizeof(qrmi_entry_t));
+    late      = (qrmi_late_t*)calloc(1, sizeof(qrmi_late_t));
     if( (NULL == compiled) || (NULL == pubs) || (NULL == sets) || (NULL == pub_of) || (NULL == set_in) ||
-        (NULL == first_set) || (NULL == now) || (NULL == job) ) {
+        (NULL == first_set) || (NULL == now) || (NULL == job) || (NULL == late) ) {
         rc = PARSEC_ERR_OUT_OF_RESOURCE;
         goto done;
     }
@@ -565,6 +1137,9 @@ static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
         job->entries[i].nb_qubits   = requests[i].circuit->nb_qubits;
         job->entries[i].first       = now[i] && (0 == set_in[i]);
     }
+    job->nb      = (uint32_t)nb;
+    job->nb_pubs = nb_pubs;
+    job->nb_sets = first_set[nb_pubs];
 
     parsec_qpu_text_reset(&be->input);
     rc = parsec_qpu_qk_sampler_input(&be->input, pubs, (int)nb_pubs, requests[0].shots);
@@ -573,21 +1148,45 @@ static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
         rc = (PARSEC_ERR_OUT_OF_RESOURCE == rc) ? rc : PARSEC_ERR_NOT_SUPPORTED;
         goto done;
     }
-
-    switch( be->calls->start(be->handle, be->input.text, &task) ) {
+    /* The caller reads its own copy, which it keeps if the start is late. */
+    if( NULL == (input = strdup(be->input.text)) ) {
+        rc = PARSEC_ERR_OUT_OF_RESOURCE;
+        goto done;
+    }
+    late->tag         = tag;
+    late->job         = job;
+    late->nb_circuits = (uint32_t)nb;
+    late->nb_pubs     = nb_pubs;
+    how = qrmi_call(be->caller, QRMI_CALL_START, input, NULL, late, &qrc, NULL, &task);
+    if( QRMI_NOT_MADE == how ) {
+        /* The caller is in a call past its deadline: no task was created. */
+        parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: a job of %d circuit(s) was not started: a call to "
+                             "QRMI is past its deadline", be->number, nb);
+        rc = PARSEC_ERR_OUT_OF_RESOURCE;
+        goto done;
+    }
+    if( QRMI_LATE == how ) {
+        /* Kept under the tag, the job with it: the caller has both now. */
+        QRMI_COUNT(starts_kept, 1);
+        parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: a start of a job of %d circuit(s) did not return "
+                             "within %lld ms; kept under its tag", be->number, nb,
+                             (long long)(be->caller->timeout_ns / 1000000));
+        job  = NULL;
+        late = NULL;
+        rc   = PARSEC_QPU_SUBMIT_PENDING;
+        goto done;
+    }
+    qrmi_count_start(qrc, task, (uint32_t)nb, nb_pubs);
+    switch( qrc ) {
     case PARSEC_QPU_QRMI_OK:
+        if( NULL == task ) {
+            /* Started, and no name to find it by. */
+            rc = PARSEC_ERR_NOT_SUPPORTED;
+            goto done;
+        }
         break;
     case PARSEC_QPU_QRMI_UNKNOWN:
-        QRMI_COUNT(start_unknown, 1);
-        if( !be->warned_unknown ) {
-            parsec_warning("QPU %d: QRMI could not say whether the provider took a job of %d circuit(s): one may run, and be "
-                           "paid for, that nobody reads; its tasks are retried as new jobs (said once; device_qpu_verbose "
-                           "3 says each)", be->number, nb);
-            be->warned_unknown = 1;
-        } else {
-            parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: QRMI could not say whether the provider took a job "
-                                 "of %d circuit(s)", be->number, nb);
-        }
+        qrmi_warn_unknown(be, nb);
         rc = PARSEC_ERR_NOT_SUPPORTED;
         goto done;
     case PARSEC_QPU_QRMI_DENIED:
@@ -595,45 +1194,23 @@ static int qrmi_submit(parsec_qpu_backend_t *backend, const parsec_qpu_request_t
          * refused: the provider is out of reach, not this job wrong. The
          * runtime asks again later with the same job, and gives the QPU up
          * after device_qpu_unavailable_timeout. */
-        QRMI_COUNT(start_denied, 1);
         parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: QRMI's credentials were refused; a job of %d "
                              "circuit(s) waits", be->number, nb);
         rc = PARSEC_ERR_OUT_OF_RESOURCE;
         goto done;
     default:
-        QRMI_COUNT(start_refused, 1);
         parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: QRMI refused a job of %d circuit(s)", be->number, nb);
         rc = PARSEC_ERR_NOT_SUPPORTED;
         goto done;
     }
-    if( NULL == task ) {
-        /* Started, and no name to find it by. */
-        QRMI_COUNT(start_unknown, 1);
-        rc = PARSEC_ERR_NOT_SUPPORTED;
-        goto done;
-    }
-
-    job->id      = be->next_id++;
-    job->task    = task;
-    job->pending = QRMI_NO_EVENT;
-    job->nb      = (uint32_t)nb;
-    job->nb_pubs = nb_pubs;
-    job->nb_sets = first_set[nb_pubs];
-    job->poll_ns = be->poll_min_ns;
-    job->t_poll  = parsec_qpu_now_ns() + job->poll_ns;
-    job->next    = be->jobs;
-    be->jobs     = job;
-    job          = NULL;
-    *id          = be->jobs->id;
-    QRMI_COUNT(starts, 1);
-    QRMI_COUNT(circuits, nb);
-    QRMI_COUNT(pubs, nb_pubs);
+    qrmi_in_flight(be, job, task, id);
+    task = NULL;
+    job  = NULL;
 
   done:
-    if( NULL != job ) {
-        free(job->expect);
-        free(job);
-    }
+    if( NULL != task ) be->calls->release(task);
+    if( NULL != job ) qrmi_job_free(job);
+    free(late);
     free(compiled);
     free(pubs);
     free(sets);
@@ -666,29 +1243,66 @@ static int qrmi_report(qrmi_backend_t *be, parsec_qpu_event_t *events, int max_e
     return n;
 }
 
-/* A call about a job got no answer: try again later, or give up on it. */
-static void qrmi_no_answer(qrmi_backend_t *be, qrmi_job_t *job, int64_t now)
+/* A call about a job got no answer: try again later, or give up on it. The
+ * time without an answer counts from the first call that got none. */
+static void qrmi_no_answer(qrmi_backend_t *be, qrmi_job_t *job, int64_t asked, int64_t now)
 {
-    QRMI_COUNT(status_errors, 1);
-    if( 0 == job->t_errors ) job->t_errors = now;
+    if( 0 == job->t_errors ) job->t_errors = asked;
     if( now - job->t_errors > be->unavailable_ns ) {
         QRMI_COUNT(lost, 1);
         parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: the state of a task could not be read for %lld ms: "
                              "its job failed", be->number, (long long)((now - job->t_errors) / 1000000));
-        QRMI_COUNT(stops, 1);
-        (void)be->calls->stop(be->handle, job->task);
+        qrmi_stop(be, job);
         job->pending = PARSEC_QPU_JOB_FAILED;
     }
 }
 
-/* Ask about the jobs whose time has come. Returns when to ask next. */
-static int64_t qrmi_poll(qrmi_backend_t *be)
+static int qrmi_drain(qrmi_backend_t *be)
+{
+    char bytes[64];
+    int woken = 0;
+    while( read(be->wake[0], bytes, sizeof(bytes)) > 0 ) woken = 1;
+    return woken;
+}
+
+/* May one more call be made in this round? Once woken, wait() returns after
+ * one call at most: a wake-up is often the service being stopped. Nor does
+ * it make another once its own time is up, the first excepted: a wait()
+ * whose time is up already still asks about one job. */
+static int qrmi_may_call(qrmi_backend_t *be, int *woken, int *budget, int *made, int64_t until)
+{
+    if( !*woken && qrmi_drain(be) ) {
+        *woken  = 1;
+        *budget = 1;
+    }
+    if( 0 == *budget ) return 0;
+    if( (*made > 0) && (parsec_qpu_now_ns() >= until) ) return 0;
+    if( *budget > 0 ) (*budget)--;
+    (*made)++;
+    return 1;
+}
+
+/* A question about a task. QRMI_ANSWERED with QRMI's answer, or not. */
+static int qrmi_ask(qrmi_backend_t *be, int kind, const qrmi_job_t *job, int *rc, int *state, char **text)
+{
+    char *task = strdup(job->task);
+
+    *text = NULL;
+    if( NULL == task ) return QRMI_NOT_MADE;
+    return qrmi_call(be->caller, kind, NULL, task, NULL, rc, state, text);
+}
+
+/* Ask about the jobs whose time has come; once woken, *woken, make one call
+ * at most, and none after until but the first. Returns when to ask next. */
+static int64_t qrmi_poll(qrmi_backend_t *be, int *woken, int64_t until)
 {
     int64_t next = INT64_MAX;
+    int budget = *woken ? 1 : -1, made = 0;
 
     for( qrmi_job_t *job = be->jobs; NULL != job; job = job->next ) {
-        int64_t now = parsec_qpu_now_ns();
-        int state = PARSEC_QPU_QRMI_QUEUED, rc;
+        int64_t now = parsec_qpu_now_ns(), asked;
+        int state = PARSEC_QPU_QRMI_QUEUED, rc = PARSEC_QPU_QRMI_UNKNOWN, how;
+        char *text = NULL;
 
         if( job->reported || (QRMI_NO_EVENT != job->pending) ) continue;
         if( job->t_poll > now ) {
@@ -696,17 +1310,22 @@ static int64_t qrmi_poll(qrmi_backend_t *be)
             continue;
         }
         if( !job->completed ) {
-            QRMI_COUNT(status_calls, 1);
-            rc = be->calls->status(be->handle, job->task, &state);
+            if( !qrmi_may_call(be, woken, &budget, &made, until) ) break;
+            asked = now;
+            how = qrmi_ask(be, QRMI_CALL_STATUS, job, &rc, &state, &text);
+            if( QRMI_NOT_MADE != how ) QRMI_COUNT(status_calls, 1);
             now = parsec_qpu_now_ns();
-            if( PARSEC_QPU_QRMI_GONE == rc ) {
+            if( QRMI_ANSWERED != how ) {
+                QRMI_COUNT(poll_unanswered, 1);
+                qrmi_no_answer(be, job, asked, now);
+            } else if( PARSEC_QPU_QRMI_GONE == rc ) {
                 /* QRMI does not know the task (any more). */
                 QRMI_COUNT(lost, 1);
                 job->pending = PARSEC_QPU_JOB_FAILED;
                 continue;
-            }
-            if( PARSEC_QPU_QRMI_OK != rc ) {
-                qrmi_no_answer(be, job, now);
+            } else if( PARSEC_QPU_QRMI_OK != rc ) {
+                QRMI_COUNT(status_errors, 1);
+                qrmi_no_answer(be, job, asked, now);
             } else {
                 job->t_errors = 0;
                 if( (PARSEC_QPU_QRMI_RUNNING == state) && (0 == job->t_start) ) job->t_start = now;
@@ -723,22 +1342,30 @@ static int64_t qrmi_poll(qrmi_backend_t *be)
         }
         if( job->completed && (QRMI_NO_EVENT == job->pending) ) {
             /* Done: the job is reported only once its result is in hand. */
-            rc = be->calls->result(be->handle, job->task, &job->result);
+            if( !qrmi_may_call(be, woken, &budget, &made, until) ) {
+                job->t_poll = now;          /* asked for at the next wait() */
+                break;
+            }
+            asked = now;
+            how = qrmi_ask(be, QRMI_CALL_RESULT, job, &rc, NULL, &text);
             now = parsec_qpu_now_ns();
-            if( (PARSEC_QPU_QRMI_OK == rc) && (NULL != job->result) ) {
+            if( (QRMI_ANSWERED == how) && (PARSEC_QPU_QRMI_OK == rc) && (NULL != text) ) {
+                job->result  = text;
                 job->pending = PARSEC_QPU_JOB_DONE;
                 continue;
             }
-            if( NULL != job->result ) {
-                be->calls->release(job->result);
-                job->result = NULL;
-            }
-            if( PARSEC_QPU_QRMI_GONE == rc ) {
+            if( NULL != text ) be->calls->release(text);
+            if( QRMI_ANSWERED != how ) {
+                QRMI_COUNT(poll_unanswered, 1);
+                qrmi_no_answer(be, job, asked, now);
+            } else if( PARSEC_QPU_QRMI_GONE == rc ) {
                 QRMI_COUNT(lost, 1);
                 job->pending = PARSEC_QPU_JOB_FAILED;
                 continue;
+            } else {
+                QRMI_COUNT(status_errors, 1);
+                qrmi_no_answer(be, job, asked, now);
             }
-            qrmi_no_answer(be, job, now);
         }
         if( QRMI_NO_EVENT != job->pending ) continue;
         job->t_poll  = now + job->poll_ns;
@@ -746,14 +1373,6 @@ static int64_t qrmi_poll(qrmi_backend_t *be)
         if( job->t_poll < next ) next = job->t_poll;
     }
     return next;
-}
-
-static int qrmi_drain(qrmi_backend_t *be)
-{
-    char bytes[64];
-    int woken = 0;
-    while( read(be->wake[0], bytes, sizeof(bytes)) > 0 ) woken = 1;
-    return woken;
 }
 
 static int qrmi_wait(parsec_qpu_backend_t *backend, int64_t timeout_ns, parsec_qpu_event_t *events, int max_events)
@@ -766,7 +1385,7 @@ static int qrmi_wait(parsec_qpu_backend_t *backend, int64_t timeout_ns, parsec_q
     woken = qrmi_drain(be);
     for( ;; ) {
         struct pollfd pfd = { .fd = be->wake[0], .events = POLLIN };
-        const int64_t next = qrmi_poll(be);
+        const int64_t next = qrmi_poll(be, &woken, deadline);
         const int64_t now = parsec_qpu_now_ns();
         int64_t until, ms;
 
@@ -895,24 +1514,70 @@ static int qrmi_held(parsec_qpu_backend_t *backend, uint64_t *ids, int max, uint
     return n;
 }
 
-/* A submission answered PARSEC_ERR_OUT_OF_RESOURCE created no task (see
- * the top of this file): nothing to cancel, and nothing of it is kept. */
+/* Give up on a start kept under its tag: its job goes, and the task it
+ * created, now or when it returns, is stopped. Under the caller's lock,
+ * with *at pointing to r. */
+static void qrmi_late_abandon(qrmi_caller_t *c, qrmi_late_t **at, qrmi_late_t *r)
+{
+    if( NULL != r->job ) {
+        qrmi_job_free(r->job);
+        r->job = NULL;
+    }
+    if( r->returned ) {
+        *at = r->next;
+        qrmi_late_drop(c, r);
+    } else {
+        r->abandoned = 1;
+    }
+}
+
+/* A submission answered PARSEC_ERR_OUT_OF_RESOURCE created no task. One
+ * answered PARSEC_QPU_SUBMIT_PENDING went past its deadline and is kept
+ * under the tag (see the top of this file): that one is given up. */
 static int qrmi_abandon(parsec_qpu_backend_t *backend, uint64_t tag)
 {
-    (void)backend; (void)tag;
+    qrmi_backend_t *be = (qrmi_backend_t*)backend;
+    qrmi_caller_t *c = (NULL != be) ? be->caller : NULL;
+    qrmi_late_t **at, *r;
+
+    /* No backend, no caller: no start is kept. */
+    if( NULL == c ) return PARSEC_SUCCESS;
+    pthread_mutex_lock(&c->lock);
+    for( at = &c->late; (NULL != (r = *at)) && (r->abandoned || (r->tag != tag)); at = &r->next ) ;
+    if( NULL != r ) {
+        parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: a start kept under its tag is given up%s", be->number,
+                             r->returned ? "" : "; a task it creates is stopped when it returns");
+        qrmi_late_abandon(c, at, r);
+    }
+    pthread_mutex_unlock(&c->lock);
     return PARSEC_SUCCESS;
 }
 
 static int qrmi_close(parsec_qpu_backend_t *backend)
 {
     qrmi_backend_t *be = (qrmi_backend_t*)backend;
+    qrmi_caller_t *c = be->caller;
 
-    /* Nothing runs on for nobody. */
-    while( NULL != be->jobs ) {
-        qrmi_stop(be, be->jobs);
-        qrmi_forget(be, be->jobs);
+    if( NULL != c ) {
+        /* Nothing runs on for nobody: the tasks in flight and those of the
+         * starts kept are stopped. */
+        while( NULL != be->jobs ) {
+            qrmi_stop(be, be->jobs);
+            qrmi_forget(be, be->jobs);
+        }
+        pthread_mutex_lock(&c->lock);
+        for( qrmi_late_t **at = &c->late, *r; NULL != (r = *at); ) {
+            if( r->returned ) {
+                qrmi_late_abandon(c, at, r);    /* out of the list */
+                continue;
+            }
+            if( !r->abandoned ) qrmi_late_abandon(c, at, r);
+            at = &r->next;                      /* inside QRMI: it stays */
+        }
+        pthread_mutex_unlock(&c->lock);
+        qrmi_caller_end(c, be->number);
+        be->caller = NULL;
     }
-    if( NULL != be->handle ) be->calls->close(be->handle);
     if( NULL != be->target ) parsec_qpu_qk_target_free(be->target);
     for( uint32_t i = 0; i < be->nb_circuits; i++ ) parsec_qpu_qk_compiled_fini(&be->circuits[i].compiled);
     free(be->circuits);

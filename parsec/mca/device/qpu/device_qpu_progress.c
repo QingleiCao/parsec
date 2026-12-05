@@ -278,6 +278,7 @@ typedef struct qpu_service_s {
     uint32_t                    in_flight_n;
     qpu_job_t                  *deferred;    /* its submission was not taken: it is the next one asked */
     int64_t                     t_next_submit; /* nothing is submitted before */
+    int64_t                     t_interval;    /* ... and, by submit_interval alone, nothing before */
     int64_t                     t_retry;       /* when it has to look again by itself; INT64_MAX: not */
     int64_t                     t_unavailable; /* since when the backend takes nothing; 0 when it does */
     int64_t                     backoff_ns;
@@ -350,6 +351,8 @@ typedef struct qpu_service_s {
     int64_t                     jobs_timed_out;
     int64_t                     retries;
     int64_t                     submit_deferred;
+    int64_t                     submit_pending;
+    int64_t                     came_back;
     int64_t                     stray_events;
     int64_t                     c_in_flight, max_in_flight;
     int64_t                     jobs_timed, latency_sum_ns;
@@ -1981,9 +1984,10 @@ static void qpu_drain_submissions(qpu_service_t *s)
  * given its whole time again. */
 static inline void qpu_is_up(qpu_service_t *s)
 {
-    if( QPU_LOAD(&s->down) ) {
+    if( QPU_LOAD(&s->down) || s->probing ) {
         parsec_debug_verbose(3, parsec_qpu_output_stream, "QPU %d: its backend takes jobs again", s->number);
         QPU_STORE(&s->down, 0);
+        ctr_add(&s->came_back, 1);
     }
     s->probing     = 0;
     s->cooldown_ns = s->unavailable_timeout_ns;
@@ -2193,25 +2197,25 @@ static void qpu_admit(qpu_service_t *s)
 
     s->t_retry = INT64_MAX;
     s->left    = 0;
-    while( s->in_flight_n < s->max_outstanding ) {
+    /* Not while the service stops: a submission may take a backend as long
+     * as its provider takes to answer, and the stop waits for this thread. */
+    while( (s->in_flight_n < s->max_outstanding) && !QPU_LOAD(&pool.stop) ) {
         qpu_job_t *job = s->deferred;
         qpu_look_t look;
         int rc;
 
-        if( (NULL != job) && qpu_unavailable_for_too_long(s, now) ) {
-            /* Asked for long enough: it is not asked again. */
-            s->deferred = NULL;
-            ctr_add(&pool.c_pending, -(int64_t)job->nb);
-            qpu_give_up(s, job, now);
-            break;
-        }
-        if( now < s->t_next_submit ) {
+        /* A submission asked for long enough is asked once more, as soon as
+         * the minimum interval allows, whatever the back-off: its answer may
+         * have come since it was last asked. It is given up below if it is
+         * not taken then either. */
+        const int64_t t_may = ((NULL != job) && qpu_unavailable_for_too_long(s, now)) ? s->t_interval : s->t_next_submit;
+        if( now < t_may ) {
             /* Too early. Come back by itself when there is something to do then:
              * a task it would take now, or, with device_qpu_bind = finish, any
              * task at all, since what it takes then is decided then. */
             if( (NULL != job) || qpu_has_work(s) ||
                 ((QPU_BIND_FINISH == pool.bind) && (ctr_get(&pool.waiting) > 0)) ) {
-                s->t_retry = s->t_next_submit;
+                s->t_retry = t_may;
             }
             break;
         }
@@ -2237,16 +2241,23 @@ static void qpu_admit(qpu_service_t *s)
         /* The minimum interval is between two submissions, whatever the
          * backend made of them. */
         s->t_next_submit = now + s->submit_interval_ns;
+        s->t_interval    = s->t_next_submit;
         QPU_STORE(&s->submit_at, s->t_next_submit);
 
-        if( PARSEC_ERR_OUT_OF_RESOURCE == rc ) {
+        if( (PARSEC_ERR_OUT_OF_RESOURCE == rc) || (PARSEC_QPU_SUBMIT_PENDING == rc) ) {
             /* Not taken, or not known to be. The provider may have the job
              * all the same, so this QPU submits nothing else until this one
              * is settled: asking again with the same tag cannot run it
-             * twice. */
+             * twice. Pending: the provider was asked, and its answer has
+             * not come yet. That is no sign of a provider out of reach, and
+             * asking again costs nothing: it is asked again at the shortest
+             * interval, and a QPU that was down is not given up for it. */
+            const int pending = (PARSEC_QPU_SUBMIT_PENDING == rc);
+
             ctr_add(&s->submit_deferred, 1);
+            if( pending ) ctr_add(&s->submit_pending, 1);
             if( 0 == s->t_unavailable ) s->t_unavailable = now;
-            if( qpu_unavailable_for_too_long(s, now) || (s->probing && qpu_job_can_move(s, job)) ) {
+            if( qpu_unavailable_for_too_long(s, now) || (!pending && s->probing && qpu_job_can_move(s, job)) ) {
                 /* For too long; or this was the job that tells whether a QPU
                  * that was down is back, and it is not: its tasks have other
                  * QPUs to go to, and do not wait here. */
@@ -2255,9 +2266,13 @@ static void qpu_admit(qpu_service_t *s)
             }
             s->deferred = job;
             ctr_add(&pool.c_pending, (int64_t)job->nb);
-            if( s->t_next_submit < now + s->backoff_ns ) s->t_next_submit = now + s->backoff_ns;
+            if( pending ) {
+                if( s->t_next_submit < now + s->backoff_min_ns ) s->t_next_submit = now + s->backoff_min_ns;
+            } else {
+                if( s->t_next_submit < now + s->backoff_ns ) s->t_next_submit = now + s->backoff_ns;
+                s->backoff_ns = (2 * s->backoff_ns < QPU_BACKOFF_MAX_NS) ? 2 * s->backoff_ns : QPU_BACKOFF_MAX_NS;
+            }
             QPU_STORE(&s->submit_at, s->t_next_submit);
-            s->backoff_ns = (2 * s->backoff_ns < QPU_BACKOFF_MAX_NS) ? 2 * s->backoff_ns : QPU_BACKOFF_MAX_NS;
             s->t_retry = s->t_next_submit;
             break;
         }
@@ -2317,10 +2332,13 @@ static int64_t qpu_wait_timeout(const qpu_service_t *s)
 
     /* The next submission it may make, when it has one to make. */
     if( s->t_retry < until ) until = s->t_retry;
-    /* The moment a submission has been asked for long enough. */
-    if( (NULL != s->deferred) && (0 != s->t_unavailable) && (s->unavailable_timeout_ns > 0) &&
-        (s->t_unavailable + s->unavailable_timeout_ns < until) ) {
-        until = s->t_unavailable + s->unavailable_timeout_ns;
+    /* The moment a submission has been asked for long enough, and is asked
+     * once more (as soon as the minimum interval allows). */
+    if( (NULL != s->deferred) && (0 != s->t_unavailable) && (s->unavailable_timeout_ns > 0) ) {
+        int64_t last = s->t_unavailable + s->unavailable_timeout_ns;
+
+        if( last < s->t_interval ) last = s->t_interval;
+        if( last < until ) until = last;
     }
     /* The moment a QPU that is down is tried again. */
     if( s->down && (s->t_probe < until) ) until = s->t_probe;
@@ -2563,6 +2581,7 @@ static void qpu_service_reset(qpu_service_t *s)
     s->in_flight_n     = 0;
     s->deferred        = NULL;
     s->t_next_submit   = 0;
+    s->t_interval      = 0;
     QPU_STORE(&s->submit_at, 0);
     QPU_STORE(&s->conc, 0);
     QPU_STORE(&s->free_at, 0);
@@ -2616,6 +2635,8 @@ static void qpu_service_reset(qpu_service_t *s)
     QPU_STORE(&s->jobs_timed_out, 0);
     QPU_STORE(&s->retries, 0);
     QPU_STORE(&s->submit_deferred, 0);
+    QPU_STORE(&s->submit_pending, 0);
+    QPU_STORE(&s->came_back, 0);
     QPU_STORE(&s->stray_events, 0);
     QPU_STORE(&s->c_in_flight, 0);
     QPU_STORE(&s->max_in_flight, 0);
@@ -2868,6 +2889,8 @@ static void qpu_stats_add(qpu_service_t *s, parsec_qpu_stats_t *stats)
     stats->jobs_timed_out  += (uint64_t)ctr_get(&s->jobs_timed_out);
     stats->retries         += (uint64_t)ctr_get(&s->retries);
     stats->submit_deferred += (uint64_t)ctr_get(&s->submit_deferred);
+    stats->submit_pending  += (uint64_t)ctr_get(&s->submit_pending);
+    stats->qpus_back       += (uint64_t)ctr_get(&s->came_back);
     stats->stray_events    += (uint64_t)ctr_get(&s->stray_events);
     stats->in_flight       += (uint32_t)ctr_get(&s->c_in_flight);
     value = (uint32_t)ctr_get(&s->max_in_flight);

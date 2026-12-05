@@ -213,6 +213,30 @@ typedef struct parsec_qpu_qrmi_stats_s {
     uint64_t results;          /**< results taken, one per circuit instance */
     uint64_t bad_results;      /**< results that could not be read: the job failed */
     uint64_t stops;            /**< tasks QRMI was asked to stop */
+    /* The calls are made by a thread of each backend, and waited for until
+     * device_qpu_qrmi_call_timeout (device_qpu_backend_qrmi.c, Threads). */
+    uint64_t calls_late;       /**< calls not answered by their deadline: a state or a result taken for no
+                                *   answer, a start kept under its tag, a target that did not come */
+    uint64_t calls_refused;    /**< calls not made: the backend's thread was in a call past its deadline */
+    uint64_t calls_withdrawn;  /**< calls not made: that thread had not taken them by their deadline */
+    uint64_t late_answers;     /**< calls that returned after their deadline, to nobody but a start kept */
+    uint64_t poll_unanswered;  /**< of the questions about a task (state or result), those late or not made */
+    uint64_t starts_kept;      /**< starts past their deadline, kept under their job's tag */
+    uint64_t starts_kept_taken;   /**< of them, the jobs taken by a submission asked again, with their task */
+    uint64_t starts_kept_stopped; /**< of them, those that created a task after their job was given up:
+                                   *   the task was stopped */
+    uint64_t kept_wait_max_ns; /**< the longest a start kept waited, once returned with a task, for the
+                                *   submission that took it */
+    uint64_t stops_owed;       /**< stops put on the list of the backend's thread; stops counts those sent */
+    uint64_t closed_held;      /**< backends closed while a call was inside QRMI: their thread was left to
+                                *   send the stops and free the handle when the call returns */
+    uint64_t handles_freed;    /**< QRMI handles freed */
+    uint64_t call_wait_max_ns; /**< the longest a thread of the runtime waited for one call */
+    uint64_t handovers;        /**< calls the backend's thread took */
+    uint64_t handover_ns;      /**< from their hand-over to the start of the call, in all */
+    uint64_t answered;         /**< calls answered by their deadline */
+    uint64_t answer_ns;        /**< from their hand-over to their answer in the hands of who called, in all */
+    uint64_t answer_call_ns;   /**< of that, the time inside QRMI */
 } parsec_qpu_qrmi_stats_t;
 PARSEC_DECLSPEC void parsec_qpu_qrmi_stats(parsec_qpu_qrmi_stats_t *stats);
 

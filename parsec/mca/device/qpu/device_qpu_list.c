@@ -66,7 +66,8 @@ static const char *qpu_adapter_keys[] = {
 };
 /* The qrmi backend, and qrmi_test, the same on calls a test gives it. */
 static const char *qpu_qrmi_keys[] = {
-    "resource", "type", "target", "optimization", "seed", "max_circuits", "max_shots", "poll", "poll_max", NULL
+    "resource", "type", "target", "optimization", "seed", "max_circuits", "max_shots", "poll", "poll_max",
+    "call_timeout", NULL
 };
 
 static int qpu_key_in(const char *key, const char **keys)

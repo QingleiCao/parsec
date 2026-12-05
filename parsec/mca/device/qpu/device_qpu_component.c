@@ -75,7 +75,8 @@ parsec_qpu_params_t parsec_qpu_params = {
     .circuits_kept          = 4096,
     .mock_first_delay       = NULL,
     .mock_keep_circuits     = 0,
-    .qrmi_threads           = 2
+    .qrmi_threads           = 2,
+    .qrmi_call_timeout_ms   = 20000
 };
 
 int parsec_qpu_output_stream = -1;
@@ -306,6 +307,12 @@ void parsec_qpu_register_params(void)
                                         "list of QPUs names a qrmi backend, unless the environment sets it already. Both "
                                         "libraries take as many threads as the node has cores otherwise",
                                         false, false, 2, &parsec_qpu_params.qrmi_threads);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "qrmi_call_timeout",
+                                        "qrmi backend: longest time in milliseconds the runtime waits for one call "
+                                        "to QRMI (a start, a question about a task, the target) before it takes "
+                                        "it for unanswered; QRMI sets no limit of its own. A QPU of "
+                                        "device_qpu_devices may set its own with call_timeout=",
+                                        false, false, 20000, &parsec_qpu_params.qrmi_call_timeout_ms);
 #endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
 }
 
