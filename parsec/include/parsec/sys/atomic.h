@@ -283,8 +283,20 @@ void parsec_atomic_lock_init( parsec_atomic_lock_t* atomic_lock )
 ATOMIC_STATIC_INLINE
 void parsec_atomic_lock( parsec_atomic_lock_t* atomic_lock )
 {
-    while( !parsec_atomic_cas_int32( atomic_lock, 0, 1) )
-        /* nothing */;
+    while( !parsec_atomic_cas_int32( atomic_lock, 0, 1) ) {
+        /* Wait on a load until the lock looks free before trying again. A
+         * compare-and-swap that fails still takes the cache line away from the
+         * owner, who needs it back to release the lock: with many threads on
+         * one lock, retrying it in a loop slows down the very thread they wait
+         * for, the more so across sockets and NUMA domains. */
+        while( PARSEC_ATOMIC_UNLOCKED != parsec_atomic_load_int32(atomic_lock) ) {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+            __builtin_ia32_pause();
+#elif defined(__GNUC__) && (defined(__aarch64__) || defined(__arm__))
+            __asm__ __volatile__("yield" ::: "memory");
+#endif
+        }
+    }
 }
 #  define PARSEC_ATOMIC_HAS_ATOMIC_UNLOCK
 ATOMIC_STATIC_INLINE
