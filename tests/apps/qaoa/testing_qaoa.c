@@ -18,7 +18,16 @@
  *     sampler, in as many jobs when every task is its own job and in fewer
  *     when tasks share jobs (device_qpu_max_batch); it completed one task
  *     per evaluation, saw no tag twice and holds nothing at the end;
+ *   - the backends say they took the jobs and the circuits the devices
+ *     count: the mock and the clients of adapters by their own counts, and
+ *     the qrmi backends by parsec_qpu_qrmi_stats() in builds that have them.
+ *     A start of theirs with no known outcome, or one that created a task
+ *     for a job given up already, is an error of its own: a task that may
+ *     run at the provider, and be paid for, that nobody reads;
  *   - only the rank that owns the QPU opened a backend.
+ *
+ * With a qrmi backend open, the rank that owns it prints one line of what
+ * the backend asked of QRMI during the run ("QRMI calls on rank R: ...").
  *
  * With no instance on the command line, every fixed instance runs under
  * four settings, one taskpool after the other in the same context.
@@ -77,6 +86,7 @@
 #include "qaoa_core.h"
 #include "qaoa_data.h"
 #include "parsec/constants.h"
+#include "parsec/mca/device/qpu/device_qpu_qiskit.h"   /* the qrmi backends' counts, in builds that have them */
 #include "tests/tests_runtime.h"
 
 #include <stdio.h>
@@ -170,11 +180,14 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
     parsec_qpu_stats_t before, after;
     parsec_qpu_mock_stats_t mock_before, mock_after;
     parsec_qpu_adapter_stats_t adapter_before, adapter_after;
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    parsec_qpu_qrmi_stats_t qrmi_before, qrmi_after;
+#endif
     parsec_taskpool_t *tp;
     qaoa_sizes_t sizes;
     qaoa_run_t ref;
-    int64_t t0, t1, cpu_us = 0;
-    int elapsed_us = 0, joins_before;
+    int64_t t0, t1, cpu_us = 0, elapsed_us = 0;
+    int joins_before;
     struct rusage ru0, ru1;
     const int violations = qaoa_taskpool_violations();
     int errors = 0, rc, owner, have_ref = 0, circuits_built = 0;
@@ -183,7 +196,7 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
      * this rank does. */
     const int nb_qpus = parsec_qpu_count();
     int owners[PARSEC_QPU_MAX_QPUS], nq = 0, owns_here = 0, *qpus = NULL;
-    int64_t mine[11], sum[11];
+    int64_t mine[13], sum[13];
 
     /* Every rank has to see a QPU device, and one of them has to own it. A
      * rank that found otherwise must not leave the others to start a run
@@ -302,6 +315,9 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
     if( !before.running ) memset(&before, 0, sizeof(before));
     parsec_qpu_mock_stats(&mock_before);
     parsec_qpu_adapter_stats(&adapter_before);
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    parsec_qpu_qrmi_stats(&qrmi_before);
+#endif
     if( FAIL_KEYS == fail_mode ) parsec_qpu_mock_set_fault_fn(fault_by_key, NULL);
     joins_before = qaoa_taskpool_joins();
 
@@ -322,28 +338,42 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
 
     /* The time of the run is that of the rank that took longest, and its
      * processor time that of all the ranks; and with the colour-synchronous
-     * control, every update went through a JOIN. */
+     * control, every update went through a JOIN. The times are microseconds
+     * in 64 bits, a run on a device's queue can take hours: one sum gives
+     * the processor time, the JOINs, and each rank's time in its own place. */
     {
-        int pair[2] = { (int)((t1 - t0) / 1000), rank }, longest[2] = { pair[0], rank };
-        int64_t local[2] = { ((int64_t)(ru1.ru_utime.tv_sec - ru0.ru_utime.tv_sec) + (int64_t)(ru1.ru_stime.tv_sec - ru0.ru_stime.tv_sec)) * 1000000LL
-                             + (int64_t)(ru1.ru_utime.tv_usec - ru0.ru_utime.tv_usec) + (int64_t)(ru1.ru_stime.tv_usec - ru0.ru_stime.tv_usec),
-                             (int64_t)(qaoa_taskpool_joins() - joins_before) }, total[2] = { local[0], local[1] };
-        if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, pair, longest, 1, parsec_datatype_int32_t, PARSEC_TESTS_REDUCE_MAXLOC_INT) ) {
-            longest[0] = pair[0];
+        const int n = 2 + world;
+        int64_t *local = (int64_t*)calloc(2 * (size_t)n, sizeof(int64_t)), *total;
+
+        if( NULL == local ) {
+            fprintf(stderr, "testing_qaoa, rank %d: no memory for the times of %d rank(s)\n", rank, world);
+            parsec_tests_abort(parsec, 1);
+            return errors + 1;
         }
-        if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, local, total, 2, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM) ) {
-            total[0] = local[0]; total[1] = local[1];
+        total = local + n;
+        local[0] = ((int64_t)(ru1.ru_utime.tv_sec - ru0.ru_utime.tv_sec) + (int64_t)(ru1.ru_stime.tv_sec - ru0.ru_stime.tv_sec)) * 1000000LL
+                   + (int64_t)(ru1.ru_utime.tv_usec - ru0.ru_utime.tv_usec) + (int64_t)(ru1.ru_stime.tv_usec - ru0.ru_stime.tv_usec);
+        local[1] = (int64_t)(qaoa_taskpool_joins() - joins_before);
+        local[2 + rank] = (t1 - t0) / 1000;
+        if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, local, total, n, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM) ) {
+            memcpy(total, local, (size_t)n * sizeof(int64_t));
         }
-        elapsed_us = longest[0];
-        cpu_us     = total[0];
+        cpu_us = total[0];
+        for( int r = 0; r < world; r++ ) {
+            if( total[2 + r] > elapsed_us ) elapsed_us = total[2 + r];
+        }
         EXPECT(total[1] == (colour_sync ? (int64_t)R * K : 0), "%lld JOIN tasks ran, %s", (long long)total[1],
                colour_sync ? "one per update was expected" : "and there was to be none");
+        free(local);
     }
 
     if( FAIL_KEYS == fail_mode ) parsec_qpu_mock_set_fault_fn(NULL, NULL);
     parsec_qpu_service_stats(&after);
     parsec_qpu_mock_stats(&mock_after);
     parsec_qpu_adapter_stats(&adapter_after);
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    parsec_qpu_qrmi_stats(&qrmi_after);
+#endif
 
     /* ---- the order, on every rank: each task that read a state read it
      * after the number of updates its dependencies say ---- */
@@ -537,12 +567,24 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         mine[6]  = (int64_t)(after.tasks_coalesced - before.tasks_coalesced);
         mine[7]  = (int64_t)(after.tasks_submitted - before.tasks_submitted);
         mine[8]  = (int64_t)(after.jobs_failed - before.jobs_failed);
-        /* What the backends say they took: the mocks, and the clients of adapters. */
+        /* What the backends say they took: the mocks, the clients of adapters
+         * and the qrmi backends. */
         mine[9]  = (int64_t)(mock_after.submits - mock_before.submits) + (int64_t)(adapter_after.submits - adapter_before.submits);
         mine[10] = (int64_t)(mock_after.circuits - mock_before.circuits) + (int64_t)(adapter_after.circuits - adapter_before.circuits);
+#if defined(PARSEC_HAVE_QPU_QRMI)
+        /* A start counts when it returns with its task, a start kept past
+         * its deadline too, and the device counts the job when a submission
+         * takes the task. A task created for a job given up already was
+         * counted as a start and is no job of the device's: [11]. A start
+         * that cannot say whether it created a task counts in neither: [12]. */
+        mine[9]  += (int64_t)(qrmi_after.starts - qrmi_before.starts);
+        mine[10] += (int64_t)(qrmi_after.circuits - qrmi_before.circuits);
+        mine[11]  = (int64_t)(qrmi_after.starts_kept_stopped - qrmi_before.starts_kept_stopped);
+        mine[12]  = (int64_t)(qrmi_after.start_unknown - qrmi_before.start_unknown);
+#endif
     }
     memcpy(sum, mine, sizeof(sum));
-    if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, mine, sum, 11, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM) ) {
+    if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, mine, sum, 13, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM) ) {
         memcpy(sum, mine, sizeof(sum));
     }
     if( owns_here ) {
@@ -574,8 +616,14 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         EXPECT(mock_after.inputs_changed == mock_before.inputs_changed, "the inputs of a job changed while the backend held it");
         EXPECT((mock_after.mixed_shots == mock_before.mixed_shots) && (mock_after.changed_jobs == mock_before.changed_jobs),
                "a job carried circuits that ask for different numbers of shots, or was asked for again with other circuits");
-        EXPECT((long)sum[9] == jobs, "the backends created %ld jobs, the devices count %ld", (long)sum[9], jobs);
-        EXPECT((long)sum[10] == circuits,
+        /* A task that may run at the provider, and be paid for, that nobody
+         * reads: said as what it is, and its counts left out of the two below. */
+        EXPECT(0 == sum[11], "%ld task(s) were created at the provider for jobs given up already, and were sent a stop: "
+               "check that they were cancelled", (long)sum[11]);
+        EXPECT(0 == sum[12], "%ld start(s) of a job failed without saying whether they created a task at the provider: "
+               "one may run, and be paid for, that nobody reads", (long)sum[12]);
+        EXPECT((long)(sum[9] - sum[11]) == jobs, "the backends created %ld jobs, the devices count %ld", (long)(sum[9] - sum[11]), jobs);
+        EXPECT((0 != sum[11]) || ((long)sum[10] == circuits),
                "the backends were given %ld circuits; the devices count %ld jobs, of which %ld carried %ld tasks",
                (long)sum[10], jobs, shared_jobs, shared_tasks);
         EXPECT((limit >= 1) && ((long)after.max_job_tasks <= limit) && ((long)mock_after.max_circuits <= limit),
@@ -637,7 +685,28 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         EXPECT(0 == after.tasks_submitted, "%llu quantum tasks were taken on a rank that owns no QPU",
                (unsigned long long)after.tasks_submitted);
         EXPECT((0 == mock_after.opens) && (0 == adapter_after.opens), "a backend was opened on a rank that owns no QPU");
+#if defined(PARSEC_HAVE_QPU_QRMI)
+        EXPECT(0 == qrmi_after.opens, "a qrmi backend was opened on a rank that owns no QPU");
+#endif
     }
+
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    /* What the qrmi backends of this rank asked of QRMI during the run, once
+     * one has been opened: to be read, it checks nothing. The longest wait is
+     * since the process started. */
+    if( owns_here && (0 != qrmi_after.opens) ) {
+#define QRMI_RUN(FIELD) ((unsigned long long)(qrmi_after.FIELD - qrmi_before.FIELD))
+        printf("QRMI calls on rank %d: starts %llu (%llu circuits, %llu pubs), %llu refused, %llu denied, %llu unknown; "
+               "%llu states asked, %llu unanswered; %llu results; stops %llu sent, %llu owed; "
+               "calls %llu late, %llu refused, %llu withdrawn, %llu answered late; starts kept %llu, taken %llu; "
+               "longest wait for a call %.1f ms\n",
+               rank, QRMI_RUN(starts), QRMI_RUN(circuits), QRMI_RUN(pubs), QRMI_RUN(start_refused), QRMI_RUN(start_denied),
+               QRMI_RUN(start_unknown), QRMI_RUN(status_calls), QRMI_RUN(poll_unanswered), QRMI_RUN(results),
+               QRMI_RUN(stops), QRMI_RUN(stops_owed), QRMI_RUN(calls_late), QRMI_RUN(calls_refused), QRMI_RUN(calls_withdrawn),
+               QRMI_RUN(late_answers), QRMI_RUN(starts_kept), QRMI_RUN(starts_kept_taken), qrmi_after.call_wait_max_ns * 1e-6);
+#undef QRMI_RUN
+    }
+#endif
 
     free(qpus);
     qaoa_taskpool_free(tp);
