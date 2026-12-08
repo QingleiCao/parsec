@@ -6,10 +6,24 @@
 parsec_addtest_cmd(dsl/dtd/empty ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_empty)
 parsec_addtest_cmd(dsl/dtd/task_generation ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_generation)
 parsec_addtest_cmd(dsl/dtd/task_inserting_task ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_inserting_task)
+# several workers inserting under a window of 4 and a threshold of 16
+parsec_addtest_cmd(dsl/dtd/insert_window_stress ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_window_stress --mca runtime_num_cores 4)
+set_tests_properties(dsl/dtd/insert_window_stress PROPERTIES TIMEOUT 60)
+# one thread inserting into two taskpools in turn: each window must still grow
+parsec_addtest_cmd(dsl/dtd/insert_window_two_taskpools ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_window_two_taskpools --mca runtime_num_cores 2)
+set_tests_properties(dsl/dtd/insert_window_two_taskpools PROPERTIES TIMEOUT 60)
+# one stream inserting into one taskpool: it must stop at every multiple of the window
+parsec_addtest_cmd(dsl/dtd/insert_window_one_thread ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_window_one_thread)
+set_tests_properties(dsl/dtd/insert_window_one_thread PROPERTIES TIMEOUT 60)
 parsec_addtest_cmd(dsl/dtd/task_insertion ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_insertion)
 parsec_addtest_cmd(dsl/dtd/war ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_war)
 parsec_addtest_cmd(dsl/dtd/reader_release ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_reader_release)
 parsec_addtest_cmd(dsl/dtd/interleave_actions ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_interleave_actions)
+# Few tasks and one rep: as a test this checks that every way of reading a
+# task's arguments returns the values that were inserted. Give it a realistic
+# task count and more reps to use it as the benchmark it also is.
+parsec_addtest_cmd(dsl/dtd/bench_arg_passing ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_bench_arg_passing 500 1)
+parsec_addtest_cmd(dsl/dtd/task_class_decl ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_decl)
 parsec_addtest_cmd(dsl/dtd/allreduce ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_allreduce)
 parsec_addtest_cmd(dsl/dtd/broadcast ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_broadcast)
 parsec_addtest_cmd(dsl/dtd/data_flush ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_data_flush)
@@ -36,6 +50,9 @@ parsec_addtest_cmd(dsl/dtd/explicit_task_creation ${SHM_TEST_CMD_LIST} dsl/dtd/d
 parsec_addtest_cmd(dsl/dtd/task_class_release ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_release)
 parsec_addtest_cmd(dsl/dtd/template_counter ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_template_counter)
 parsec_addtest_cmd(dsl/dtd/untie ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_untie)
+parsec_addtest_cmd(dsl/dtd/tp_enqueue_dequeue ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_tp_enqueue_dequeue)
+# A regression leaves parsec_context_wait() spinning forever: fail rather than hang
+set_tests_properties(dsl/dtd/tp_enqueue_dequeue PROPERTIES TIMEOUT 120)
 parsec_addtest_cmd(dsl/dtd/new_tile:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_tile --mca device_cuda_enabled 0)
 parsec_addtest_cmd(dsl/dtd/new_copy:cpu ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_new_copy --mca device_cuda_enabled 0)
 if(PARSEC_HAVE_CUDA AND CMAKE_CUDA_COMPILER)

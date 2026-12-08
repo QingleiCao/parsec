@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2009-2024 The University of Tennessee and The University
+ * Copyright (c) 2009-2025 The University of Tennessee and The University
  *                         of Tennessee Research Foundation.  All rights
  *                         reserved.
  * Copyright (c) 2023-2026 NVIDIA Corporation.  All rights reserved.
@@ -200,11 +200,11 @@ static const char *remote_dep_tile_name(parsec_data_copy_t *copy, char *str, siz
 
 static void remote_dep_log_payload(const char *what, int src, int dst,
                                    remote_dep_wire_activate_t *msg,
-                                   parsec_data_copy_t *copy, int k,
+                                   parsec_data_copy_t *copy, ptrdiff_t displ, int k,
                                    parsec_datatype_t dtt, uint64_t count)
 {
     char tile[MAX_TASK_STRLEN], task[MAX_TASK_STRLEN];
-    void *ptr = (NULL == copy) ? NULL : PARSEC_DATA_COPY_GET_PTR(copy);
+    void *ptr = (NULL == copy) ? NULL : (char*)PARSEC_DATA_COPY_GET_PTR(copy) + displ;
     int size;
     ptrdiff_t lb, extent;
     size_t len;
@@ -691,9 +691,12 @@ void parsec_remote_dep_memcpy(parsec_execution_stream_t* es,
 }
 
 /**
- * Number of arena elements needed to receive (dst_count, dst_datatype).
+ * Number of arena elements needed to receive (dst_count, dst_datatype) at
+ * dst_displ.
  *
- * A typed receive counts arena elements. A byte-stream receive does not: the
+ * A typed receive counts arena elements, and takes more when the receive
+ * placed at dst_displ ends past them (measured with the true extent, so a
+ * resized type is covered). A byte-stream receive does not: the
  * mixed-datatype fallback in remote_dep_comm_retrieve_datatype() receives
  * dst_count bytes of PARSEC_DATATYPE_PACKED, and the eager path in
  * remote_dep_comm_recv_activate() unpacks a payload that is not a whole
@@ -711,18 +714,21 @@ void parsec_remote_dep_memcpy(parsec_execution_stream_t* es,
 static inline uint64_t
 remote_dep_arena_count(const parsec_dep_type_description_t* data)
 {
-    uint64_t bytes;
+    uint64_t bytes, displ;
 
     assert(NULL != data->arena);
     if( (0 == data->arena->elem_size) || (0 == data->dst_count) ) {
         return data->dst_count;
     }
+    displ = (uint64_t)((data->dst_displ > 0) ? data->dst_displ : 0);
     if( (PARSEC_DATATYPE_PACKED != data->dst_datatype) &&
         (parsec_datatype_int8_t != data->dst_datatype) &&
         (parsec_datatype_uint8_t != data->dst_datatype) ) {
-        return data->dst_count;
+        /* A typed receive: the arena elements that hold what the datatype
+         * spans (its extent, then its true extent), not its count. */
+        return parsec_dep_type_arena_count(data);
     }
-    bytes = data->dst_count + (uint64_t)((data->dst_displ > 0) ? data->dst_displ : 0);
+    bytes = data->dst_count + displ;
     return (bytes + data->arena->elem_size - 1) / data->arena->elem_size;
 }
 
@@ -767,6 +773,20 @@ remote_dep_copy_allocate(parsec_dep_type_description_t* data,
     if( NULL == dc ) {
         return NULL;
     }
+    if( PARSEC_DATATYPE_PACKED == data->dst_datatype ) {
+        /* Packed bytes are not elements of the arena they are stored in: the
+         * data is the bytes, which is how the unpack tells the successors the
+         * size of what they receive (parsec_set_up_reshape_promise). */
+        dc->original->span = data->dst_count;
+    } else if( PARSEC_ARENA_AUTO == data->arena ) {
+        /* [type = AUTO]: the arena counts in grains, the data spans what it
+         * receives (count elements of their extent) */
+        ptrdiff_t lb = 0, extent = 0;
+        if( (PARSEC_SUCCESS == parsec_type_extent(data->dst_datatype, &lb, &extent)) && (extent > 0) ) {
+            dc->original->span = data->dst_count * (size_t)extent;
+            dc->original->auto_sized = 1;  /* sizes a forward of it: parsec_dep_copy_count */
+        }
+    }
     /* The network writes straight into this buffer, so it is being read from
      * the device's point of view for as long as the message is outstanding. */
     if( parsec_device_data_copy_pin_reader(dc) ) {
@@ -780,8 +800,8 @@ remote_dep_copy_allocate(parsec_dep_type_description_t* data,
         PARSEC_DEBUG_VERBOSE(5, parsec_comm_output_stream, "RDEP:\tFail to allocate tile on device %d and instead allocate on device %d\n",
                              preferred_device, dc->device_index);
     }
-    PARSEC_DEBUG_VERBOSE(5, parsec_comm_output_stream, "RDEP:\tMalloc new temporary tile [dev %d] copy %p size %" PRIu64 " arena count = %" PRIu64 " receive count = %" PRIu64 " displ = %" PRIi64 " %p",
-                         dc->device_index, dc, data->arena->elem_size, arena_count, data->dst_count, data->dst_displ, data->arena);
+    PARSEC_DEBUG_VERBOSE(5, parsec_comm_output_stream, "RDEP:\tMalloc new temporary tile [dev %d] copy %p size %" PRIu64 " arena count = %" PRIu64 " receive count = %" PRIu64 " span %zu displ = %" PRIi64 " %p",
+                         dc->device_index, dc, data->arena->elem_size, arena_count, data->dst_count, dc->original->span, data->dst_displ, data->arena);
     return dc;
 }
 
@@ -863,7 +883,10 @@ void parsec_local_reshape_cb(parsec_base_future_t *future, ... )
             parsec_ce.pack_size(&parsec_ce, dt->local->dst_count, dt->local->dst_datatype, &dst_pack_size);
         }
     }
-    if(src_pack_size != dst_pack_size){
+    /* Unpacking fewer bytes than the receiver declares is a padded receive
+     * (see parsec_set_up_reshape_promise), not a mismatch */
+    if( (src_pack_size != dst_pack_size) &&
+        !((PARSEC_DATATYPE_PACKED == dt->local->src_datatype) && (src_pack_size < dst_pack_size)) ) {
         parsec_warning("parsec_local_reshape: reshape requested between dtt with different packed size fut %p dtt [0x%" PRIxPTR " = sz(%d) -> 0x%" PRIxPTR " = sz(%d)]",
                          future,
                          type_id_src, src_pack_size,
@@ -946,7 +969,9 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
     const parsec_task_class_t* fct           = newcontext->task_class;
     uint32_t flow_mask                       = (1U << dep->flow->flow_index) | 0x80000000;  /* in flow */
 
-    parsec_datatype_t old_dtt = output->data.remote.dst_datatype;
+    /* what the successors seen so far receive */
+    parsec_dep_type_description_t old_remote = output->data.remote;
+    parsec_datatype_t old_dtt = old_remote.dst_datatype;
 
     /* A successor with no accelerator incarnation reads this data in main
      * memory whatever its affinity says, and once one of them has asked for it
@@ -960,9 +985,34 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
         output->data.preferred_device = -1;
     }
 
-    /* Extract the datatype, count and displacement from the target task */
-
+    /* Extract the datatype, count and displacement from the target task. Its
+     * get_datatype() reads the size of the incoming payload, which the
+     * properties of the dependency can use (dep_ctx->incoming_bytes), in
+     * output->data.incoming_bytes, set by remote_dep_get_datatypes(). */
     fct->get_datatype(eu, newcontext, oldcontext, &flow_mask, &output->data);
+#if defined(PARSEC_DEBUG_NOISIER)
+    if( (0 != output->data.incoming_bytes) && (0 != output->data.remote.dst_count) ) {
+        /* A successor may read only the head of the payload, whatever datatype
+         * it reads it with (a multi-size broadcast sends every receiver the
+         * longest version). A receiver that declares more than the sender
+         * packed gets a buffer larger than the data: this is how applications
+         * pad receives for data whose size is only known at run time (and
+         * what a count computed from dep_ctx->incoming_bytes avoids), but it
+         * can also be a mistake in the dependency. Report it at debug level only: a warning per receive
+         * is costly and noisy for the intended use. */
+        int dsize = 0;
+        if( (PARSEC_SUCCESS == parsec_ce.pack_size(&parsec_ce, output->data.remote.dst_count,
+                                                   output->data.remote.dst_datatype, &dsize)) &&
+            (dsize > 0) && ((size_t)dsize > output->data.incoming_bytes) ) {
+            char tmp[MAX_TASK_STRLEN];
+            PARSEC_DEBUG_VERBOSE(10, parsec_comm_output_stream,
+                                 "RDEP: %s declares %d bytes (%" PRIu64 " elements) on flow %s, but the sender packed only %zu bytes:"
+                                 " the receive buffer is larger than the data",
+                                 parsec_task_snprintf(tmp, MAX_TASK_STRLEN, newcontext), dsize,
+                                 output->data.remote.dst_count, dep->flow->name, output->data.incoming_bytes);
+        }
+    }
+#endif  /* defined(PARSEC_DEBUG_NOISIER) */
     /* Checking PARSEC_HOOK_RETURN_DONE == fct->get_datatype and setting
      * output->data to *out_data is no longer valid.
      * Now, send operation can rely on the datacopy dtt,
@@ -998,6 +1048,14 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
         /* control dep */
         return PARSEC_ITERATE_STOP;
     }
+    if(PARSEC_DATATYPE_NULL == output->data.remote.dst_datatype) {
+        parsec_fatal("Retrieving the datatype for flow %s of task class %s [dep_datatype_index %x] "
+                     "found count=%d, but the datatype is NULL. Forgetting to set the "
+                     "arena_datatypes in a PTG taskpool is usually the root cause.",
+                     (NULL != dep->flow->name) ? dep->flow->name : "<unnamed>",
+                     newcontext->task_class->name, dep->dep_datatype_index,
+                     output->data.remote.dst_count);
+    }
     if(old_dtt != PARSEC_DATATYPE_NULL) {
         /* multiple input deps from the same predecessor exists. Be careful on what format
          * to receive the data. It would not make sense to receive different amount, but
@@ -1005,7 +1063,13 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
          * the datatype, and instead fall back into a packed format (aka bytes) and the
          * entire length of the incoming data.
          */
-        if(old_dtt != output->data.remote.dst_datatype) {
+        /* An [type = AUTO] receive spans exactly the payload, other receives
+         * span what their arena gives: successors that differ there cannot
+         * share one copy either, whatever their datatypes. Nor can successors
+         * that want the data at different places in their buffer. */
+        if( (old_dtt != output->data.remote.dst_datatype) ||
+            ((PARSEC_ARENA_AUTO == old_remote.arena) != (PARSEC_ARENA_AUTO == output->data.remote.arena)) ||
+            (old_remote.dst_displ != output->data.remote.dst_displ) ) {
 #if defined(PARSEC_DEBUG_NOISIER)
             PARSEC_DEBUG_VERBOSE(30, parsec_comm_output_stream,
                 "RDEP: retrieve dtt for %s [dep_datatype_index %x] DTT: old 0x%" PRIxPTR " new 0x%" PRIxPTR " --> PACKED",
@@ -1013,9 +1077,17 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
                 (uintptr_t)old_dtt, (uintptr_t)output->data.remote.dst_datatype);
 #endif
             int dsize;
-            parsec_ce.pack_size(&parsec_ce, output->data.remote.dst_count, output->data.remote.dst_datatype, &dsize);
+            if( 0 != output->data.incoming_bytes ) {
+                /* the sender told us how many bytes it packed */
+                dsize = (int)output->data.incoming_bytes;
+            } else {
+                parsec_ce.pack_size(&parsec_ce, output->data.remote.dst_count, output->data.remote.dst_datatype, &dsize);
+            }
             output->data.remote.src_count = output->data.remote.dst_count = dsize;
             output->data.remote.src_datatype = output->data.remote.dst_datatype = PARSEC_DATATYPE_PACKED;
+            /* The packed bytes start the buffer: each successor's displacement
+             * is where its unpack puts them (parsec_set_up_reshape_promise). */
+            output->data.remote.src_displ = output->data.remote.dst_displ = 0;
             /* Packed bytes are unpacked into a copy in main memory whoever
              * reads them (see reshape_copy_allocate), so that is where they
              * have to land. Settling it for the whole dependency here also
@@ -1023,6 +1095,12 @@ remote_dep_comm_retrieve_datatype(parsec_execution_stream_t *eu,
              */
             output->data.preferred_device = -1;
             return PARSEC_ITERATE_STOP;
+        }
+        if( old_remote.dst_count > output->data.remote.dst_count ) {
+            /* Same datatype, fewer elements: this successor reads the head of
+             * what the previous ones receive. Keep receiving all of it, as it
+             * was going to be, whatever the order the successors come in. */
+            output->data.remote = old_remote;
         }
     }
 #if defined(PARSEC_DEBUG_NOISIER)
@@ -1210,6 +1288,7 @@ remote_dep_get_datatypes(parsec_execution_stream_t* es,
             PARSEC_DEBUG_VERBOSE(20, parsec_comm_output_stream, "RDEP:\tRetrieve datatype with mask 0x%x (remote_dep_get_datatypes)", (1U<<k));
             origin->msg.task_class_id = dtd_task->super.task_class->task_class_id;
             origin->output[k].data.remote.src_datatype = origin->output[k].data.remote.dst_datatype = PARSEC_DATATYPE_NULL;
+            origin->output[k].data.incoming_bytes = 0;
             /* Default incoming temporaries to main memory. Some paths in the
              * iterator below return early, notably the packed fallback for
              * mixed receive datatypes, and must not inherit a stale placement
@@ -1250,9 +1329,9 @@ remote_dep_get_datatypes(parsec_execution_stream_t* es,
          * actually sent to this rank.
          *
          * This means data_sizes[] must not be indexed by the output_mask bits. We
-         * still have to preload src_count before iterate_successors(), because
+         * still have to set data.incoming_bytes before iterate_successors(), because
          * get_datatype() may need the remote size to build the local receive
-         * datatype. When no payload entry remains, src_count is set to zero for
+         * datatype. When no payload entry remains, incoming_bytes is set to zero for
          * this propagation-only candidate. A non-zero size is consumed only if
          * the iterator finds a local non-control dependency.
          * remote_dep_comm_retrieve_datatype() records that by adding the dependency
@@ -1279,10 +1358,11 @@ remote_dep_get_datatypes(parsec_execution_stream_t* es,
              * hint from a recycled remote_deps item. */
             origin->output[k].data.preferred_device = 0;
             assert(idx <= data_sizes[0]);
-            /* get_datatype() overwrites src_count, so keep the size for
+            /* The size of the payload is an input of get_datatype() (its own
+             * field, which no successor overwrites); keep it also for
              * remote_dep_adapt_to_received() below. */
             uint32_t received_bytes = (idx < data_sizes[0]) ? data_sizes[idx+1] : 0;
-            origin->output[k].data.remote.src_count = received_bytes;
+            origin->output[k].data.incoming_bytes = received_bytes;
             PARSEC_DEBUG_VERBOSE(20, parsec_comm_output_stream,
                                  "RDEP:\tRetrieve datatype with mask 0x%x (remote_dep_get_datatypes) remote size %u",
                                  local_mask, received_bytes);
@@ -1300,6 +1380,7 @@ remote_dep_get_datatypes(parsec_execution_stream_t* es,
                 idx++;
             } else {
                 origin->output[k].data.remote.src_count = 0;
+                origin->output[k].data.incoming_bytes = 0;
             }
         }
         assert(idx <= data_sizes[0]);
@@ -1331,9 +1412,50 @@ remote_dep_release_incoming(parsec_execution_stream_t* es,
     int i, pidx;
     uint32_t action_mask = 0;
 
+    /* The successors of all the outputs of a flow read the one copy the task
+     * holds for that flow (task.data[] below). A flow whose dependencies to
+     * this process declare different remote types sends one payload per type.
+     * When several of them complete together (in the activation message),
+     * release them in turns of at most one output per flow, as they would be
+     * one by one after a rendezvous. */
+    {
+        const parsec_task_class_t* tc = origin->taskpool->task_classes_array[origin->msg.task_class_id];
+        remote_dep_datakey_t first_mask = 0;
+        uint32_t flows = 0;
+        for(i = 0; complete_mask>>i; i++) {
+            if( !((1U<<i) & complete_mask) ) continue;
+            pidx = 0;
+            while( !((1U<<i) & tc->out[pidx]->flow_datatype_mask) ) {
+                pidx++;
+                assert(NULL != tc->out[pidx]);
+            }
+            if( flows & (1U<<pidx) ) continue;  /* this flow has an output in this turn already */
+            flows |= (1U<<pidx);
+            first_mask |= (1U<<i);
+        }
+        if( first_mask != complete_mask ) {
+            origin = remote_dep_release_incoming(es, origin, first_mask);
+            assert(NULL != origin);  /* the outputs of the next turns are still incoming */
+            return remote_dep_release_incoming(es, origin, complete_mask ^ first_mask);
+        }
+    }
+
     /* Update the mask of remaining dependencies to avoid releasing the same outputs twice */
     assert((origin->incoming_mask & complete_mask) == complete_mask);
     origin->incoming_mask ^= complete_mask;
+
+    /* Once everything is received, release_deps() below hands the data to the
+     * local successors, and they may run and complete, taking the last pending
+     * action of the taskpool with them, before this thread gets to give back
+     * the references the engine holds on the data it received (at the end of
+     * this function). parsec_taskpool_wait() would then return while a copy
+     * received for the taskpool is still held, and its memory would go back to
+     * its arena only after. Keep the taskpool busy until then. */
+    parsec_taskpool_t *held_taskpool = NULL;
+    if( 0 == origin->incoming_mask ) {
+        held_taskpool = origin->taskpool;
+        remote_dep_inc_flying_messages(held_taskpool);
+    }
 
     task.taskpool = origin->taskpool;
     task.task_class = task.taskpool->task_classes_array[origin->msg.task_class_id];
@@ -1415,8 +1537,10 @@ remote_dep_release_incoming(parsec_execution_stream_t* es,
                                         NULL);
     assert(0 == (origin->incoming_mask & complete_mask));
 
-    if(0 != origin->incoming_mask)  /* not done receiving */
+    if(0 != origin->incoming_mask) {  /* not done receiving */
+        assert(NULL == held_taskpool);
         return origin;
+    }
 
     origin->taskpool->tdm.module->incoming_message_end(origin->taskpool, origin);
 
@@ -1471,6 +1595,9 @@ remote_dep_release_incoming(parsec_execution_stream_t* es,
 #else
     remote_deps_free(origin);
 #endif  /* PARSEC_DIST_COLLECTIVES */
+    /* The engine holds nothing received for the taskpool anymore: let it
+     * terminate. It may be gone once this returns. */
+    remote_dep_dec_flying_messages(held_taskpool);
 
     return NULL;
 }
@@ -2218,7 +2345,9 @@ remote_dep_comm_put_start(parsec_execution_stream_t* es,
 
         PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "RDEP:\t[idx %d mask(0x%x / 0x%x)] %p, %p", k, (1U<<k), task->output_mask,
                 deps->output[k].data.data, PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data));
-        dataptr = PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data);
+        /* Send from src_displ, where the eager path packs from */
+        dataptr = (char*)PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data) +
+                  deps->output[k].data.remote.src_displ;
         dtt     = deps->output[k].data.remote.src_datatype;
         nbdtt   = deps->output[k].data.remote.src_count;
         (void) nbdtt;
@@ -2269,7 +2398,8 @@ remote_dep_comm_put_start(parsec_execution_stream_t* es,
 #if defined(PARSEC_DEBUG_WIRE_CHECKSUM)
         remote_dep_log_payload("SEND", es->virtual_process->parsec_context->my_rank,
                                item->cmd.activate.peer, &deps->msg,
-                               deps->output[k].data.data, k,
+                               deps->output[k].data.data,
+                               deps->output[k].data.remote.src_displ, k,
                                dtt, deps->output[k].data.remote.src_count);
 #endif
 
@@ -2535,6 +2665,12 @@ remote_dep_comm_save_activate_cb(parsec_comm_engine_t *ce, parsec_ce_tag_t tag,
          * the data we should be receiving from the predecessor.
          */
         rc = remote_dep_get_datatypes(es, deps, 0, &position);
+        /* Only remote_dep_get_datatypes() reads eager_msg, and msg is reused once
+         * this callback returns. Past this point deps is either stored for later
+         * or handed to remote_dep_comm_recv_activate(), which may release it to
+         * the freelist, where another thread can take it at once: deps must not
+         * be touched after that call. */
+        deps->eager_msg = NULL;
 
         if( -1 == rc ) {
             /* the corresponding tp doesn't exist, yet. Put it in unexpected */
@@ -2564,7 +2700,6 @@ remote_dep_comm_save_activate_cb(parsec_comm_engine_t *ce, parsec_ce_tag_t tag,
         remote_dep_comm_recv_activate(es, deps, msg,
                                      position + deps->msg.length, &position);
         assert( parsec_param_enable_aggregate || (position == length));
-        deps->eager_msg = NULL;  /* this buffer will now be reused, not safe to store here */
     }
     assert(position == length);
     PARSEC_PINS(es, ACTIVATE_CB_END, NULL);
@@ -2592,6 +2727,9 @@ remote_dep_comm_new_taskpool(parsec_execution_stream_t* es,
             deps->taskpool = NULL;
             deps->eager_msg = buffer;  /* provide get_datatype with access to the remote sizes */
             rc = remote_dep_get_datatypes(es, deps, PARSEC_DTD_SKIP_SAVING, &position); assert( -1 != rc );
+            /* back to NULL: no one else reads it, and deps may be released by
+             * remote_dep_comm_recv_activate() below */
+            deps->eager_msg = NULL;
             assert(deps->taskpool != NULL);
             PARSEC_DEBUG_VERBOSE(10, parsec_comm_output_stream, "RDEP:\tFROM\t%d\tActivate NEWOBJ\t% -8s\twith datakey %lx\tparams %lx",
                     deps->from, remote_dep_cmd_to_string(&deps->msg, tmp, MAX_TASK_STRLEN),
@@ -2605,12 +2743,10 @@ remote_dep_comm_new_taskpool(parsec_execution_stream_t* es,
              */
             if( -2 == rc ) { /* DTD problems, defer activating this remote dep */
                 deps->taskpool = (parsec_taskpool_t*) buffer;
-                deps->eager_msg = NULL;  /* back to NULL */
                 continue;
             }
 
             remote_dep_comm_recv_activate(es, deps, buffer, deps->msg.length, &position);
-            deps->eager_msg = NULL;  /* back to NULL */
             free(buffer);
             (void)rc;
         }
@@ -2742,9 +2878,12 @@ static void remote_dep_comm_get_start(parsec_execution_stream_t* es,
          */
         parsec_ce_mem_reg_handle_t receiver_memory_handle;
         size_t receiver_memory_handle_size;
+        /* Receive at dst_displ, where the eager path unpacks to */
+        void *recvptr = (char*)PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data) +
+                        deps->output[k].data.remote.dst_displ;
 
         if(parsec_ce.capabilites.supports_noncontiguous_datatype) {
-            parsec_ce.mem_register(PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data), PARSEC_MEM_TYPE_NONCONTIGUOUS,
+            parsec_ce.mem_register(recvptr, PARSEC_MEM_TYPE_NONCONTIGUOUS,
                                    nbdtt, dtt,
                                    -1,
                                    &receiver_memory_handle, &receiver_memory_handle_size);
@@ -2754,7 +2893,7 @@ static void remote_dep_comm_get_start(parsec_execution_stream_t* es,
              * registration. */
             ptrdiff_t extent, lb;
             parsec_type_extent(dtt, &lb, &extent); (void)lb;
-            parsec_ce.mem_register(PARSEC_DATA_COPY_GET_PTR(deps->output[k].data.data), PARSEC_MEM_TYPE_CONTIGUOUS,
+            parsec_ce.mem_register(recvptr, PARSEC_MEM_TYPE_CONTIGUOUS,
                                    -1, parsec_datatype_uint8_t,
                                    nbdtt * extent,
                                    &receiver_memory_handle, &receiver_memory_handle_size);
@@ -2857,7 +2996,8 @@ remote_dep_comm_get_end_cb(parsec_comm_engine_t *ce,
      * possibly longer declared receive. */
     remote_dep_log_payload("RECV", deps->from, deps->taskpool->context->my_rank,
                            &deps->msg,
-                           deps->output[callback_data->k].data.data, callback_data->k,
+                           deps->output[callback_data->k].data.data,
+                           deps->output[callback_data->k].data.remote.dst_displ, callback_data->k,
                            deps->output[callback_data->k].data.remote.src_datatype,
                            deps->output[callback_data->k].data.remote.src_count);
 #endif

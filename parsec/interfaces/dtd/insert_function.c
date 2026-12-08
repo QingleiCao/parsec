@@ -69,7 +69,7 @@ static int parsec_dtd_debug_verbose = -1;
 
 static int parsec_dtd_profile_verbose = 0;
 
-static parsec_dc_key_t parsec_dtd_dc_id = 0;
+static volatile int64_t parsec_dtd_dc_id = 0;
 int32_t __parsec_dtd_is_initialized = 0; /**< Indicates init of dtd environment is completed */
 
 int parsec_dtd_window_size             = 8000;   /**< Default window size */
@@ -229,6 +229,25 @@ parsec_dtd_align_up_size(size_t size, size_t alignment)
     return (size + alignment - 1) & ~(alignment - 1);
 }
 
+/* Each by-value parameter (VALUE, REF, SCRATCH) starts on a sizeof(void *)
+ * boundary of the value block, whatever the size of the one before it. The size
+ * a parameter declares is therefore its true size, and the padding is a
+ * property of the layout rather than of the declaration. */
+static inline size_t
+parsec_dtd_value_slot_start(size_t offset)
+{
+    return parsec_dtd_align_up_size(offset, sizeof(void *));
+}
+
+/* The same rule applied to the cursor that walks the value block of a task. The
+ * block itself starts sizeof(void *)-aligned, so aligning the offset and
+ * aligning the address come to the same thing. */
+static inline void *
+parsec_dtd_value_slot_cursor(void *cursor)
+{
+    return (void *)(uintptr_t)parsec_dtd_align_up_size((uintptr_t)cursor, sizeof(void *));
+}
+
 static inline int
 parsec_dtd_task_class_has_mempools(const parsec_dtd_task_class_t *dtd_tc)
 {
@@ -338,6 +357,34 @@ int parsec_dtd_dequeue_taskpool(parsec_taskpool_t *tp)
     return parsec_dtd_taskpool_enter_wait(tp, NULL);
 }
 
+/*
+ * Give every execution stream of the taskpool's context its own insertion
+ * count for the window of this taskpool (parsec_dtd_record_local_task_inserted()).
+ * The taskpool is enqueued before any task can be inserted into it.
+ */
+static void
+parsec_dtd_taskpool_alloc_stream_windows(parsec_dtd_taskpool_t *dtd_tp)
+{
+    parsec_context_t *context = dtd_tp->super.context;
+    int32_t stride = 0;
+    void *mem;
+
+    if( NULL != dtd_tp->stream_windows ) return;
+    for( int vp = 0; vp < context->nb_vp; vp++ ) {
+        if( context->virtual_processes[vp]->nb_cores > stride )
+            stride = context->virtual_processes[vp]->nb_cores;
+    }
+    /* + 1: room to align the array on a cache line */
+    mem = calloc((size_t)context->nb_vp * (size_t)stride + 1, PARSEC_CACHE_LINE_SIZE);
+    if( NULL == mem ) return;  /* every stream then counts in local_task_inserted */
+    dtd_tp->stream_windows_alloc = mem;
+    dtd_tp->stream_windows_stride = stride;
+    dtd_tp->stream_windows_nb_vp = context->nb_vp;
+    parsec_atomic_wmb();
+    dtd_tp->stream_windows = (parsec_dtd_stream_window_t *)
+        (((uintptr_t)mem + PARSEC_CACHE_LINE_SIZE - 1) & ~(uintptr_t)(PARSEC_CACHE_LINE_SIZE - 1));
+}
+
 /* enqueue wrapper for dtd */
 int
 parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
@@ -349,6 +396,8 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
 
     parsec_taskpool_enable(tp, NULL, NULL, NULL,
                            !!(tp->context->nb_nodes > 1));
+
+    parsec_dtd_taskpool_alloc_stream_windows(dtd_tp);
 
     /* The first taskclass of every taskpool is the flush taskclass */
     parsec_dtd_task_class_t *data_flush_tc;
@@ -408,7 +457,6 @@ void parsec_dtd_taskpool_constructor(parsec_dtd_taskpool_t *tp)
     int nb;
 
     parsec_atomic_lock_init(&tp->task_class_lock);
-    parsec_atomic_lock_init(&tp->task_window_lock);
 
     tp->task_hash_table = PARSEC_OBJ_NEW(parsec_hash_table_t);
     for( nb = 1; nb < 16 && (1 << nb) < parsec_dtd_task_hash_table_size; nb++ ) /* nothing */;
@@ -466,13 +514,19 @@ parsec_dtd_taskpool_destructor(parsec_dtd_taskpool_t *tp)
     if(NULL != tp->super.context) { /* Initialized only if taskpool startup hook ran */
         /* The taskpool is just out of a wait and is ready to receive new tasks at this time, so it has a termination detector */
         assert(NULL != tp->super.tdm.module);
-        /* The taskpool is NOT READY, because every time we leave wait(), we reinitialize the termination detector. */
-        assert( tp->super.tdm.module->taskpool_state(&tp->super) == PARSEC_TERM_TP_NOT_READY );
+        /* The taskpool is NOT READY, because every time we leave wait(), we reinitialize the termination detector.
+         * The exception is a taskpool added to a context that was already waiting, and freed before that wait
+         * ended: on_enter_wait() made it ready, it terminated at once (it had nothing to do), and nobody
+         * re-armed its termination detector yet. The termination callback already accounted for it. */
+        parsec_termdet_taskpool_state_t state = tp->super.tdm.module->taskpool_state(&tp->super);
+        assert( PARSEC_TERM_TP_NOT_READY == state || PARSEC_TERM_TP_TERMINATED == state );
         /* But there should be 0 event on this taskpool at this time */
         assert( tp->super.nb_pending_actions == 0 && tp->super.nb_tasks == 0);
-        /* So, we can safely stop monitoring this taskpool, and trigger taskpool termination detection */
+        /* So, we can safely stop monitoring this taskpool, and trigger taskpool termination detection,
+         * unless the termination detector already did it. */
         tp->super.tdm.module->unmonitor_taskpool(&tp->super);
-        parsec_taskpool_termination_detected(&tp->super);
+        if( PARSEC_TERM_TP_NOT_READY == state )
+            parsec_taskpool_termination_detected(&tp->super);
 
         parsec_dtd_data_collection_fini(&tp->new_tile_dc);
         parsec_data_collection_destroy(&tp->new_tile_dc);
@@ -522,6 +576,9 @@ parsec_dtd_taskpool_destructor(parsec_dtd_taskpool_t *tp)
     /* dtd_taskpool specific */
     parsec_mempool_destruct(tp->hash_table_bucket_mempool);
     free(tp->hash_table_bucket_mempool);
+    free(tp->stream_windows_alloc);
+    tp->stream_windows_alloc = NULL;
+    tp->stream_windows = NULL;
 
 #if defined(PARSEC_PROF_TRACE)
         free((void *)tp->super.profiling_array);
@@ -678,6 +735,15 @@ extern int __parsec_task_progress(parsec_execution_stream_t *es,
  * once the number of pending tasks in the engine reaches the
  * threshold size.
  *
+ * A task that inserts tasks also comes here, inside its body, and the tasks it
+ * runs here may insert tasks and come here again, lower in the same stack or
+ * on other streams. Each task blocked here still counts in tp->nb_tasks, so
+ * waiting for the count to reach the threshold would never end once more
+ * tasks were blocked here than the threshold. The taskpool counts the frames
+ * blocked here (window_frames) and each waits until the count is at most the
+ * threshold plus that number: when every task left is blocked here, all of
+ * them return, while every frame, nested or not, still throttles.
+ *
  * @param[in]   tp
  *                  PaRSEC dtd taskpool
  *
@@ -687,11 +753,18 @@ void
 parsec_execute_and_come_back(parsec_taskpool_t *tp,
                              int task_threshold_count)
 {
+    parsec_dtd_taskpool_t *dtd_tp = (parsec_dtd_taskpool_t *)tp;
     uint64_t misses_in_a_row;
     parsec_execution_stream_t *es = parsec_my_execution_stream();
     parsec_task_t *task;
     int rc, distance;
     struct timespec rqtp;
+
+    /* A thread that is not an execution stream cannot help run tasks: it goes
+     * back to inserting without waiting. */
+    if( NULL == es ) return;
+
+    (void)parsec_atomic_fetch_inc_int32(&dtd_tp->window_frames);
 
     rqtp.tv_sec = 0;
     misses_in_a_row = 1;
@@ -709,9 +782,10 @@ parsec_execute_and_come_back(parsec_taskpool_t *tp,
     }
 
     /* we wait for all tasks inserted in the taskpool but not for the communication
-     * invoked by those tasks.
+     * invoked by those tasks. The frames blocked here, this one included, are
+     * not counted against the threshold (see above).
      */
-    while(tp->nb_tasks > task_threshold_count) {
+    while(tp->nb_tasks > task_threshold_count + parsec_atomic_load_int32(&dtd_tp->window_frames)) {
         if( misses_in_a_row > 1 ) {
             rqtp.tv_nsec = parsec_exponential_backoff(es, misses_in_a_row);
             nanosleep(&rqtp, NULL);
@@ -732,6 +806,7 @@ parsec_execute_and_come_back(parsec_taskpool_t *tp,
             (void)rc;
         }
     }
+    (void)parsec_atomic_fetch_dec_int32(&dtd_tp->window_frames);
 }
 
 /* **************************************************************************** */
@@ -750,6 +825,19 @@ parsec_execute_and_come_back(parsec_taskpool_t *tp,
  *
  * @ingroup DTD_INTERFACE
  */
+void *
+parsec_dtd_task_flow_ptr(const parsec_task_t *this_task, int flow_index)
+{
+    /* A body must be handed the copy that lives on the device it was
+     * scheduled on. The device layer elects that copy into data_out
+     * before the body runs, and leaves data_out NULL for a task that
+     * stayed on the host, where data_in is the copy to work on.
+     */
+    parsec_data_copy_t *copy = this_task->data[flow_index].data_out;
+    if( NULL == copy ) copy = this_task->data[flow_index].data_in;
+    return PARSEC_DATA_COPY_GET_PTR(copy);
+}
+
 static void
 parsec_dtd_unpack_args_internal(parsec_task_t *this_task, va_list arguments)
 {
@@ -773,14 +861,7 @@ parsec_dtd_unpack_args_internal(parsec_task_t *this_task, va_list arguments)
             *tmp_ref = current_param->pointer_to_tile;
         } else if( parsec_dtd_access_is_flow(current_param->op_type) ) {
             void **tmp_ref = (void **)tmp_arg;
-            /* A body must be handed the copy that lives on the device it was
-             * scheduled on. The device layer elects that copy into data_out
-             * before the body runs, and leaves data_out NULL for a task that
-             * stayed on the host, where data_in is the copy to work on.
-             */
-            parsec_data_copy_t *copy = this_task->data[data_idx].data_out;
-            if( NULL == copy ) copy = this_task->data[data_idx].data_in;
-            *tmp_ref = PARSEC_DATA_COPY_GET_PTR(copy);
+            *tmp_ref = parsec_dtd_task_flow_ptr(this_task, data_idx);
             data_idx++;
         } else {
             parsec_warning("/!\\ Flag is not recognized in parsec_dtd_unpack_args /!\\.\n");
@@ -798,6 +879,23 @@ parsec_dtd_unpack_args(parsec_task_t *this_task, ...)
     va_start(arguments, this_task);
     parsec_dtd_unpack_args_internal(this_task, arguments);
     va_end(arguments);
+}
+
+/* The value block follows the parameter descriptors, so it inherits their
+ * alignment: this is what makes the block sizeof(void *)-aligned. */
+_Static_assert(0 == (sizeof(parsec_dtd_task_param_t) % sizeof(void *)),
+               "the DTD value block would not be aligned on sizeof(void *)");
+
+void *
+parsec_dtd_task_values(parsec_task_t *this_task)
+{
+    parsec_dtd_task_t *task = (parsec_dtd_task_t *)this_task;
+    parsec_dtd_task_class_t *tc = (parsec_dtd_task_class_t *)this_task->task_class;
+
+    if( 0 == tc->value_block_size || !parsec_dtd_task_is_local(task) ) {
+        return NULL;
+    }
+    return GET_VALUE_BLOCK(GET_HEAD_OF_PARAM_LIST(task), tc->count_of_params);
 }
 
 #if defined(PARSEC_PROF_TRACE)
@@ -1374,7 +1472,7 @@ parsec_dtd_data_collection_init(parsec_data_collection_t *dc)
                            nb,
                            DTD_key_fns,
                            dc->tile_h_table);
-    parsec_dc_register_id(dc, parsec_dtd_dc_id++);
+    parsec_dc_register_id(dc, (parsec_dc_key_t)parsec_atomic_fetch_inc_int64(&parsec_dtd_dc_id));
 }
 
 void
@@ -1566,6 +1664,11 @@ parsec_dtd_taskpool_new(void)
     __tp->task_window_size = 1;
     __tp->task_threshold_size = parsec_dtd_threshold_size;
     __tp->local_task_inserted = 0;
+    __tp->window_frames = 0;
+    __tp->stream_windows_stride = 0;
+    __tp->stream_windows_nb_vp = 0;
+    __tp->stream_windows = NULL;
+    __tp->stream_windows_alloc = NULL;
     __tp->enqueue_flag = 0;
     __tp->new_tile_keys = 0;
 
@@ -2230,9 +2333,10 @@ parsec_dtd_create_task_classv(const char *name,
             }
             flow_count++;
         } else {
-            total_size_of_param += params[i].size;
+            total_size_of_param = parsec_dtd_value_slot_start(total_size_of_param) + params[i].size;
         }
     }
+    total_size_of_param = parsec_dtd_value_slot_start(total_size_of_param);
     int action_mask_flow_bits = 0;
     while( (action_mask_flow_bits < (int)(sizeof(uint32_t) * CHAR_BIT)) &&
            (((uint32_t)1 << action_mask_flow_bits) < PARSEC_ACTION_RELEASE_LOCAL_DEPS) ) {
@@ -2965,11 +3069,13 @@ parsec_dtd_set_params_of_task(parsec_dtd_task_t *this_task, parsec_dtd_tile_t *t
     } else if((tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_REF ) {
         assert(NULL != tile);
         assert(0 < arg_size);
+        *current_val = parsec_dtd_value_slot_cursor(*current_val);
         current_param->pointer_to_tile = (void *)tile;
         *current_val = ((char *)*current_val) + arg_size;
     } else if((tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_SCRATCH ) {
         assert(0 < arg_size);
         assert(parsec_dtd_task_is_local(this_task));
+        *current_val = parsec_dtd_value_slot_cursor(*current_val);
         if( NULL == tile ) {
             current_param->pointer_to_tile = *current_val;
         } else {
@@ -2983,6 +3089,7 @@ parsec_dtd_set_params_of_task(parsec_dtd_task_t *this_task, parsec_dtd_tile_t *t
          */
         assert(0 != arg_size);
         assert(parsec_dtd_task_is_local(this_task));
+        *current_val = parsec_dtd_value_slot_cursor(*current_val);
         memcpy(*current_val, (void *)tile, arg_size);
         current_param->pointer_to_tile = *current_val;
         *current_val = ((char *)*current_val) + arg_size;
@@ -3023,23 +3130,64 @@ parsec_dtd_schedule_task_if_ready(int satisfied_flow, parsec_dtd_task_t *this_ta
     return 0;
 }
 
+/*
+ * The insertion count of es for the window of dtd_tp, or NULL if es is not
+ * one of the execution streams of the taskpool's context (a thread without
+ * one, the communication thread, or a stream of another context).
+ */
+static inline parsec_dtd_stream_window_t *
+parsec_dtd_stream_window(parsec_dtd_taskpool_t *dtd_tp, parsec_execution_stream_t *es)
+{
+    parsec_vp_t *vp;
+
+    if( NULL == es || NULL == dtd_tp->stream_windows ) return NULL;
+    vp = es->virtual_process;
+    if( NULL == vp || vp->parsec_context != dtd_tp->super.context ||
+        vp->vp_id < 0 || vp->vp_id >= dtd_tp->stream_windows_nb_vp ||
+        es->th_id < 0 || es->th_id >= vp->nb_cores || es->th_id >= dtd_tp->stream_windows_stride ||
+        vp->execution_streams[es->th_id] != es )
+        return NULL;
+    return &dtd_tp->stream_windows[vp->vp_id * dtd_tp->stream_windows_stride + es->th_id];
+}
+
+/*
+ * Count a local insertion and say whether the inserting thread should stop
+ * inserting and help execute tasks (parsec_execute_and_come_back()).
+ *
+ * The window starts at one task and doubles at each check until it reaches
+ * parsec_dtd_window_size; from then on every check asks the inserting thread
+ * to help. Each execution stream counts its own insertions into a taskpool,
+ * whatever it inserts into other taskpools in between, and checks the window
+ * of that taskpool when its count is a multiple of task_window_size. Its count
+ * lives in the taskpool, one cache line per stream, so that streams inserting
+ * into the same taskpool (tasks inserting tasks) do not all write one shared
+ * counter. A thread that is not a stream of the taskpool's context counts in
+ * the taskpool, with an atomic increment. With one inserting thread the checks
+ * come at the same insertions as with the per taskpool count this replaces:
+ * 1, 2, 4, ... until the window is full, then once per window. The window is
+ * always a power of two, so a count that wraps around moves no check.
+ *
+ * task_window_size only changes by the compare-and-swap below. A thread that
+ * read an older value only checks early or late once; one that loses the
+ * race does not double the window, which the next check does.
+ */
 int
 parsec_dtd_record_local_task_inserted(parsec_dtd_taskpool_t *dtd_tp)
 {
-    int should_block = 0;
+    parsec_dtd_stream_window_t *sw = parsec_dtd_stream_window(dtd_tp, parsec_my_execution_stream());
+    int32_t w = parsec_atomic_load_int32(&dtd_tp->task_window_size);
 
-    parsec_atomic_lock(&dtd_tp->task_window_lock);
-    dtd_tp->local_task_inserted++;
-    if((dtd_tp->local_task_inserted % dtd_tp->task_window_size) == 0 ) {
-        if( dtd_tp->task_window_size < parsec_dtd_window_size ) {
-            dtd_tp->task_window_size *= 2;
-        } else {
-            should_block = 1;
-        }
+    if( NULL != sw ) {
+        if( 0 != (++sw->inserted % (uint32_t)w) ) return 0;
+    } else {
+        uint32_t n = (uint32_t)parsec_atomic_fetch_inc_int32(&dtd_tp->local_task_inserted) + 1;
+        if( 0 != (n % (uint32_t)w) ) return 0;
     }
-    parsec_atomic_unlock(&dtd_tp->task_window_lock);
-
-    return should_block;
+    if( w < parsec_dtd_window_size ) {
+        parsec_atomic_cas_int32(&dtd_tp->task_window_size, w, 2 * w);
+        return 0;
+    }
+    return 1;
 }
 
 /* **************************************************************************** */

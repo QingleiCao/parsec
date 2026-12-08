@@ -72,6 +72,11 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_executable(C cuda_arch_probe SOURCES arch_probe_main.c arch_probe_kernel.cu)
     target_include_directories(cuda_arch_probe PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   endif(CMAKE_CUDA_COMPILER)
+  # A CUDA body that fails must stop the run with parsec_fatal()'s message
+  parsec_addtest_executable(C gpu_body_error)
+  target_include_directories(gpu_body_error PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_body_error PRIVATE "gpu_body_error.jdf")
+
   # Testing for communications to and from GPU
   parsec_addtest_executable(C cuda_rtt SOURCES rtt_main.c)
   target_include_directories(cuda_rtt PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
@@ -88,6 +93,15 @@ if(PARSEC_HAVE_HIP)
     list(APPEND PINGPONG_GPU_KERNEL_SOURCES ping_kernel.hip.c)
   endif(CMAKE_HIP_COMPILER)
 endif(PARSEC_HAVE_HIP)
+
+if(PARSEC_HAVE_CUDA OR PARSEC_HAVE_HIP)
+  # Testing device statistics reported over application-chosen intervals
+  include(ParsecCompilePTG)
+  parsec_addtest_executable(C device_statistics)
+  target_include_directories(device_statistics PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(device_statistics PRIVATE "device_statistics.jdf")
+  target_link_libraries(device_statistics PRIVATE tests_runtime_common)
+endif()
 
 # Build a single pingpong pair and add the kernels for every enabled GPU
 # backend, so CUDA+HIP builds do not define the same test targets twice.

@@ -36,6 +36,10 @@ struct parsec_data_s {
     int8_t                     preferred_device; /* Hint set from the MEMADVICE device API to define on
                                                   * which device this data should be modified RW when there
                                                   * are multiple choices. -1 means no preference. */
+    uint8_t                    auto_sized;       /* Received with [type = AUTO]: span is what arrived, and each
+                                                  * copy holds span / extent elements of its datatype. On the
+                                                  * data, as its copies come and go (GPU copies, a rebuilt host
+                                                  * copy). */
     int32_t                    nb_copies;        /* How many valid copies are attached to this data */
     parsec_data_key_t          key;
     struct parsec_data_collection_s*     dc;
@@ -116,9 +120,12 @@ static inline int parsec_data_copy_is_placeholder(const parsec_data_copy_t *copy
 }
 
 int parsec_data_release_self_contained_data(parsec_data_t* data);
-/** Same, for callers that hold EXTRA_REFS references on DATA beyond the ones
- *  held by its own copies. Those references are discounted when deciding
- *  whether the data is only reachable through its own copies. */
+/** Same, for callers that already hold EXTRA_REFS (at least one) references on
+ *  DATA beyond the ones held by its own copies. Those references keep DATA
+ *  alive for the duration of the call, are discounted when deciding whether
+ *  the data is only reachable through its own copies, and the call gives them
+ *  back: the caller must not touch DATA afterwards. The plain variant above
+ *  takes the reference it needs itself. */
 int parsec_data_release_self_contained_data_ext(parsec_data_t* data, int32_t extra_refs);
 void parsec_data_protect_cpu_mirror(parsec_data_t* data);
 /**
@@ -170,7 +177,8 @@ static inline void __parsec_data_copy_release(parsec_data_copy_t** copy)
     /* Hold the original across the release of our copy. Dropping our reference
      * hands the copy to whoever still owns one, and destroying the last copy
      * destroys the original too, so neither may be dereferenced afterwards.
-     * This reference is discounted by the _ext variant below.
+     * This reference is what the _ext variant below relies on, discounts, and
+     * gives back.
      */
     if( NULL != original ) PARSEC_OBJ_RETAIN(original);
     PARSEC_OBJ_RELEASE(*copy);
@@ -178,12 +186,10 @@ static inline void __parsec_data_copy_release(parsec_data_copy_t** copy)
         if( parsec_data_release_self_contained_data_ext(original, 1) && releasing_protected_cpu_mirror ) {
             *copy = NULL;
         }
-        PARSEC_OBJ_RELEASE(original);
         return;
     }
     if( NULL != original ) {
         parsec_data_release_self_contained_data_ext(original, 1);
-        PARSEC_OBJ_RELEASE(original);
     }
 }
 #define PARSEC_DATA_COPY_RELEASE(COPY) \
