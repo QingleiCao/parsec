@@ -161,6 +161,11 @@ if(PARSEC_HAVE_CUDA)
   # A GPU writer waits for the message that still reads what the previous one wrote
   parsec_addtest_executable(C dtd_gpu_remote_reader SOURCES dtd_gpu_remote_reader.c)
   target_link_libraries(dtd_gpu_remote_reader PRIVATE tests_common tests_runtime_common CUDA::cudart)
+
+  # A task that could have run on a GPU reads on the host what a GPU task wrote
+  include(ParsecCompilePTG)
+  parsec_addtest_executable(C host_read_writeback)
+  target_ptg_sources(host_read_writeback PRIVATE "host_read_writeback.jdf")
 endif(PARSEC_HAVE_CUDA)
 
 parsec_addtest_executable(C zonemalloc SOURCES zonemalloc.c)

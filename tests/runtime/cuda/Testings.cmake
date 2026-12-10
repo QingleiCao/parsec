@@ -147,6 +147,12 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_cmd(runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_remote_reader -- --mca device_cuda_enabled 1 --mca device_cuda_memory_use 10 --mca runtime_comm_use_device_types ^gpu)
     set_tests_properties(runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
+  if(TARGET host_read_writeback)
+    # The value is written back to the host for a reader whose GPU body declines,
+    # one with a flow it only writes before its input, and one without.
+    parsec_addtest_cmd(runtime/cuda/host_read_writeback:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/host_read_writeback --mca device_cuda_enabled 1)
+    set_tests_properties(runtime/cuda/host_read_writeback:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
   if(MPI_C_FOUND AND TARGET ptg_pingpong)
     # Eviction with remote dependencies: the comm thread reads copies the
     # device may be reclaiming, and a forwarded output is read by both the

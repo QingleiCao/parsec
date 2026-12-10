@@ -181,10 +181,11 @@ int __parsec_execute( parsec_execution_stream_t* es,
     int waiting_for_writeback = 0;
     for( int i = 0; i < task->task_class->nb_flows; i++ ) {
         if( NULL == task->task_class->in[i] ) continue;
-        if( NULL == task->data[i].data_in ) continue;
+        const int f = task->task_class->in[i]->flow_index;  /* data[] is indexed by flow, see below */
+        if( NULL == task->data[f].data_in ) continue;
         if( PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) )  continue;
-        if( parsec_device_copy_needs_writeback(task->selected_device, task->data[i].data_in) ) {
-            int rc_writeback = parsec_device_request_writeback(es, task->data[i].data_in, task, i);
+        if( parsec_device_copy_needs_writeback(task->selected_device, task->data[f].data_in) ) {
+            int rc_writeback = parsec_device_request_writeback(es, task->data[f].data_in, task, f);
             /* A value that cannot be brought back is reported below, where the
              * flow it belongs to is known. */
             if( PARSEC_ERR_NOT_SUPPORTED == rc_writeback ) continue;
