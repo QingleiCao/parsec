@@ -3718,7 +3718,11 @@ parsec_device_send_transfercomplete_cmd_to_device(parsec_data_copy_t *copy,
     gpu_task->priority = INT32_MAX;
     gpu_task->nb_flows = 1;
     gpu_task->flow_info[0].flow = &parsec_device_d2d_complete_flow;
-    gpu_task->flow_info[0].flow_span = copy->original->span;
+    /* The sender holds a reader of the copy, and parsec_data_release_copies()
+     * does not detach a copy on an accelerator that is read, so the copy is
+     * still attached to its data. A copy that never was has no span to report. */
+    parsec_data_t *original = copy->original;
+    gpu_task->flow_info[0].flow_span = (NULL != original) ? original->span : 0;
     gpu_task->flow_info[0].source = NULL;
     gpu_task->stage_in  = parsec_default_gpu_stage_in;
     gpu_task->stage_out = parsec_default_gpu_stage_out;
@@ -6073,6 +6077,22 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     if( PARSEC_SUCCESS != rc ) {
         return PARSEC_HOOK_RETURN_ERROR;
     }
+    /* The manager completes tasks without going back to its scheduling loop,
+     * possibly for as long as the device has work: it must not hold task-count
+     * decrements meanwhile (see scheduling.h). What it holds can only belong to
+     * the taskpool of the task in hand, which that live task keeps from ending,
+     * so publishing here runs no completion callback.
+     *
+     * The task in hand is always a task of a DSL: the DSL hooks are the only
+     * callers. The commands the device queues for itself (prefetch, D2D
+     * transfer complete, release of a copy) never enter here, go straight to
+     * the pending queue, and are not counted by the termination detector, as
+     * they hold data copies and not a taskpool. The manager completes none of
+     * them through __parsec_complete_execution(), so none makes a decrement. */
+    assert( NULL == es->nb_tasks_deferred_tp ||
+            (NULL != gpu_task && NULL != gpu_task->ec &&
+             gpu_task->ec->taskpool == es->nb_tasks_deferred_tp) );
+    parsec_taskpool_nb_tasks_stop_deferring(es);
 
     PARSEC_DEBUG_VERBOSE(5, parsec_gpu_output_stream, "GPU[%d:%s]: Entering GPU management",
                          gpu_device->super.device_index, gpu_device->super.name);
@@ -6349,6 +6369,9 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
         } else {
             parsec_device_kernel_epilog( gpu_device, iter );
             __parsec_complete_execution( es, iter->ec );
+            /* A completion callback may have run a nested scheduling loop,
+             * which lets the stream hold decrements again. */
+            parsec_taskpool_nb_tasks_stop_deferring(es);
             /* Completing a GPU task can reserve one newly enabled successor in this
              * manager's private next_task slot. The manager does not return to normal
              * task selection while GPU work remains, so make that successor stealable.
