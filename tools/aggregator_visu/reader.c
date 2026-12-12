@@ -27,7 +27,11 @@ typedef struct namespace_s       namespace_t;
 typedef struct category_s        category_t;
 typedef struct profiling_shmem_s profiling_shmem_t;
 
-const int PAGE_SIZE = 4096;
+/* The unit of the shared memory region, as DICT_PAGE_SIZE in
+ * parsec/dictionary.h. It is not the page size of the system, and is not
+ * named PAGE_SIZE, which <limits.h> of some C libraries (musl) defines as
+ * a macro. */
+#define DICT_PAGE_SIZE 4096
 
 /* UTF8 encoding is of variable size. However, it accepts ASCII,
  * and only ASCII, on one byte per char, so if the buffer size is
@@ -169,19 +173,19 @@ static void pretty_print_category(category_t *category, char *buffer)
 static void pretty_print(profiling_shmem_t *shmem)
 {
     fprintf(stdout, "Node %d/%d {\n", shmem->prank, shmem->psize);
-    pretty_print_category(shmem->per_nd, (char*)shmem->buffer+(shmem->nb_xml_pages*PAGE_SIZE));
+    pretty_print_category(shmem->per_nd, (char*)shmem->buffer+(shmem->nb_xml_pages*DICT_PAGE_SIZE));
 
     int vp;
     for (vp = 0; vp < shmem->nb_vp; ++vp) {
         fprintf(stdout, "  VP %d {\n", vp);
-        pretty_print_category(shmem->per_vp, (char*)shmem->buffer+(shmem->first_vp+vp)*PAGE_SIZE);
+        pretty_print_category(shmem->per_vp, (char*)shmem->buffer+(shmem->first_vp+vp)*DICT_PAGE_SIZE);
         fprintf(stdout, "  }\n");
     }
 
     int eu;
     for (eu = 0; eu < shmem->nb_eu; ++eu) {
         fprintf(stdout, "  EU %d {\n", eu);
-        pretty_print_category(shmem->per_eu, (char*)shmem->buffer+(shmem->first_eu+eu)*PAGE_SIZE);
+        pretty_print_category(shmem->per_eu, (char*)shmem->buffer+(shmem->first_eu+eu)*DICT_PAGE_SIZE);
         fprintf(stdout, "  }\n");
     }
     fprintf(stdout, "}\n");
@@ -287,7 +291,7 @@ main(int argc, char *argv[])
         shm_fd = shm_open("parsec_shmem", O_RDONLY, 0666);
 
     void *ptr;
-    if (MAP_FAILED == (ptr = mmap(0, PAGE_SIZE, PROT_READ, MAP_SHARED, shm_fd, 0))) {
+    if (MAP_FAILED == (ptr = mmap(0, DICT_PAGE_SIZE, PROT_READ, MAP_SHARED, shm_fd, 0))) {
         fprintf(stderr, "Map 1 PAGE failed\n");
         return -1;
     }
@@ -299,8 +303,8 @@ main(int argc, char *argv[])
     shmem->shm_fd = shm_fd;
     shmem->nb_pages = *((int*)ptr);
 
-    munmap(ptr, PAGE_SIZE);
-    if (MAP_FAILED == (ptr = mmap(0, shmem->nb_pages*PAGE_SIZE, PROT_READ, MAP_SHARED, shm_fd, 0))) {
+    munmap(ptr, DICT_PAGE_SIZE);
+    if (MAP_FAILED == (ptr = mmap(0, shmem->nb_pages*DICT_PAGE_SIZE, PROT_READ, MAP_SHARED, shm_fd, 0))) {
         fprintf(stderr, "Map %d PAGES failed\n", shmem->nb_pages);
         return -1;
     }
@@ -308,7 +312,7 @@ main(int argc, char *argv[])
     shmem->buffer = ptr;
     shmem->header = ptr;
     shmem->header += 3*sizeof(int);
-    shmem->nb_xml_pages = 1+(strlen(shmem->header)-1)/PAGE_SIZE;
+    shmem->nb_xml_pages = 1+(strlen(shmem->header)-1)/DICT_PAGE_SIZE;
     shmem->running = ((int*)shmem->buffer)[1];
     shmem->version = ((int*)shmem->buffer)[2];
 

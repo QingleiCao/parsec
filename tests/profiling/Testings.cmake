@@ -45,7 +45,8 @@ if(PARSEC_PROF_TRACE_SCOREP AND TARGET parsec-ptgpp)
 endif(PARSEC_PROF_TRACE_SCOREP AND TARGET parsec-ptgpp)
 
 find_package (Python COMPONENTS Interpreter)
-if(Python_FOUND AND PARSEC_PYTHON_TOOLS AND PARSEC_PROF_TRACE AND MPI_C_FOUND)
+# bw_test and async are written in JDF: built only with parsec-ptgpp
+if(Python_FOUND AND PARSEC_PYTHON_TOOLS AND PARSEC_PROF_TRACE AND MPI_C_FOUND AND TARGET parsec-ptgpp)
   # BW test
   parsec_addtest_cmd(profiling/bw_generate_prof:mp ${MPI_TEST_CMD_LIST} 2 apps/pingpong/bw_test -n 10 -f 10 -l 2097152 -u 2097152 -- --mca profile_filename bw  --mca mca_pins task_profiler)
   set_property(TEST profiling/bw_generate_prof:mp PROPERTY FIXTURES_SETUP bw_prof_files)
@@ -102,4 +103,4 @@ if(Python_FOUND AND PARSEC_PYTHON_TOOLS AND PARSEC_PROF_TRACE AND MPI_C_FOUND)
     parsec_addtest_cmd(profiling/bwd_cleanup_files ${SHM_TEST_CMD_LIST} rm -f bwd-0.prof bwd-1.prof bwd.h5 bwd-0.dot bwd-1.dot)
     set_property(TEST profiling/bwd_cleanup_files PROPERTY FIXTURES_CLEANUP bwd_prof_and_dot_files;bwd_prof_and_dot_h5_files)
   endif(PARSEC_PROF_GRAPHER)
-endif(Python_FOUND AND PARSEC_PYTHON_TOOLS AND PARSEC_PROF_TRACE AND MPI_C_FOUND)
+endif(Python_FOUND AND PARSEC_PYTHON_TOOLS AND PARSEC_PROF_TRACE AND MPI_C_FOUND AND TARGET parsec-ptgpp)

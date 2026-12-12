@@ -33,7 +33,9 @@
 #include <otf2/OTF2_Pthread_Locks.h>
 
 #include <mpi.h>
-static MPI_Comm parsec_otf2_profiling_comm = MPI_COMM_NULL;
+/* Duplicated by otf2_init when MPI is up (parsec_profiling_mpi_on). Not
+ * initialized here: MPI_COMM_NULL is not a constant expression in every MPI. */
+static MPI_Comm parsec_otf2_profiling_comm;
 static int parsec_profiling_mpi_on = 0;
 /* Communicator requested by parsec_profiling_otf2_set_comm, duplicated by otf2_init */
 static MPI_Comm parsec_otf2_user_comm;
