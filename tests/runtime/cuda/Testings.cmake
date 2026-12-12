@@ -12,6 +12,11 @@ if(PARSEC_HAVE_CUDA)
   # Self-checking: the result is the exit code, so do not add a PASS_REGULAR_EXPRESSION.
   # -b selects the backend, which matters when HIP is compiled in as well.
   parsec_addtest_cmd(runtime/cuda/device_statistics:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/device_statistics -b cuda)
+  if(TARGET reallocate_tile_example)
+    # A CUDA body doubles its tile, on the device and on the host, and the
+    # value written on the device comes back at the new size.
+    parsec_addtest_cmd(runtime/cuda/reallocate_tile_example:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/reallocate_tile_example --mca device_cuda_enabled 1 --mca device_show_statistics 1)
+  endif()
   if(TARGET nvlink)
     parsec_addtest_cmd(runtime/cuda/nvlink:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/nvlink --mca device_cuda_enabled 2 --mca device_show_statistics 1)
   endif()
