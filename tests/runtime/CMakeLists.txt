@@ -18,3 +18,7 @@ parsec_addtest_executable(C arena_classes SOURCES arena_classes.c)
 target_link_libraries(arena_classes PRIVATE tests_runtime_common)
 parsec_addtest_executable(C data_copy_release_race SOURCES data_copy_release_race.c)
 target_link_libraries(data_copy_release_race PRIVATE tests_runtime_common)
+
+parsec_addtest_executable(C host_inputs)
+target_link_libraries(host_inputs PRIVATE tests_runtime_common)
+target_ptg_sources(host_inputs PRIVATE "host_inputs.jdf")
