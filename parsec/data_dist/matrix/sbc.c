@@ -41,18 +41,13 @@
 #define UINT_MAX (~0UL)
 #endif
 
+/* The owner of the tiles of tile column n whose tile row is a modulo r */
 static uint32_t
-parsec_matrix_sbc_rank_of_global(const parsec_matrix_sbc_t *dc, int m, int n)
+parsec_matrix_sbc_owner(const parsec_matrix_sbc_t *dc, int a, int n)
 {
     int r = dc->r;
-    int a, b, min, max;
+    int b, min, max;
 
-    if( ((dc->uplo == PARSEC_MATRIX_LOWER) && (m < n)) ||
-        ((dc->uplo == PARSEC_MATRIX_UPPER) && (n < m)) ) {
-        return UINT_MAX;
-    }
-
-    a = m % r;
     b = n % r;
 
     /*
@@ -137,70 +132,91 @@ parsec_matrix_sbc_rank_of_global(const parsec_matrix_sbc_t *dc, int m, int n)
     return (uint32_t)((max * (max - 1)) / 2 + min);
 }
 
+static uint32_t
+parsec_matrix_sbc_rank_of_global(const parsec_matrix_sbc_t *dc, int m, int n)
+{
+    if( ((dc->uplo == PARSEC_MATRIX_LOWER) && (m < n)) ||
+        ((dc->uplo == PARSEC_MATRIX_UPPER) && (n < m)) ) {
+        return UINT_MAX;
+    }
+    return parsec_matrix_sbc_owner(dc, m % dc->r, n);
+}
+
+/* The rows x of [first, last] with x % r == c */
+static int64_t
+parsec_matrix_sbc_rows_congruent(int c, int r, int first, int last)
+{
+    int64_t upto_last, upto_before;
+
+    if( last < first ) {
+        return 0;
+    }
+    upto_last   = (last >= c) ? (int64_t)(last - c) / r + 1 : 0;
+    upto_before = (first - 1 >= c) ? (int64_t)(first - 1 - c) / r + 1 : 0;
+    return upto_last - upto_before;
+}
+
+/* The tiles of tile rows first .. last of tile column col that this process
+ * holds: the owner depends only on the tile row modulo r */
+static int64_t
+parsec_matrix_sbc_local_rows(const parsec_matrix_sbc_t *dc, int col, int first, int last)
+{
+    int64_t count = 0;
+
+    for( int c = 0; c < dc->r; c++ ) {
+        if( parsec_matrix_sbc_owner(dc, c, col) == dc->super.super.myrank ) {
+            count += parsec_matrix_sbc_rows_congruent(c, dc->r, first, last);
+        }
+    }
+    return count;
+}
+
+/* The tile rows of the stored triangle in tile column col (none when
+ * first > last) */
+static void
+parsec_matrix_sbc_column_rows(const parsec_matrix_sbc_t *dc, int col, int *first, int *last)
+{
+    *first = (dc->uplo == PARSEC_MATRIX_UPPER) ? 0 : col;
+    *last  = (dc->uplo == PARSEC_MATRIX_UPPER) ? col : dc->super.lmt - 1;
+    if( *last >= dc->super.lmt ) {
+        *last = dc->super.lmt - 1;
+    }
+}
+
+/* Local memory is packed in triangular column-major order over the full
+ * tiled matrix: the tiles of the columns before n (col_offset, counted at
+ * init), then those of column n above row m. */
 static int
 parsec_matrix_sbc_coordinates_to_position(const parsec_matrix_sbc_t *dc, int m, int n)
 {
-    int col, row;
-    int position = 0;
+    int first, last;
 
     assert(((dc->uplo == PARSEC_MATRIX_LOWER) && (m >= n)) ||
            ((dc->uplo == PARSEC_MATRIX_UPPER) && (n >= m)));
     assert((int)dc->super.super.myrank == (int)parsec_matrix_sbc_rank_of_global(dc, m, n));
 
-    /* The rank pattern is intentionally irregular on the diagonal, so keep the
-     * first implementation simple: local memory is packed in triangular
-     * column-major order over the full tiled matrix.
-     */
-    for(col = 0; col < dc->super.lnt; col++) {
-        int first_row = (dc->uplo == PARSEC_MATRIX_UPPER) ? 0 : col;
-        int last_row  = (dc->uplo == PARSEC_MATRIX_UPPER) ? col : dc->super.lmt - 1;
-
-        if( first_row >= dc->super.lmt ) {
-            continue;
-        }
-        if( last_row >= dc->super.lmt ) {
-            last_row = dc->super.lmt - 1;
-        }
-
-        for(row = first_row; row <= last_row; row++) {
-            if( (row == m) && (col == n) ) {
-                return position;
-            }
-            if( (int)parsec_matrix_sbc_rank_of_global(dc, row, col) == (int)dc->super.super.myrank ) {
-                position++;
-            }
-        }
-    }
-
-    assert(0);
-    return -1;
+    parsec_matrix_sbc_column_rows(dc, n, &first, &last);
+    return (int)(dc->col_offset[n] + parsec_matrix_sbc_local_rows(dc, n, first, m - 1));
 }
 
+/* Counts the local tiles column by column, and keeps the count before each
+ * column in col_offset */
 static int
-parsec_matrix_sbc_count_local_tiles(const parsec_matrix_sbc_t *dc)
+parsec_matrix_sbc_count_local_tiles(parsec_matrix_sbc_t *dc, int64_t *count)
 {
-    int col, row;
-    int total = 0;
+    int col, first, last;
 
-    for(col = 0; col < dc->super.lnt; col++) {
-        int first_row = (dc->uplo == PARSEC_MATRIX_UPPER) ? 0 : col;
-        int last_row  = (dc->uplo == PARSEC_MATRIX_UPPER) ? col : dc->super.lmt - 1;
-
-        if( first_row >= dc->super.lmt ) {
-            continue;
-        }
-        if( last_row >= dc->super.lmt ) {
-            last_row = dc->super.lmt - 1;
-        }
-
-        for(row = first_row; row <= last_row; row++) {
-            if( (int)parsec_matrix_sbc_rank_of_global(dc, row, col) == (int)dc->super.super.myrank ) {
-                total++;
-            }
-        }
+    dc->col_offset = (int64_t*)malloc(((size_t)dc->super.lnt + 1) * sizeof(int64_t));
+    if( NULL == dc->col_offset ) {
+        return PARSEC_ERR_OUT_OF_RESOURCE;
     }
-
-    return total;
+    dc->col_offset[0] = 0;
+    for(col = 0; col < dc->super.lnt; col++) {
+        parsec_matrix_sbc_column_rows(dc, col, &first, &last);
+        dc->col_offset[col + 1] = dc->col_offset[col] + parsec_matrix_sbc_local_rows(dc, col, first, last);
+    }
+    *count = dc->col_offset[dc->super.lnt];
+    return PARSEC_SUCCESS;
 }
 
 static int parsec_matrix_sbc_memory_register(parsec_data_collection_t* desc, parsec_device_module_t* device)
@@ -345,6 +361,7 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
 {
     int64_t extended_nodes;
     int64_t basic_nodes;
+    int64_t nb_local_tiles;
     parsec_data_collection_t *o = &(dc->super.super);
 
     if( r < 2 ) {
@@ -387,6 +404,7 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
                              mb, nb, lm, ln, i, j, m, n);
 
     dc->mat = NULL;
+    dc->col_offset = NULL;
     dc->uplo = uplo;
     dc->r = (uint16_t)r;
 
@@ -400,8 +418,20 @@ int parsec_matrix_sbc_init( parsec_matrix_sbc_t * dc,
     o->register_memory   = parsec_matrix_sbc_memory_register;
     o->unregister_memory = parsec_matrix_sbc_memory_unregister;
 
-    dc->super.nb_local_tiles = parsec_matrix_sbc_count_local_tiles(dc);
+    if( PARSEC_SUCCESS != parsec_matrix_sbc_count_local_tiles(dc, &nb_local_tiles) ) {
+        parsec_warning("SBC Distribution:\tcannot allocate the offsets of %d tile columns",
+                       dc->super.lnt);
+        parsec_tiled_matrix_destroy(&dc->super);  /* undoes parsec_tiled_matrix_init */
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
+    dc->super.nb_local_tiles = (int)nb_local_tiles;
     dc->super.data_map = (parsec_data_t**)calloc(dc->super.nb_local_tiles, sizeof(parsec_data_t*));
+    if( (NULL == dc->super.data_map) && (dc->super.nb_local_tiles > 0) ) {
+        parsec_warning("SBC Distribution:\tcannot allocate the map of %d local tiles",
+                       dc->super.nb_local_tiles);
+        parsec_tiled_matrix_destroy(&dc->super);  /* also frees col_offset */
+        return PARSEC_ERR_OUT_OF_RESOURCE;
+    }
     dc->super.slm = dc->super.llm = dc->super.lm;
     dc->super.sln = dc->super.lln = dc->super.ln;
 
