@@ -46,6 +46,13 @@ set_tests_properties(api/taskpool_config:warnkey PROPERTIES
 set_tests_properties(api/taskpool_config:warnvalue PROPERTIES
   PASS_REGULAR_EXPRESSION "value `wide` of the key `dtd_window_size` of the configuration of taskpool [^ ]+ is not valid for this MCA parameter"
   FAIL_REGULAR_EXPRESSION "check failed|not a registered MCA parameter")
+parsec_addtest_cmd(api/reinit ${SHM_TEST_CMD_LIST} api/reinit)
+if( PARSEC_PROF_TRACE )
+  # Every round writes a profile file: the next context must start its file from the first byte.
+  parsec_addtest_cmd(api/reinit:prof ${SHM_TEST_CMD_LIST} api/reinit)
+  set_property(TEST api/reinit:prof APPEND PROPERTY ENVIRONMENT
+               "PARSEC_MCA_profile_filename=${CMAKE_CURRENT_BINARY_DIR}/reinit_prof")
+endif( PARSEC_PROF_TRACE )
 parsec_addtest_cmd(api/touch  ${SHM_TEST_CMD_LIST} api/touch_ex -v=5)
 parsec_addtest_cmd(api/touch:inline  ${SHM_TEST_CMD_LIST} api/touch_ex_inline -v=5)
 
@@ -70,6 +77,7 @@ parsec_addtest_cmd(api/arena_datatype ${SHM_TEST_CMD_LIST} api/arena_datatype)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(api/init_fini:mp ${MPI_TEST_CMD_LIST} 4 api/init_fini)
+  parsec_addtest_cmd(api/reinit:mp ${MPI_TEST_CMD_LIST} 4 api/reinit)
   parsec_addtest_cmd(api/compose:mp ${MPI_TEST_CMD_LIST} 4 api/compose)
   parsec_addtest_cmd(api/operator:mp ${MPI_TEST_CMD_LIST} 4 api/operator)
   # The context runs on the communicator of its configuration, which is not MPI_COMM_WORLD
