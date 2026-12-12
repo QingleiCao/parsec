@@ -340,6 +340,8 @@ struct parsec_dtd_task_class_s {
     int8_t                     dep_in_index;
     int8_t                     count_of_params;
     int                        ref_count;
+    int                        mempools_ready; /**< set once both mempools and the task layout are
+                                                *   complete, see parsec_dtd_task_class_has_mempools() */
     parsec_dtd_param_t        *params;
     parsec_hook_t             *cpu_func_ptr;
     parsec_advance_task_function_t gpu_func_ptr;
