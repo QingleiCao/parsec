@@ -264,6 +264,17 @@ parsec_dtd_insert_flush_task(parsec_taskpool_t *tp, parsec_dtd_tile_t *tile, int
     this_task->super.chore_mask = 1; /* data flush task class has only one incarnation */
     int flow_index = 0;
     parsec_dtd_set_params_of_task(this_task, tile, PARSEC_INOUT, &flow_index, NULL, NULL, PASSED_BY_REF);
+    if( parsec_dtd_task_is_local(this_task) ) {
+        /* Describe the parameter of the task, as the insertion of any other
+         * local task does: parsec_dtd_task_snprintf() reads it, on every task
+         * that a Debug build schedules, and the mempool hands the task out
+         * with whatever its previous user left there. A remote task has no
+         * room for parameters and is never scheduled here. */
+        parsec_dtd_task_param_t *param = GET_HEAD_OF_PARAM_LIST(this_task);
+        param->arg_size        = PASSED_BY_REF;
+        param->op_type         = (parsec_dtd_op_t)PARSEC_INOUT;
+        param->pointer_to_tile = NULL;
+    }
 
     parsec_object_t *object = (parsec_object_t *)this_task;
     /* this task will vanish as we insert the next receive task */
