@@ -12,10 +12,51 @@
 #include "parsec/utils/debug.h"
 #include "tests/tests_runtime.h"
 #include "two_dim_band_test.h"
+#include "parsec/sys/atomic.h"
 #include <string.h>
+
+/* Counts the tiles map_operator visits */
+static int count_tile(struct parsec_execution_stream_s *es, const void *src, void *dst,
+                      void *op_data, ...)
+{
+    (void)es; (void)src; (void)dst;
+    parsec_atomic_fetch_inc_int32((int32_t*)op_data);
+    return 0;
+}
+
+/* map_operator runs one task per local tile, as nb_local_tiles counts them:
+ * a band collection must count its local tiles in the band and out of it */
+static int check_map_operator(parsec_context_t *parsec, parsec_tiled_matrix_t *A)
+{
+    parsec_data_collection_t *d = &A->super;
+    parsec_taskpool_t *tp;
+    int32_t visited = 0;
+    int m, n, expected = 0, rc;
+
+    for( n = 0; n < A->nt; n++ ) {
+        for( m = 0; m < A->mt; m++ ) {
+            if( d->rank_of(d, m, n) == d->myrank ) expected++;
+        }
+    }
+    tp = parsec_map_operator_New(A, NULL, count_tile, &visited);
+    rc = parsec_context_add_taskpool(parsec, tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+    parsec_taskpool_free(tp);
+    if( visited != expected ) {
+        fprintf(stderr, "rank %u: map_operator visited %d local tiles of the band collection, expected %d\\n",
+                d->myrank, (int)visited, expected);
+        return 1;
+    }
+    return 0;
+}
 
 int main(int argc, char *argv[])
 {
+    int nb_errors = 0;
     parsec_context_t* parsec;
     int rank, nodes, ch;
     int pargc = 0, i;
@@ -108,6 +149,7 @@ int main(int argc, char *argv[])
 
     /* Allocate memory and set value */
     parsec_two_dim_band_test(parsec, (parsec_tiled_matrix_t *)&dcY, full);
+    nb_errors += check_map_operator(parsec, (parsec_tiled_matrix_t *)&dcY);
 
     if( 0 == rank )
         printf("Y  Init \tSUPER: PxQ= %3d %-3d, KPxKQ=%3d %-3d, N= %7d, NB= %4d; BAND: PxQ= %3d %-3d KPxKQ=%3d %-3d, BAND_SIZE=%3d, M= %7d, N= %4d\n",
@@ -137,5 +179,5 @@ int main(int argc, char *argv[])
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
 
-    return 0;
+    return (0 == nb_errors) ? 0 : 1;
 }
