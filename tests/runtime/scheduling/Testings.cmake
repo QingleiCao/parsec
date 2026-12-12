@@ -14,6 +14,12 @@ foreach(_sched ${MCA_sched})
     parsec_addtest_cmd(runtime/scheduling:${_sched} ${_schedmicro_launcher} runtime/scheduling/schedmicro -t 10 -l 8 -n 512 -- --mca mca_sched ${_sched})
 endforeach()
 
+# By default a stream keeps one of the tasks it makes ready and runs it without
+# asking the scheduler. Here every task goes through the scheduler.
+foreach(_sched ${MCA_sched})
+    parsec_addtest_cmd(runtime/scheduling:nokeep:${_sched} ${_schedmicro_launcher} runtime/scheduling/schedmicro -t 10 -l 8 -n 512 -- --mca mca_sched ${_sched} --mca runtime_keep_highest_priority_task 0)
+endforeach()
+
 # Order in which llp hands back tasks of known priorities and distances, and
 # tasks another thread pushes into stream 0 while stream 0 merges
 if( "llp" IN_LIST MCA_sched )
