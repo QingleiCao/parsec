@@ -2928,14 +2928,29 @@ static parsec_hook_return_t parsec_dtd_gpu_task_submit(parsec_execution_stream_t
 #endif
 }
 
+/* The body of the host chore the device layer selected for the task. A class
+ * can have a CPU chore and a QPU chore, both run through
+ * parsec_dtd_cpu_task_submit() and each with a body of its own. */
+static inline parsec_hook_t *
+parsec_dtd_host_body(const parsec_dtd_task_class_t *dtd_tc, const parsec_task_t *this_task)
+{
+    int chore = this_task->selected_chore;
+
+    if( (chore >= 0) && (chore < PARSEC_DEV_MAX_NB_TYPE) && (NULL != dtd_tc->host_func_ptr[chore]) ) {
+        return dtd_tc->host_func_ptr[chore];
+    }
+    return dtd_tc->cpu_func_ptr;
+}
+
 static parsec_hook_return_t parsec_dtd_cpu_task_submit(parsec_execution_stream_t *es, parsec_task_t *this_task)
 {
     parsec_dtd_task_t *dtd_task = (parsec_dtd_task_t *)this_task;
     parsec_dtd_task_class_t *dtd_tc = (parsec_dtd_task_class_t*)this_task->task_class;
+    parsec_hook_t *body = parsec_dtd_host_body(dtd_tc, this_task);
 
     /* The fences of the ATOMIC_WRITE runs touch no data: no version bump, no ownership change */
     if( parsec_dtd_is_atomic_write_fence(dtd_tc) ) {
-        return dtd_tc->cpu_func_ptr(es, this_task);
+        return body(es, this_task);
     }
 
     for(int i = 0; i < dtd_tc->super.nb_flows; i++) {
@@ -2961,7 +2976,7 @@ static parsec_hook_return_t parsec_dtd_cpu_task_submit(parsec_execution_stream_t
             }
         }
     }
-    return dtd_tc->cpu_func_ptr(es, this_task);
+    return body(es, this_task);
 }
 
 static inline int
@@ -3059,7 +3074,14 @@ int parsec_dtd_task_class_add_chore(parsec_taskpool_t *tp,
         dtd_tc->gpu_func_ptr = (parsec_advance_task_function_t)function;
     }
     else {
-        dtd_tc->cpu_func_ptr = function;
+        /* A chore on the host, CPU or QPU: every one has the same wrapper,
+         * which runs the body of the chore the device layer selected. The
+         * body of the CPU chore is also the body of the class where one is
+         * needed without a selected chore (else the first host body). */
+        dtd_tc->host_func_ptr[i] = function;
+        if( (NULL == dtd_tc->cpu_func_ptr) || (PARSEC_DEV_CPU & device_type) ) {
+            dtd_tc->cpu_func_ptr = function;
+        }
         incarnations[i].hook = parsec_dtd_cpu_task_submit;
     }
     if (i + 1 < PARSEC_DEV_MAX_NB_TYPE) {

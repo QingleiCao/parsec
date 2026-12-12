@@ -4,6 +4,7 @@
 
 add_subdirectory(scheduling)
 add_Subdirectory(cuda)
+add_subdirectory(qpu)
 add_subdirectory(nb_tasks)
 
 if( MPI_C_FOUND )

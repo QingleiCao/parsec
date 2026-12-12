@@ -4,6 +4,7 @@
 
 include(runtime/scheduling/Testings.cmake)
 include(runtime/cuda/Testings.cmake)
+include(runtime/qpu/Testings.cmake)
 include(runtime/nb_tasks/Testings.cmake)
 
 if( MPI_C_FOUND )

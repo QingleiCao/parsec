@@ -91,8 +91,13 @@ function(parsec_addtest_cmd target)
   # prohibition: explicit MCA parameters on a device test intentionally replace
   # them before the runtime queries the device components.
   #
+  # The QPU layer follows the same policy, with one more guard: no test may
+  # reach a physical quantum device. A backend that drives one opens only
+  # when device_qpu_allow_hardware is set, and no test sets it (the test
+  # runtime/qpu/no_hardware_in_tests checks the definitions).
+  #
   set_tests_properties(${target} PROPERTIES ENVIRONMENT
-    "PARSEC_MCA_device_cuda_enabled=0;PARSEC_MCA_device_hip_enabled=0;PARSEC_MCA_device_level_zero_enabled=0;PARSEC_MCA_device_cuda_memory_use=10;PARSEC_MCA_device_hip_memory_use=10;PARSEC_MCA_device_level_zero_memory_use=10")
+    "PARSEC_MCA_device_cuda_enabled=0;PARSEC_MCA_device_hip_enabled=0;PARSEC_MCA_device_level_zero_enabled=0;PARSEC_MCA_device_cuda_memory_use=10;PARSEC_MCA_device_hip_memory_use=10;PARSEC_MCA_device_level_zero_memory_use=10;PARSEC_MCA_device_qpu_enabled=0;PARSEC_MCA_device_qpu_allow_hardware=0")
   # skip tests that fail because the device is not available */
   set_tests_properties(${target} PROPERTIES SKIP_RETURN_CODE 10) # 10 is -PARSEC_ERR_DEVICE, positive 7bit return codes are more portable
 endfunction(parsec_addtest_cmd)
@@ -125,3 +130,17 @@ endif(PARSEC_PROF_TRACE)
 
 # Define Testings
 include(Testings.cmake)
+
+# No test reaches a quantum device, whatever the environment it is started
+# from allows: device_qpu_allow_hardware is 0 in the environment of every
+# test, which wins over PARSEC_MCA_device_qpu_allow_hardware in the caller's
+# and over a file of MCA parameters. parsec_addtest_cmd sets it already; this
+# covers the tests registered without it. No test sets it otherwise on its
+# command line (runtime/qpu/no_hardware_in_tests), and every test carries it
+# (runtime/qpu/hardware_guard:environment).
+if(PARSEC_HAVE_QPU)
+  get_property(_parsec_all_tests DIRECTORY PROPERTY TESTS)
+  if(_parsec_all_tests)
+    set_property(TEST ${_parsec_all_tests} APPEND PROPERTY ENVIRONMENT "PARSEC_MCA_device_qpu_allow_hardware=0")
+  endif()
+endif(PARSEC_HAVE_QPU)

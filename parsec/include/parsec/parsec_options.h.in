@@ -148,6 +148,11 @@
 /* BODY of type DPCPP: needs Level Zero to drive the device, and a DPC++ compiler for the kernels */
 #cmakedefine PARSEC_HAVE_DEV_DPCPP_SUPPORT
 #cmakedefine PARSEC_HAVE_DEV_OPENCL_SUPPORT
+/* The device/qpu component is built, and bodies of type QPU are compiled in. */
+#cmakedefine PARSEC_HAVE_QPU
+#cmakedefine PARSEC_HAVE_DEV_QPU_SUPPORT
+/* The qrmi backend of the device/qpu component is built (PARSEC_QPU_WITH_QRMI). */
+#cmakedefine PARSEC_HAVE_QPU_QRMI
 
 #define PARSEC_INSTALL_PREFIX "@CMAKE_INSTALL_PREFIX@"
 /* Default PATH to look for the CUDA .so files */
