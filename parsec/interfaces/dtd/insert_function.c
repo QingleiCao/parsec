@@ -58,6 +58,7 @@
 #include "parsec/utils/colors.h"
 #include "parsec/mca/pins/pins.h"
 #include "parsec/utils/debug.h"
+#include "parsec/utils/mca_overlay.h"
 #include "parsec/data_distribution.h"
 #include "parsec/utils/backoff.h"
 
@@ -77,6 +78,7 @@ int parsec_dtd_window_size             = 8000;   /**< Default window size */
 int parsec_dtd_threshold_size          = 4000;   /**< Default threshold size of tasks for master thread to wait on */
 static int parsec_dtd_task_hash_table_size = 1<<16; /**< Default task hash table size */
 static int parsec_dtd_tile_hash_table_size = 1<<16; /**< Default tile hash table size */
+static void dtd_data_collection_init(parsec_data_collection_t *dc, int tile_hash_size);
 
 int parsec_dtd_dump_traversal_info = 60; /**< Level for printing traversal info */
 int insert_task_trace_keyin = -1;
@@ -185,9 +187,101 @@ parsec_dtd_release_deps(parsec_execution_stream_t *,
                         uint32_t, parsec_remote_deps_t *);
 
 
+static int
+parsec_dtd_release_deps_handing(parsec_execution_stream_t *,
+                                parsec_task_t *,
+                                uint32_t, parsec_remote_deps_t *,
+                                parsec_data_copy_t *);
+
 static parsec_hook_return_t
 complete_hook_of_dtd(parsec_execution_stream_t *,
                      parsec_task_t *);
+
+/** What a completed task does for the successors of a flow, done now for one inserted after it. */
+#define PARSEC_DTD_ACTIONS_OF_COMPLETED_PARENT  (PARSEC_ACTION_SEND_REMOTE_DEPS      | \
+                                                 PARSEC_ACTION_SEND_INIT_REMOTE_DEPS | \
+                                                 PARSEC_ACTION_RELEASE_REMOTE_DEPS   | \
+                                                 PARSEC_ACTION_COMPLETE_LOCAL_TASK   | \
+                                                 PARSEC_ACTION_RELEASE_LOCAL_DEPS)
+
+/**
+ * Activate the successors of a completed @p parent on @p flow_mask, handing
+ * them @p handed, or the data_out of the parent if NULL.
+ */
+static void
+parsec_dtd_activate_successor_of_completed(parsec_execution_stream_t *es,
+                                           parsec_dtd_task_t *parent,
+                                           uint32_t flow_mask,
+                                           parsec_data_copy_t *handed)
+{
+    parsec_dtd_release_deps_handing(es, (parsec_task_t *)parent,
+                                    flow_mask | PARSEC_DTD_ACTIONS_OF_COMPLETED_PARENT,
+                                    NULL, handed);
+}
+
+/** Whether a copy holds a value that can be read now: not emptied by its device, not being written into. */
+static inline int
+parsec_dtd_copy_is_readable(const parsec_data_copy_t *copy)
+{
+    return (NULL != copy) &&
+           (PARSEC_DATA_COHERENCY_INVALID != copy->coherency_state) &&
+           (PARSEC_DATA_STATUS_UNDER_TRANSFER != copy->data_transfer_status);
+}
+
+/**
+ * The copy that holds the latest version of the data of @p tile, with a
+ * reference taken for the caller.
+ *
+ * A successor inserted after its parent completed cannot be handed what the
+ * parent left behind (a device may have taken it back): the value is read from
+ * the data. Which copy does not matter here, only that it is the latest: the
+ * highest readable version, on the lowest device (the host, if it holds it).
+ * __parsec_execute() hands the task a closer copy once it has a device.
+ *
+ * Nobody else writes the data meanwhile: two tasks changing the same data
+ * concurrently are illegal, and the parent is the last writer.
+ *
+ * The reference protects the copy from the eviction in
+ * parsec_device_data_reserve_space(), which checks it under the lock of the
+ * data held here. Other detach sites need no check: no writer runs while the
+ * successor counts as a reader of the tile. The memory is not kept: a
+ * placeholder is refilled by its consumers, or replaced by the host mirror.
+ *
+ * @return the copy, to be given back with parsec_dtd_release_data_copy(); NULL
+ *         if there is none to read, and the callers fall back on the parent's
+ *         data_out, which nobody has kept.
+ */
+static parsec_data_copy_t *
+parsec_dtd_tile_retain_latest_copy(parsec_dtd_tile_t *tile)
+{
+    parsec_data_t *data = ((NULL != tile) && (NULL != tile->data_copy)) ? tile->data_copy->original : NULL;
+    parsec_data_copy_t *latest = NULL;
+
+    if( NULL == data ) return NULL;
+
+    parsec_atomic_lock(&data->lock);
+    for( uint32_t device = 0; device < parsec_nb_devices; device++ ) {
+        parsec_data_copy_t *copy = data->device_copies[device];
+        if( !parsec_dtd_copy_is_readable(copy) ) continue;
+        if( (NULL == latest) || (copy->version > latest->version) ) {
+            latest = copy;
+        }
+    }
+    if( NULL != latest ) {
+        parsec_dtd_retain_data_copy(latest);
+    }
+    parsec_atomic_unlock(&data->lock);
+    if( NULL == latest ) {
+        /* Not expected: the callers fall back on a copy that may be gone. */
+        static volatile int32_t reported = 0;
+        if( parsec_atomic_cas_int32(&reported, 0, 1) ) {
+            parsec_warning("DTD: no readable copy for data %p of tile %p, a late successor "
+                           "falls back on the output of the task it follows\n",
+                           (void*)data, (void*)tile);
+        }
+    }
+    return latest;
+}
 
 static parsec_key_fn_t DTD_key_fns = {
         .key_equal = parsec_hash_table_generic_64bits_key_equal,
@@ -221,6 +315,7 @@ parsec_dtd_insert_task_class_nolock(parsec_dtd_taskpool_t *tp,
 typedef struct {
     parsec_task_t       super;
     parsec_dtd_task_t  *parent;           /* the completed producer; held until the activation is done */
+    parsec_data_copy_t *copy;             /* what the reader is handed, until activated; NULL: the producer's output */
     parsec_dtd_task_t  *reader;           /* the successor that will read it, on another rank */
     int                 parent_flow_index;
     int                 reader_flow_index;
@@ -232,14 +327,12 @@ typedef struct {
 static void
 parsec_dtd_deferred_activate(parsec_execution_stream_t *es, parsec_dtd_deferred_activation_t *deferred)
 {
-    deferred->reader->super.task_class->release_deps(es, (parsec_task_t *)deferred->parent,
-                                                     deferred->action_mask |
-                                                     PARSEC_ACTION_SEND_REMOTE_DEPS |
-                                                     PARSEC_ACTION_SEND_INIT_REMOTE_DEPS |
-                                                     PARSEC_ACTION_RELEASE_REMOTE_DEPS |
-                                                     PARSEC_ACTION_COMPLETE_LOCAL_TASK |
-                                                     PARSEC_ACTION_RELEASE_LOCAL_DEPS, NULL);
+    parsec_dtd_activate_successor_of_completed(es, deferred->parent, deferred->action_mask, deferred->copy);
     parsec_dtd_release_local_task(deferred->parent);
+    if( NULL != deferred->copy ) {
+        parsec_dtd_release_data_copy(deferred->copy);
+        deferred->copy = NULL;
+    }
     /* The message took its own reader on whatever it reads */
     parsec_device_data_copy_unpin_reader(deferred->host_copy);
     deferred->host_copy = NULL;
@@ -267,7 +360,8 @@ parsec_dtd_deferred_activation_hook(parsec_execution_stream_t *es, parsec_task_t
     parsec_dtd_deferred_activation_t *deferred = (parsec_dtd_deferred_activation_t *)task;
 
     if( 0 == deferred->arrivals ) {
-        parsec_data_copy_t *copy = deferred->parent->super.data[deferred->parent_flow_index].data_out;
+        parsec_data_copy_t *copy = (NULL != deferred->copy) ? deferred->copy
+                                 : deferred->parent->super.data[deferred->parent_flow_index].data_out;
         int rc = parsec_device_request_writeback_notify(es, copy, &deferred->reader->super,
                                                         deferred->reader_flow_index,
                                                         parsec_dtd_deferred_activation_woken, deferred);
@@ -339,7 +433,10 @@ parsec_dtd_activate_remote_successor(parsec_execution_stream_t *es,
                                      uint32_t action_mask)
 {
     parsec_dtd_deferred_activation_t *deferred;
-    parsec_data_copy_t *copy = parent_task->super.data[parent_flow_index].data_out;
+    /* The producer completed: read the value from the data. The host copy goes
+     * first, as the communication engine reads it without a write-back. */
+    parsec_data_copy_t *latest = parsec_dtd_tile_retain_latest_copy(FLOW_OF(parent_task, parent_flow_index)->tile);
+    parsec_data_copy_t *copy = (NULL != latest) ? latest : parent_task->super.data[parent_flow_index].data_out;
 
     /* To make sure we do not release any remote data held by this task */
     parsec_dtd_remote_task_retain(parent_task);
@@ -354,6 +451,7 @@ parsec_dtd_activate_remote_successor(parsec_execution_stream_t *es,
         deferred->super.status     = PARSEC_TASK_STATUS_NONE;
         deferred->super.priority   = INT32_MAX;
         deferred->parent            = parent_task;
+        deferred->copy              = latest;  /* given back by the activation */
         deferred->reader            = reader;
         deferred->parent_flow_index = parent_flow_index;
         deferred->reader_flow_index = reader_flow_index;
@@ -364,14 +462,11 @@ parsec_dtd_activate_remote_successor(parsec_execution_stream_t *es,
         return;
     }
 
-    reader->super.task_class->release_deps(es, (parsec_task_t *)parent_task,
-                                           action_mask |
-                                           PARSEC_ACTION_SEND_REMOTE_DEPS |
-                                           PARSEC_ACTION_SEND_INIT_REMOTE_DEPS |
-                                           PARSEC_ACTION_RELEASE_REMOTE_DEPS |
-                                           PARSEC_ACTION_COMPLETE_LOCAL_TASK |
-                                           PARSEC_ACTION_RELEASE_LOCAL_DEPS, NULL);
+    parsec_dtd_activate_successor_of_completed(es, parent_task, action_mask, latest);
     parsec_dtd_release_local_task(parent_task);
+    if( NULL != latest ) {
+        parsec_dtd_release_data_copy(latest);
+    }
 }
 #endif  /* defined(DISTRIBUTED) */
 
@@ -567,6 +662,9 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     parsec_dtd_taskpool_t *dtd_tp = (parsec_dtd_taskpool_t *)tp;
     parsec_dtd_param_t flush_param;
 
+    /* The sizes the keys of the configuration give, before they are used */
+    parsec_dtd_taskpool_resolve_config(tp);
+
     parsec_taskpool_enable(tp, NULL, NULL, NULL,
                            !!(tp->context->nb_nodes > 1));
 
@@ -593,7 +691,7 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     dtd_tp->new_tile_dc.rank_of_key = parsec_dtd_tile_new_dc_rank_of_key;
     dtd_tp->new_tile_dc.vpid_of = parsec_dtd_tile_new_dc_vpid_of;
     dtd_tp->new_tile_dc.vpid_of_key = parsec_dtd_tile_new_dc_vpid_of_key;
-    parsec_dtd_data_collection_init(&dtd_tp->new_tile_dc);
+    dtd_data_collection_init(&dtd_tp->new_tile_dc, (0 < dtd_tp->tile_hash_size) ? dtd_tp->tile_hash_size : parsec_dtd_tile_hash_table_size);
 
     /* Bookkeeping of the task class */
     uint64_t fkey = parsec_dtd_task_class_cache_key((uintptr_t)parsec_dtd_data_flush_sndrcv, 1);
@@ -625,19 +723,32 @@ PARSEC_OBJ_CLASS_INSTANCE(parsec_dtd_tile_t, parsec_list_item_t,
  * @ingroup         DTD_INTERFACE_INTERNAL
  *
  ******************************************************************************/
+/* log2 of the number of buckets of a hash table that should have size entries */
+static int dtd_hash_table_bits(int size)
+{
+    int nb;
+    for( nb = 1; nb < 16 && (1 << nb) < size; nb++ ) /* nothing */;
+    return nb;
+}
+
+static void dtd_task_hash_table_create(parsec_dtd_taskpool_t *tp, int size)
+{
+    tp->task_hash_size = size;
+    tp->task_hash_table = PARSEC_OBJ_NEW(parsec_hash_table_t);
+    parsec_hash_table_init(tp->task_hash_table,
+                           offsetof(dtd_hash_table_pointer_item_t, ht_item),
+                           dtd_hash_table_bits(size),
+                           DTD_key_fns,
+                           tp->task_hash_table);
+}
+
 void parsec_dtd_taskpool_constructor(parsec_dtd_taskpool_t *tp)
 {
     int nb;
 
     parsec_atomic_lock_init(&tp->task_class_lock);
 
-    tp->task_hash_table = PARSEC_OBJ_NEW(parsec_hash_table_t);
-    for( nb = 1; nb < 16 && (1 << nb) < parsec_dtd_task_hash_table_size; nb++ ) /* nothing */;
-    parsec_hash_table_init(tp->task_hash_table,
-                           offsetof(dtd_hash_table_pointer_item_t, ht_item),
-                           nb,
-                           DTD_key_fns,
-                           tp->task_hash_table);
+    dtd_task_hash_table_create(tp, parsec_dtd_task_hash_table_size);
 
     tp->function_h_table = PARSEC_OBJ_NEW(parsec_hash_table_t);
     for( nb = 1; nb < 16 && (1 << nb) < PARSEC_DTD_NB_TASK_CLASSES; nb++ ) /* nothing */;
@@ -817,8 +928,8 @@ PARSEC_OBJ_CLASS_INSTANCE(parsec_dtd_taskpool_t, parsec_taskpool_t,
  *                                          sooner.
  * @ingroup DTD_INTERFACE
  */
-static void
-parsec_dtd_lazy_init(void)
+void
+parsec_dtd_register_mca_params(void)
 {
     (void)parsec_mca_param_reg_int_name("dtd", "debug_verbose",
                                         "This param indicates the verbosity level of separate dtd output stream and "
@@ -858,7 +969,13 @@ parsec_dtd_lazy_init(void)
     (void)parsec_mca_param_reg_int_name("dtd", "profile_verbose",
                                         "This param turns events that profiles task insertion and other dtd overheads",
                                         false, false, parsec_dtd_profile_verbose, &parsec_dtd_profile_verbose);
+}
 
+static void
+parsec_dtd_lazy_init(void)
+{
+    /* Already done by parsec_init(); registering again only reads the parameters once more */
+    parsec_dtd_register_mca_params();
 
     /* Register separate dtd_debug_output_stream */
     if( -1 != parsec_dtd_debug_verbose ) {
@@ -1654,19 +1771,59 @@ parsec_dtd_tile_retain(parsec_dtd_tile_t *tile)
     PARSEC_OBJ_RETAIN(tile);
 }
 
-void
-parsec_dtd_data_collection_init(parsec_data_collection_t *dc)
+/* Sets *value from what the overlay of the taskpool gives to a parameter, if it gives it something
+ * and that is an integer of at least minimum; otherwise leaves it, and warns if it was given
+ * something. Returns whether it was set. */
+static int dtd_overlay_int(const parsec_dtd_taskpool_t *tp, const char *name, int minimum, int *value)
 {
-    int nb;
+    const parsec_mca_overlay_t *overlay = parsec_taskpool_get_overlay(&tp->super);
+    int index = parsec_mca_param_find_full_name(name, NULL), candidate;
 
+    if( (index < 0) || !parsec_mca_overlay_is_set(overlay, index) ||
+        (PARSEC_SUCCESS != parsec_mca_overlay_lookup_int(overlay, index, &candidate)) ) {
+        return 0;
+    }
+    if( candidate < minimum ) {
+        parsec_warning("The `%s` key of the configuration of %s is not an integer of at least %d: ignored.\n",
+                       name, tp->super.taskpool_name, minimum);
+        return 0;
+    }
+    *value = candidate;
+    return 1;
+}
+
+void parsec_dtd_taskpool_resolve_config(parsec_taskpool_t *taskpool)
+{
+    parsec_dtd_taskpool_t *tp = (parsec_dtd_taskpool_t *)taskpool;
+    int task_hash_size = 0;
+
+    (void)dtd_overlay_int(tp, "dtd_window_size", 1, &tp->task_window_max);
+    (void)dtd_overlay_int(tp, "dtd_threshold_size", 0, &tp->task_threshold_size);
+    (void)dtd_overlay_int(tp, "dtd_tile_hash_size", 1, &tp->tile_hash_size);
+    if( dtd_overlay_int(tp, "dtd_task_hash_size", 1, &task_hash_size) && (task_hash_size != tp->task_hash_size) ) {
+        /* Nothing was inserted: the taskpool is only being added to its context */
+        parsec_hash_table_fini(tp->task_hash_table);
+        PARSEC_OBJ_RELEASE(tp->task_hash_table);
+        dtd_task_hash_table_create(tp, task_hash_size);
+    }
+}
+
+static void
+dtd_data_collection_init(parsec_data_collection_t *dc, int tile_hash_size)
+{
     dc->tile_h_table = PARSEC_OBJ_NEW(parsec_hash_table_t);
-    for( nb = 1; nb < 16 && (1 << nb) < parsec_dtd_tile_hash_table_size; nb++ ) /* nothing */;
     parsec_hash_table_init(dc->tile_h_table,
                            offsetof(parsec_dtd_tile_t, ht_item),
-                           nb,
+                           dtd_hash_table_bits(tile_hash_size),
                            DTD_key_fns,
                            dc->tile_h_table);
     parsec_dc_register_id(dc, parsec_dtd_dc_id++);
+}
+
+void
+parsec_dtd_data_collection_init(parsec_data_collection_t *dc)
+{
+    dtd_data_collection_init(dc, parsec_dtd_tile_hash_table_size);
 }
 
 void
@@ -1856,7 +2013,9 @@ parsec_dtd_taskpool_new(void)
 
     __tp->task_id = 0;
     __tp->task_window_size = 1;
-    __tp->task_threshold_size = parsec_dtd_threshold_size;
+    __tp->task_window_max = 0;
+    __tp->task_threshold_size = -1;
+    __tp->tile_hash_size = 0;
     __tp->local_task_inserted = 0;
     __tp->window_frames = 0;
     __tp->stream_windows_stride = 0;
@@ -2103,9 +2262,9 @@ dtd_release_dep_fct(parsec_execution_stream_t *es,
  * activates them and builds a list of the ones that got ready
  * by this activation
  *
- * The actual implementation is done in ordering_correctly_2()
+ * The actual implementation is done in parsec_dtd_ordering_correctly()
  *
- * @see     ordering_correctly_2()
+ * @see     parsec_dtd_ordering_correctly()
  *
  * @param   es,this_task,action_mask,ontask,ontask_arg
  *
@@ -2127,7 +2286,7 @@ parsec_dtd_iterate_successors(parsec_execution_stream_t *es,
     (void)ontask;
     (void)ontask_arg;
     parsec_dtd_ordering_correctly(es, (parsec_task_t *)this_dtd_task,
-                                  action_mask, ontask, ontask_arg);
+                                  action_mask, ontask, ontask_arg, NULL);
 }
 
 /* **************************************************************************** */
@@ -2142,16 +2301,20 @@ parsec_dtd_iterate_successors(parsec_execution_stream_t *es,
  * @param[in]   this_task
  *                  Pointer to DTD task we are releasing deps of
  * @param       action_mask,deps
+ * @param[in]   handed
+ *                  The copy the successors are handed, or NULL for data_out.
+ *                  The caller keeps its reference.
  * @return
  *              0
  *
  * @ingroup     DTD_INTERFACE_INTERNAL
  */
 static int
-parsec_dtd_release_deps(parsec_execution_stream_t *es,
-                        parsec_task_t *this_task,
-                        uint32_t action_mask,
-                        parsec_remote_deps_t *deps)
+parsec_dtd_release_deps_handing(parsec_execution_stream_t *es,
+                                parsec_task_t *this_task,
+                                uint32_t action_mask,
+                                parsec_remote_deps_t *deps,
+                                parsec_data_copy_t *handed)
 {
     (void)deps;
     parsec_release_dep_fct_arg_t arg;
@@ -2200,7 +2363,8 @@ parsec_dtd_release_deps(parsec_execution_stream_t *es,
     }
 
     assert(NULL != this_dtd_task);
-    tc->iterate_successors(es, (parsec_task_t *)this_dtd_task, action_mask, dtd_release_dep_fct, &arg);
+    parsec_dtd_ordering_correctly(es, (parsec_task_t *)this_dtd_task, action_mask,
+                                  dtd_release_dep_fct, &arg, handed);
 
 #if defined(DISTRIBUTED)
     /* We perform this only for remote tasks that are being activated
@@ -2235,6 +2399,19 @@ parsec_dtd_release_deps(parsec_execution_stream_t *es,
 
     PARSEC_PINS(es, RELEASE_DEPS_END, this_task);
     return 0;
+}
+
+/**
+ * The release_deps of the DTD task classes: the successors are handed what the
+ * task left in data_out. See parsec_dtd_release_deps_handing().
+ */
+static int
+parsec_dtd_release_deps(parsec_execution_stream_t *es,
+                        parsec_task_t *this_task,
+                        uint32_t action_mask,
+                        parsec_remote_deps_t *deps)
+{
+    return parsec_dtd_release_deps_handing(es, this_task, action_mask, deps, NULL);
 }
 
 /* **************************************************************************** */
@@ -2461,7 +2638,10 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
          * holds the value, and the version, that the task produced. A task that
          * stayed on the host worked on its input. */
         if( (NULL != current_task->super.data[current_dep].data_in) &&
-            (NULL == current_task->super.data[current_dep].data_out) ) {
+            ((NULL == current_task->super.data[current_dep].data_out) ||
+             (PARSEC_INPUT == ((FLOW_OF(current_task, current_dep))->op_type & PARSEC_GET_OP_TYPE))) ) {
+            /* A flow only read leaves the data as it came: what the device staged is
+             * transient, and the successors of a reader get what the reader got. */
             current_task->super.data[current_dep].data_out = current_task->super.data[current_dep].data_in;
         }
     }
@@ -3368,7 +3548,8 @@ parsec_dtd_stream_window(parsec_dtd_taskpool_t *dtd_tp, parsec_execution_stream_
  * inserting and help execute tasks (parsec_execute_and_come_back()).
  *
  * The window starts at one task and doubles at each check until it reaches
- * parsec_dtd_window_size; from then on every check asks the inserting thread
+ * its maximum (parsec_dtd_window_size, or the dtd_window_size key of the
+ * taskpool); from then on every check asks the inserting thread
  * to help. Each execution stream counts its own insertions into a taskpool,
  * whatever it inserts into other taskpools in between, and checks the window
  * of that taskpool when its count is a multiple of task_window_size. Its count
@@ -3396,7 +3577,7 @@ parsec_dtd_record_local_task_inserted(parsec_dtd_taskpool_t *dtd_tp)
         uint32_t n = (uint32_t)parsec_atomic_fetch_inc_int32(&dtd_tp->local_task_inserted) + 1;
         if( 0 != (n % (uint32_t)w) ) return 0;
     }
-    if( w < parsec_dtd_window_size ) {
+    if( w < parsec_dtd_taskpool_window_max(dtd_tp) ) {
         parsec_atomic_cas_int32(&dtd_tp->task_window_size, w, 2 * w);
         return 0;
     }
@@ -3668,15 +3849,19 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
                                                                  this_task, flow_index, action_mask);
                         } else
 #endif  /* defined(DISTRIBUTED) */
-                        this_task->super.task_class->release_deps(es,
-                                                                  (parsec_task_t *)(PARENT_OF(this_task,
-                                                                                              flow_index))->task,
-                                                                  action_mask |
-                                                                  PARSEC_ACTION_SEND_REMOTE_DEPS |
-                                                                  PARSEC_ACTION_SEND_INIT_REMOTE_DEPS |
-                                                                  PARSEC_ACTION_RELEASE_REMOTE_DEPS |
-                                                                  PARSEC_ACTION_COMPLETE_LOCAL_TASK |
-                                                                  PARSEC_ACTION_RELEASE_LOCAL_DEPS, NULL);
+                        {
+                            /* The parent completed: hand over what the data holds now, not what
+                             * the parent left behind. A remote parent is the exception: its data
+                             * is what the engine received. */
+                            parsec_data_copy_t *latest = NULL;
+                            if( parsec_dtd_task_is_local(parent_task) ) {
+                                latest = parsec_dtd_tile_retain_latest_copy(tile);
+                            }
+                            parsec_dtd_activate_successor_of_completed(es, parent_task, action_mask, latest);
+                            if( NULL != latest ) {
+                                parsec_dtd_release_data_copy(latest);
+                            }
+                        }
                     } else {
                         if( parsec_dtd_access_is_unordered(tile_op_type) ) {
                             parsec_dtd_last_user_lock(&(tile->last_user));
@@ -3733,7 +3918,7 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
     }
 
     if( should_block ) {
-        parsec_execute_and_come_back(&dtd_tp->super, parsec_dtd_threshold_size);
+        parsec_execute_and_come_back(&dtd_tp->super, parsec_dtd_taskpool_threshold(dtd_tp));
     }
 }
 

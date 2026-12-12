@@ -157,7 +157,9 @@ typedef int   (*parsec_device_memory_release_f)(parsec_device_module_t*);
  *
  *    PARSEC_DEV_DATA_ADVICE_PREFETCH: a data copy of data should be
  *        sent to dev. If the device has an old copy of data, a fresh
- *        one should be downloaded.
+ *        one should be downloaded. A prefetch that cannot be satisfied
+ *        because the data does not fit in the memory of the device is
+ *        dropped; one that fits but has to wait for room keeps waiting.
  *
  *    PARSEC_DEV_DATA_ADVICE_PREFERRED_DEVICE: mark that this device is
  *        the preferred device to operate Read-Write tasks on this data.
@@ -297,6 +299,16 @@ int  parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy);
 int parsec_device_copy_needs_writeback( const parsec_device_module_t *reader, const parsec_data_copy_t *copy );
 
 /**
+ * Find a copy of the value of @p copy that @p reader reaches faster: its own,
+ * then an accelerator it reads directly, then the host. A candidate holds the
+ * same version, has memory, and is neither empty nor being written into.
+ *
+ * @return NULL if @p copy is the closest already (or is not known to its data),
+ *         else the copy, with a reference taken for the caller.
+ */
+parsec_data_copy_t *parsec_device_closest_copy( const parsec_device_module_t *reader, parsec_data_copy_t *copy );
+
+/**
  * Ask the device holding @p copy to write it back to its host mirror. The
  * request is carried out asynchronously, by the manager of that device: the
  * caller keeps polling parsec_device_copy_needs_writeback() until the host
@@ -409,7 +421,15 @@ PARSEC_DECLSPEC int parsec_mca_device_type_supports_batch(uint32_t device_type);
  * accelerators and GPU. Memory nodes can as well be managed using the same
  * mechanism.
  */
-extern int parsec_mca_device_init(void);
+extern int parsec_mca_device_init(parsec_context_t* context);
+
+/**
+ * The value of an integer MCA parameter for the devices of the context that is being
+ * initialized: the key of its configuration if it has one, the parameter otherwise. For the
+ * components of the devices, to call while they register their parameters and open, which
+ * parsec_mca_device_init() does for the context it is given. Outside of that, the parameter.
+ */
+extern int parsec_mca_device_lookup_int(int index, int *value);
 
 /**
  * The runtime will shutdown, all internal structures have to be destroyed.

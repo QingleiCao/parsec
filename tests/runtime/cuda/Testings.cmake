@@ -45,6 +45,28 @@ if(PARSEC_HAVE_CUDA)
       set_tests_properties(runtime/cuda/new_staging:mp:gpu:gpu_writer PROPERTIES FAIL_REGULAR_EXPRESSION "still OWNS")
     endif()
   endif()
+  if(TARGET prefetch_advice)
+    # Hangs if the manager does not count the prefetch it takes from the queue
+    parsec_addtest_cmd(runtime/cuda/prefetch_advice:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/prefetch_advice --require-gpu --mca device_cuda_enabled 1 --mca device cuda)
+    set_tests_properties(runtime/cuda/prefetch_advice:gpu PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    # A pool of 4 blocks of 4 KiB: a prefetch of a tile larger than that can never
+    # be satisfied. It must be dropped, or the manager never leaves and this hangs.
+    # (Not meaningful when the pool is allocated per tile: there is no pool to exceed.)
+    if(NOT PARSEC_GPU_ALLOC_PER_TILE)
+      parsec_addtest_cmd(runtime/cuda/prefetch_advice:gpu:oversized ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/prefetch_advice --require-gpu --oversized --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_block_size 4096 --mca device_cuda_memory_number_of_blocks 4)
+      set_tests_properties(runtime/cuda/prefetch_advice:gpu:oversized PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED parsec_cuda_kernels_run)
+      # Three flows of 8 KiB, each fits that pool, all three together do not: the
+      # device declines the task, which goes on with its incarnation on the host.
+      parsec_addtest_cmd(runtime/cuda/prefetch_advice:gpu:oversized_task ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/prefetch_advice --require-gpu --oversized-task --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_block_size 4096 --mca device_cuda_memory_number_of_blocks 4)
+      set_tests_properties(runtime/cuda/prefetch_advice:gpu:oversized_task PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED parsec_cuda_kernels_run
+                           FAIL_REGULAR_EXPRESSION "was run on it|did not go on|did not decline")
+      # The same task with no other incarnation has nowhere to go: the device reports
+      # it, and the process ends. The test runs it in a child, and checks how it ended.
+      parsec_addtest_cmd(runtime/cuda/prefetch_advice:gpu:oversized_task_fatal ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/prefetch_advice --require-gpu --oversized-task-fatal --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_block_size 4096 --mca device_cuda_memory_number_of_blocks 4)
+      set_tests_properties(runtime/cuda/prefetch_advice:gpu:oversized_task_fatal PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED parsec_cuda_kernels_run
+                           FAIL_REGULAR_EXPRESSION "was run on it|must be declined")
+    endif()
+  endif()
   if(TARGET stage)
     parsec_addtest_cmd(runtime/cuda/stage:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/stage --mca device_cuda_enabled 2 --mca device_show_statistics 1)
   endif()
@@ -60,6 +82,28 @@ if(PARSEC_HAVE_CUDA)
     set_tests_properties(runtime/cuda/gpu_body_error:gpu PROPERTIES
                          PASS_REGULAR_EXPRESSION "Executing task of class FAILING failed with parsec_hook_return_t error")
   endif()
+  if(TARGET gpu_empty_flow)
+    # Data of span 0 used to starve its task forever: the test hung until the timeout
+    parsec_addtest_cmd(runtime/cuda/gpu_empty_flow:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_empty_flow --mca device_cuda_enabled 1)
+    set_tests_properties(runtime/cuda/gpu_empty_flow:gpu PROPERTIES TIMEOUT 60)
+  endif()
+  if(TARGET gpu_empty_evict)
+    # Self-checking: the result is the exit code.
+    parsec_addtest_cmd(runtime/cuda/gpu_empty_evict:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_empty_evict --mca device_show_statistics 1)
+    set_tests_properties(runtime/cuda/gpu_empty_evict:gpu PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
+  if(TARGET gpu_output_copy)
+    # Self-checking: the result is the exit code.
+    parsec_addtest_cmd(runtime/cuda/gpu_output_copy:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_output_copy)
+    set_tests_properties(runtime/cuda/gpu_output_copy:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
+  foreach(_name gpu_rw_new gpu_writeback_other)
+    if(TARGET ${_name})
+      # Self-checking: the result is the exit code.
+      parsec_addtest_cmd(runtime/cuda/${_name}:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/${_name})
+      set_tests_properties(runtime/cuda/${_name}:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    endif()
+  endforeach()
   if(TARGET ptg_pingpong)
     parsec_addtest_cmd(runtime/cuda/ptg_pingpong:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/ptg_pingpong --mca device_cuda_enabled 2 --mca device_show_statistics 1)
     set_tests_properties(runtime/cuda/ptg_pingpong:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)

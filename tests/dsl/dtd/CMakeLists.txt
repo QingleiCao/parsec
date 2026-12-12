@@ -5,6 +5,7 @@
 link_libraries(tests_common tests_runtime_common)
 
 parsec_addtest_executable(C dtd_test_empty SOURCES dtd_test_empty.c)
+parsec_addtest_executable(C dtd_test_config SOURCES dtd_test_config.c)
 parsec_addtest_executable(C dtd_test_pingpong SOURCES dtd_test_pingpong.c)
 parsec_addtest_executable(C dtd_test_task_generation SOURCES dtd_test_task_generation.c)
 parsec_addtest_executable(C dtd_test_war SOURCES dtd_test_war.c)
@@ -37,6 +38,7 @@ parsec_addtest_executable(C dtd_test_task_class_release SOURCES dtd_test_task_cl
 parsec_addtest_executable(C dtd_test_tp_enqueue_dequeue SOURCES dtd_test_tp_enqueue_dequeue.c)
 parsec_addtest_executable(C dtd_test_interleave_actions SOURCES dtd_test_interleave_actions.c)
 parsec_addtest_executable(C dtd_bench_arg_passing SOURCES dtd_bench_arg_passing.c)
+target_link_libraries(dtd_bench_arg_passing PRIVATE m)
 parsec_addtest_executable(C dtd_test_task_class_decl SOURCES dtd_test_task_class_decl.c)
 
 # Declarations that PARSEC_DTD_DECLARE_TASK_CLASS must refuse at compile time.
@@ -90,6 +92,8 @@ if( PARSEC_HAVE_CUDA )
   endif( PARSEC_HAVE_MPI )
   parsec_addtest_executable(C dtd_test_cuda_task_insert SOURCES dtd_test_cuda_task_insert.c)
   parsec_addtest_executable(C dtd_test_cuda_again_async SOURCES dtd_test_cuda_again_async.c)
+  parsec_addtest_executable(C dtd_test_gpu_memory_pressure SOURCES dtd_test_gpu_memory_pressure.c)
+  target_link_libraries(dtd_test_gpu_memory_pressure PRIVATE CUDA::cudart)
   if( TARGET CUDA::cublas )
     parsec_addtest_executable(C dtd_test_simple_gemm SOURCES dtd_test_simple_gemm.c)
     target_link_libraries(dtd_test_simple_gemm PRIVATE CUDA::cublas m)

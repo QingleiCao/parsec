@@ -67,6 +67,11 @@ if(PARSEC_HAVE_CUDA)
     set_source_files_properties(ping_kernel.cu PROPERTIES LANGUAGE CUDA)
     list(APPEND PINGPONG_GPU_KERNEL_SOURCES ping_kernel.cu)
 
+    # The prefetch advice and the device queues (see prefetch_advice.c)
+    set_source_files_properties(prefetch_advice_kernels.cu PROPERTIES LANGUAGE CUDA)
+    parsec_addtest_executable(C prefetch_advice SOURCES prefetch_advice.c prefetch_advice_kernels.cu)
+    target_link_libraries(prefetch_advice PRIVATE tests_common tests_runtime_common)
+
     # Can the kernels this build produces run on the device the tests will use?
     set_source_files_properties(arch_probe_kernel.cu PROPERTIES LANGUAGE CUDA)
     parsec_addtest_executable(C cuda_arch_probe SOURCES arch_probe_main.c arch_probe_kernel.cu)
@@ -76,6 +81,37 @@ if(PARSEC_HAVE_CUDA)
   parsec_addtest_executable(C gpu_body_error)
   target_include_directories(gpu_body_error PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   target_ptg_sources(gpu_body_error PRIVATE "gpu_body_error.jdf")
+  # A CUDA task whose data is empty (span 0) must get a device copy and run
+  parsec_addtest_executable(C gpu_empty_flow)
+  target_include_directories(gpu_empty_flow PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_empty_flow PRIVATE "gpu_empty_flow.jdf")
+  # Empty data keep their version and ownership when the device evicts
+  parsec_addtest_executable(C gpu_empty_evict)
+  target_include_directories(gpu_empty_evict PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_empty_evict PRIVATE "gpu_empty_evict.jdf")
+  target_link_libraries(gpu_empty_evict PRIVATE tests_runtime_common)
+
+  # The output of a GPU task that is pushed to the host stays the copy on the device
+  parsec_addtest_executable(C gpu_output_copy)
+  target_include_directories(gpu_output_copy PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_output_copy PRIVATE "gpu_output_copy.jdf")
+  target_link_libraries(gpu_output_copy PRIVATE tests_runtime_common)
+
+  # A flow that reads and writes data the runtime creates: RW <- NEW
+  parsec_addtest_executable(C gpu_rw_new)
+  target_include_directories(gpu_rw_new PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_rw_new PRIVATE "gpu_rw_new.jdf")
+  target_link_libraries(gpu_rw_new PRIVATE tests_runtime_common)
+
+  # A GPU output written back to another tile, with a multithreaded MPI. Without
+  # MPI the runtime does not write the output of a task to another tile at all
+  # (see jdf_generate_code_complete_hook), so there is nothing to test.
+  if(PARSEC_HAVE_MPI)
+    parsec_addtest_executable(C gpu_writeback_other)
+    target_include_directories(gpu_writeback_other PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+    target_ptg_sources(gpu_writeback_other PRIVATE "gpu_writeback_other.jdf")
+    target_link_libraries(gpu_writeback_other PRIVATE tests_runtime_common)
+  endif(PARSEC_HAVE_MPI)
 
   # Testing for communications to and from GPU
   parsec_addtest_executable(C cuda_rtt SOURCES rtt_main.c)

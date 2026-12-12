@@ -36,6 +36,24 @@ set_tests_properties(dsl/ptg/ptgpp/output_NEW dsl/ptg/ptgpp/output_NEW_true dsl/
   )
 
 #
+# Test that NEW on a flow that also reads is reported, and that it stops the
+# compiler: the message is checked by the first test, the exit code by the second.
+#
+parsec_addtest_cmd(dsl/ptg/ptgpp/rw_new
+  COMMAND ${PARSEC_PTGPP_EXECUTABLE} ${PARSEC_PTGPP_FLAGS} -E -i ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/rw_new.jdf -o rw_new -f rw_new)
+set_tests_properties(dsl/ptg/ptgpp/rw_new
+  PROPERTIES
+  DEPENDS "${PARSEC_PTGPP_EXECUTABLE}"
+  PASS_REGULAR_EXPRESSION "Incorrect dependency \\(CTL or READ\\) in a WRITE-only flow")
+
+parsec_addtest_cmd(dsl/ptg/ptgpp/rw_new:exit
+  COMMAND ${PARSEC_PTGPP_EXECUTABLE} ${PARSEC_PTGPP_FLAGS} -E -i ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/rw_new.jdf -o rw_new_exit -f rw_new_exit)
+set_tests_properties(dsl/ptg/ptgpp/rw_new:exit
+  PROPERTIES
+  DEPENDS "${PARSEC_PTGPP_EXECUTABLE}"
+  WILL_FAIL TRUE)
+
+#
 # Test that AUTO is only accepted where it makes sense: as the type of an
 # input dependency from another task, on a READ flow, alone
 #
@@ -88,6 +106,10 @@ set_tests_properties(
 
 parsec_addtest_cmd(dsl/ptg/ptgpp/write_check ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/write_check)
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_copy)
+# The regular expression makes ctest ignore the exit code of parsec_fatal()
+parsec_addtest_cmd(dsl/ptg/ptgpp/new_zero_size ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_zero_size)
+set_tests_properties(dsl/ptg/ptgpp/new_zero_size PROPERTIES
+                     PASS_REGULAR_EXPRESSION "Flow N of task class CREATOR is a NEW of no byte")
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/ptgpp/forward_RW_NULL:mp   ${MPI_TEST_CMD_LIST} 2 dsl/ptg/ptgpp/jdf_forward_RW_NULL)
