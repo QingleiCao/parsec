@@ -2143,10 +2143,17 @@ parsec_task_snprintf( char* str, size_t size,
     if( index >= size ) return str;
     for( i = 0; i < tc->nb_flows; i++ ) {
         char *prefix = (i == 0) ? "" : ", ";
-        if ((NULL == task->data[i].data_in) || (NULL == task->data[i].data_in->original))
+        parsec_data_copy_t *copy = task->data[i].data_in;
+        /* Until the task has its data, data_in can hold the reshape promise
+         * of a predecessor (parsec_get_copy_reshape_from_dep prints the task
+         * then), which is not a data copy */
+        if( (NULL != copy) &&
+            (PARSEC_OBJ_CLASS(parsec_datacopy_future_t) == ((parsec_object_t*)copy)->obj_class) )
+            index += snprintf(str + index, size - index, "%s(promise)", prefix);
+        else if ((NULL == copy) || (NULL == copy->original))
             index += snprintf(str + index, size - index, "%s*", prefix);
         else
-            index += snprintf(str + index, size - index, "%s%"PRIx64, prefix, task->data[i].data_in->original->key);
+            index += snprintf(str + index, size - index, "%s%"PRIx64, prefix, copy->original->key);
         if( index >= size ) return str;
     }
     index += snprintf(str + index, size - index, "}" );
@@ -3370,7 +3377,7 @@ int parsec_task_deps_with_final_output(const parsec_task_t *task,
     return nbout;
 }
 
-int parsec_add_fetch_runtime_task( parsec_taskpool_t *tp, int32_t nb_tasks )
+int32_t parsec_add_fetch_runtime_task( parsec_taskpool_t *tp, int32_t nb_tasks )
 {
     return tp->tdm.module->taskpool_addto_runtime_actions(tp, nb_tasks);
 }
