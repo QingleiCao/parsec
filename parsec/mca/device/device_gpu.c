@@ -6696,7 +6696,8 @@ parsec_device_kernel_scheduler( parsec_device_module_t *module,
     }
 
     /* Only the worker that changed mutex from 0 to 1 becomes the long-lived
-     * manager. Expose its private ready task before entering GPU progress;
+     * manager. Expose its private ready task, and the tasks the scheduler keeps
+     * for it, before entering GPU progress;
      * workers that merely enqueue behind this manager retain next_task. Other
      * submitters may enqueue during the flush, but this manager has not started
      * consuming the device queues yet.
