@@ -30,6 +30,10 @@ parsec_addtest_executable(C displ_remote)
 target_link_libraries(displ_remote PRIVATE tests_runtime_common)
 target_ptg_sources(displ_remote PRIVATE "displ_remote.jdf")
 
+parsec_addtest_executable(C ctl_into_write_only)
+target_link_libraries(ctl_into_write_only PRIVATE tests_runtime_common)
+target_ptg_sources(ctl_into_write_only PRIVATE "ctl_into_write_only.jdf")
+
 if(PARSEC_HAVE_DEV_CAPABILITY_BATCH)
   parsec_addtest_executable(C batch_cpu)
   target_link_libraries(batch_cpu PRIVATE tests_runtime_common)
