@@ -157,6 +157,17 @@ if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/dtd/war_loop:mp:cpu ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_war_loop --mca device_cuda_enabled 0)
   parsec_addtest_cmd(dsl/dtd/war_remote_reader:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_war_remote_reader)
   parsec_addtest_cmd(dsl/dtd/war_remote_reader:mp:4 ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_war_remote_reader)
+  # The first writers on a GPU, one per rank (the bodies copy, no kernel is built).
+  # The device is turned on in the environment: parsec_init() takes no --mca
+  # behind the arguments of the test.
+  if( PARSEC_HAVE_CUDA )
+    parsec_addtest_cmd(dsl/dtd/war_remote_reader:mp:2:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_war_remote_reader 0 256 16384 8 1 gpu)
+    set_property(TEST dsl/dtd/war_remote_reader:mp:2:gpu APPEND PROPERTY ENVIRONMENT PARSEC_MCA_device_cuda_enabled=1)
+    set_tests_properties(dsl/dtd/war_remote_reader:mp:2:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  elseif( PARSEC_HAVE_HIP )
+    parsec_addtest_cmd(dsl/dtd/war_remote_reader:mp:2:hip ${MPI_TEST_CMD_LIST} 2 ${CTEST_HIP_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_war_remote_reader 0 256 16384 8 1 gpu)
+    set_property(TEST dsl/dtd/war_remote_reader:mp:2:hip APPEND PROPERTY ENVIRONMENT PARSEC_MCA_device_hip_enabled=1)
+  endif()
   parsec_addtest_cmd(dsl/dtd/interleave_actions:mp ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_interleave_actions)
   parsec_addtest_cmd(dsl/dtd/allreduce:mp ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_allreduce)
   # A chain and a binomial tree only differ from a star once a peer has to
