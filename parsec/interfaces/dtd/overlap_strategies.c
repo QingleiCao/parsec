@@ -186,6 +186,12 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 continue;
             }
 
+            if( FLOW_OF(current_task, current_dep)->flags & FLOW_SHARES_TILE ) {
+                /* Another flow of the task stands for this one in the chain of
+                 * the tile: the readers and the successors are its business. */
+                continue;
+            }
+
             /* A task that writes a tile stays the one the next task using the tile is
              * handed the data by, until that one shows up and takes its place: when a
              * successor is inserted after this task completed, what it produced is
