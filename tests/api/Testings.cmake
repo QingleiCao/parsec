@@ -67,6 +67,7 @@ endif( PARSEC_HAVE_CUDA )
 
 parsec_addtest_cmd(api/compose ${SHM_TEST_CMD_LIST} api/compose)
 parsec_addtest_cmd(api/arena_datatype ${SHM_TEST_CMD_LIST} api/arena_datatype)
+parsec_addtest_cmd(api/arena_allocator ${SHM_TEST_CMD_LIST} api/arena_allocator)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(api/init_fini:mp ${MPI_TEST_CMD_LIST} 4 api/init_fini)
