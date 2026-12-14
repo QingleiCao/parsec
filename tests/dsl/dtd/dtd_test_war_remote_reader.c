@@ -53,7 +53,20 @@
  *     with SKIPPED_RETURN_CODE, so that ctest reports it as skipped rather
  *     than passed.
  *
- * usage: dtd_test_war_remote_reader [cores [tiles [ints per tile [rounds behind [readers per rank]]]]]
+ * With "gpu" as the last argument the first writers run on a GPU (CUDA, or HIP
+ * in a build without CUDA), the second ones still on the CPU. The first writer
+ * then leaves its value in a copy on the device, and the message reads the host
+ * copy it is pushed out to, while the second writer is handed the latest copy
+ * of the data. The second writers then go through a task class with a CPU
+ * chore: a CPU task inserted with parsec_dtd_insert_task() leaves the version of
+ * the data as it was, and the next first writer would read its own old copy on
+ * the device. The completion of a first writer runs on the thread that manages
+ * the device, a
+ * while after the body (the push out comes first), so the hold-ups are swept
+ * over GPU_HOLD_UP_SWEEP_NS instead. Every rank needs a device of that type; a
+ * run where some rank has none ends with SKIPPED_RETURN_CODE.
+ *
+ * usage: dtd_test_war_remote_reader [cores [tiles [ints per tile [rounds behind [readers per rank [gpu]]]]]]
  */
 
 #include "parsec/runtime.h"
@@ -72,6 +85,21 @@
 #include "tests/tests_data.h"
 #include "tests/tests_runtime.h"
 #include "parsec/interfaces/dtd/insert_function_internal.h"
+#include "parsec/mca/device/device.h"
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
+#include <cuda_runtime.h>
+#include "parsec/mca/device/cuda/device_cuda.h"
+#define GPU_TYPE  PARSEC_DEV_CUDA
+#define GPU_NAME  "CUDA"
+static void gpu_to_host(void *dst, const void *src, size_t n) { (void)cudaMemcpy(dst, src, n, cudaMemcpyDeviceToHost); }
+static void host_to_gpu(void *dst, const void *src, size_t n) { (void)cudaMemcpy(dst, src, n, cudaMemcpyHostToDevice); }
+#elif defined(PARSEC_HAVE_DEV_HIP_SUPPORT)
+#include "parsec/mca/device/hip/device_hip.h"
+#define GPU_TYPE  PARSEC_DEV_HIP
+#define GPU_NAME  "HIP"
+static void gpu_to_host(void *dst, const void *src, size_t n) { (void)hipMemcpy(dst, src, n, hipMemcpyDeviceToHost); }
+static void host_to_gpu(void *dst, const void *src, size_t n) { (void)hipMemcpy(dst, src, n, hipMemcpyHostToDevice); }
+#endif
 #include "parsec/utils/debug.h"
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
 
@@ -93,6 +121,7 @@
  * SKIP_RETURN_CODE. */
 #define SKIPPED_RETURN_CODE       10
 #define HOLD_UP_SWEEP_NS          8000
+#define GPU_HOLD_UP_SWEEP_NS      200000
 #define HOLD_UP_STEPS             128
 #define HOLD_UP_LENGTH_NS         20000
 #define INSERT_AFTER_SIGNAL_NS    4000
@@ -107,6 +136,7 @@ static volatile int32_t *first_writer_round;   /* per tile, the round of the las
 static int wait_for_first_writers = 1;
 static int waits_expired = 0;
 static int ints_per_tile = DEFAULT_INTS_PER_TILE;
+static int64_t hold_up_sweep_ns = HOLD_UP_SWEEP_NS;
 static int TILE_FULL;
 
 static int64_t now_ns(void)
@@ -119,7 +149,7 @@ static int64_t now_ns(void)
 /* The delay from the body of a first writer to its hold-up, per behind sequence of the owner */
 static int64_t hold_up_delay(int sequence)
 {
-    return (int64_t)(sequence % HOLD_UP_STEPS) * HOLD_UP_SWEEP_NS / HOLD_UP_STEPS;
+    return (int64_t)(sequence % HOLD_UP_STEPS) * hold_up_sweep_ns / HOLD_UP_STEPS;
 }
 
 /* Holding the thread of a first writer up.
@@ -248,6 +278,31 @@ static int write_kernel(parsec_execution_stream_t *es, parsec_task_t *this_task)
     return PARSEC_HOOK_RETURN_DONE;
 }
 
+#if defined(GPU_TYPE)
+/* A first writer on a GPU: the same as write_kernel, on the device copy */
+static int write_on_gpu(parsec_device_gpu_module_t *gpu_device, parsec_gpu_task_t *gpu_task,
+                        parsec_gpu_exec_stream_t *gpu_stream)
+{
+    parsec_task_t *this_task = gpu_task->ec;
+    int tile, round, sequence, *host_data;
+    int *staging = (int *)malloc((size_t)ints_per_tile * sizeof(int));
+    (void)gpu_device; (void)gpu_stream;
+
+    parsec_dtd_unpack_args(this_task, &tile, &round, &sequence, &host_data);
+    int *device_data = parsec_dtd_get_dev_ptr(this_task, 0);
+    gpu_to_host(staging, device_data, (size_t)ints_per_tile * sizeof(int));
+    for( int i = 0; i < ints_per_tile; i++ ) staging[i] += 1;
+    host_to_gpu(device_data, staging, (size_t)ints_per_tile * sizeof(int));
+    free(staging);
+    if( round > 0 ) {
+        hold_up_this_thread(hold_up_delay(sequence));
+        parsec_atomic_wmb();
+        first_writer_round[tile] = round;
+    }
+    return PARSEC_HOOK_RETURN_DONE;
+}
+#endif  /* defined(GPU_TYPE) */
+
 /* The owner inserts the second writer of a tile while the thread of the first
  * one is held up, or would be. */
 static void wait_for_first_writer(int tile, int round, int sequence)
@@ -266,7 +321,7 @@ static void wait_for_first_writer(int tile, int round, int sequence)
 int main(int argc, char **argv)
 {
     parsec_context_t *parsec;
-    int rank, world, cores = -1, rc, failed = 0, no_round = 0, sequence = 0, hold_ups;
+    int rank, world, cores = -1, rc, failed = 0, no_round = 0, sequence = 0, hold_ups, on_gpu = 0;
     int nb_tiles = DEFAULT_NB_TILES, rounds = DEFAULT_ROUNDS_BEHIND, readers = DEFAULT_READERS_PER_RANK;
     int expected_reads[NB_PHASES] = { 0, 0 }, wrong_tiles = 0;
     parsec_tiled_matrix_t *dcA;
@@ -277,15 +332,35 @@ int main(int argc, char **argv)
     if( argc > 3 ) ints_per_tile = atoi(argv[3]);
     if( argc > 4 ) rounds = atoi(argv[4]);
     if( argc > 5 ) readers = atoi(argv[5]);
-    if( (nb_tiles < 1) || (ints_per_tile < 1) || (rounds < 0) || (readers < 1) ) {
-        fprintf(stderr, "usage: %s [cores [tiles [ints per tile [rounds behind [readers per rank]]]]]\n", argv[0]);
+    if( argc > 6 ) on_gpu = (0 == strcmp(argv[6], "gpu"));
+    if( (nb_tiles < 1) || (ints_per_tile < 1) || (rounds < 0) || (readers < 1) || ((argc > 6) && !on_gpu) ) {
+        fprintf(stderr, "usage: %s [cores [tiles [ints per tile [rounds behind [readers per rank [gpu]]]]]]\n", argv[0]);
         return 1;
     }
+    if( on_gpu ) hold_up_sweep_ns = GPU_HOLD_UP_SWEEP_NS;
     first_writer_round = calloc(nb_tiles, sizeof(int32_t));
 
     rc = parsec_tests_context_init(cores, PARSEC_TEST_THREAD_SERIALIZED, &argc, &argv, &parsec, &rank, &world);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
     int nb_threads = parsec_context_query(parsec, PARSEC_CONTEXT_QUERY_CORES);
+    if( on_gpu ) {
+        int nb_gpus = 0;
+#if defined(GPU_TYPE)
+        for( unsigned int dev_index = 0; dev_index < parsec_nb_devices; dev_index++ ) {
+            if( GPU_TYPE == parsec_mca_device_get(dev_index)->type ) nb_gpus++;
+        }
+#endif
+        int no_gpu = (0 == nb_gpus);
+        rc = parsec_tests_allreduce(parsec, NULL, &no_gpu, 1, parsec_datatype_int_t, PARSEC_TESTS_REDUCE_SUM);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
+        if( no_gpu ) {
+            if( 0 == rank ) printf("%d of %d ranks have no GPU device of the type built in: skipped\n", no_gpu, world);
+            rc = parsec_tests_context_fini(&parsec);
+            PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+            free((void*)first_writer_round);
+            return (0 == rank) ? SKIPPED_RETURN_CODE : 0;
+        }
+    }
     wait_for_first_writers = (nb_threads >= MIN_THREADS);
     hold_ups_prepare(nb_threads);
 
@@ -304,12 +379,42 @@ int main(int argc, char **argv)
     rc = parsec_context_start(parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_context_start");
 
+#if defined(GPU_TYPE)
+    parsec_task_class_t *gpu_writer_class = NULL, *cpu_writer_class = NULL;
+    if( on_gpu ) {
+        gpu_writer_class = parsec_dtd_create_task_class(dtd_tp, "Write_Task_GPU",
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        PASSED_BY_REF, PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
+                                                        PARSEC_DTD_ARG_END);
+        parsec_dtd_task_class_add_chore(dtd_tp, gpu_writer_class, GPU_TYPE, write_on_gpu);
+        cpu_writer_class = parsec_dtd_create_task_class(dtd_tp, "Write_Task_CPU",
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        sizeof(int), PARSEC_VALUE,
+                                                        PASSED_BY_REF, PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
+                                                        PARSEC_DTD_ARG_END);
+        parsec_dtd_task_class_add_chore(dtd_tp, cpu_writer_class, PARSEC_DEV_CPU, write_kernel);
+    }
+#endif
+
     for( int round = 0; round <= rounds; round++ ) {
         int phase = (0 == round) ? AHEAD : BEHIND;
         for( int t = 0; t < nb_tiles; t++ ) {
             int key = A->data_key(A, t, 0);
             int owner = (int)A->rank_of_key(A, key);
 
+#if defined(GPU_TYPE)
+            if( on_gpu ) {
+                parsec_dtd_insert_task_with_task_class(dtd_tp, gpu_writer_class, 0, GPU_TYPE,
+                                                       PARSEC_DTD_EMPTY_FLAG, &t,
+                                                       PARSEC_DTD_EMPTY_FLAG, &round,
+                                                       PARSEC_DTD_EMPTY_FLAG, &sequence,
+                                                       PARSEC_DTD_EMPTY_FLAG, PARSEC_DTD_TILE_OF_KEY(A, key),
+                                                       PARSEC_DTD_ARG_END);
+            } else
+#endif
             parsec_dtd_insert_task(dtd_tp, write_kernel, 0, PARSEC_DEV_CPU, "Write_Task",
                                    sizeof(int), &t, PARSEC_VALUE,
                                    sizeof(int), &round, PARSEC_VALUE,
@@ -331,6 +436,16 @@ int main(int argc, char **argv)
                 wait_for_first_writer(t, round, sequence);
                 sequence++;
             }
+#if defined(GPU_TYPE)
+            if( on_gpu ) {
+                parsec_dtd_insert_task_with_task_class(dtd_tp, cpu_writer_class, 0, PARSEC_DEV_CPU,
+                                                       PARSEC_DTD_EMPTY_FLAG, &t,
+                                                       PARSEC_DTD_EMPTY_FLAG, &no_round,
+                                                       PARSEC_DTD_EMPTY_FLAG, &sequence,
+                                                       PARSEC_DTD_EMPTY_FLAG, PARSEC_DTD_TILE_OF_KEY(A, key),
+                                                       PARSEC_DTD_ARG_END);
+            } else
+#endif
             parsec_dtd_insert_task(dtd_tp, write_kernel, 0, PARSEC_DEV_CPU, "Write_Task",
                                    sizeof(int), &t, PARSEC_VALUE,
                                    sizeof(int), &no_round, PARSEC_VALUE,
@@ -370,8 +485,14 @@ int main(int argc, char **argv)
         printf("rank %d of %d: %d tiles owned here do not hold the final value: FAILED\n", rank, world, wrong_tiles);
         failed = 1;
     }
-    printf("rank %d of %d: %d threads, %d hold-ups of %d behind sequences owned here%s%s",
-           rank, world, nb_threads, hold_ups, sequence,
+    printf("rank %d of %d: %d threads, first writers on %s, %d hold-ups of %d behind sequences owned here%s%s",
+           rank, world, nb_threads,
+#if defined(GPU_TYPE)
+           on_gpu ? GPU_NAME : "the CPU",
+#else
+           "the CPU",
+#endif
+           hold_ups, sequence,
            hold_ups_enabled ? "" : " (hold-ups not available here)",
            wait_for_first_writers ? "" : ", too few threads to insert second writers behind the first ones");
     if( waits_expired ) {
