@@ -1,6 +1,6 @@
 # Technical report for QingleiCao/parsec#64
 
-- **Report:** [parsec-pr64-technical-report.pdf](parsec-pr64-technical-report.pdf), revision 2026-12-16
+- **Report:** [parsec-pr64-technical-report.pdf](parsec-pr64-technical-report.pdf), revision 2026-12-16 (revision 2: cross-references to the closed #63 now point to #65; code, tests and results unchanged)
 - **Evaluated head:** `d03f4d822` (branch `fix/closest-copy-flow-index`); **baseline:** `5bc39764e` (ICLDisco/parsec master)
 - `report/`: LaTeX sources (built with Tectonic) and `make_results.py`, which writes the tables from `results/`
 - `scripts/`: `build.sh`, `run_exp.sh` (new test ×20 per build, ctest of the new test, full ctest), `run_stats.sh` (device statistics)

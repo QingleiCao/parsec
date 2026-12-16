@@ -69,7 +69,7 @@ With an output-only flow in front, for every read-only flow at position \texttt{
 \item \texttt{data[i]}, which belongs to an earlier flow, is considered in its place. If that flow passes the remaining checks (its input set, no output yet), its input is swapped for the closest copy, whatever its access mode. That flow can be a flow the task writes (B in Figure~\ref{fig:mapping}), which the loop is meant never to touch;
 \item the aliasing check compares the wrong pairs of data, for the same reason.
 \end{enumerate}
-The two loops that follow in \texttt{\_\_parsec\_execute()}, for write-back requests and for the copies of a host body, had the same mismatch. Fork PR \#59 fixes them and is bundled in \fpr{63}. This PR is independent of it: it is based on master and merges cleanly with the \fpr{63} branch (checked with \texttt{git merge-tree}).
+The two loops that follow in \texttt{\_\_parsec\_execute()}, for write-back requests and for the copies of a host body, had the same mismatch. Fork PR \#59 fixes them; it is carried by \fpr{65}, one of the five pull requests into which \fpr{63} was split. This PR is independent of it: it is based on master and merges cleanly with the \fpr{65} branch (head \sha{8a325e426}, checked with \texttt{git merge-tree}).
 
 \section{Design and implementation}
 
@@ -246,7 +246,7 @@ Scripts and raw logs are in \texttt{\textasciitilde/pr\_closest\_copy/} on the I
 \item \textbf{One GPU, CUDA only.} The test needs a CUDA device. HIP and Level Zero builds were not made; the loop is the same for them. Peer GPUs were not available, so the case where the copy handed over decides the source of a transfer was not exercised.
 \item \textbf{No wrong values observed.} On master the written flow was handed a different copy, of the same version, and the result was still right. This report does not claim that the mismatch produced wrong results anywhere; it shows that the loop acted on the wrong flows.
 \item \textbf{The aliasing check looks forward only (unchanged).} For a read-only flow at \texttt{in[i]}, the check looks for a flow that writes the same data among \texttt{in[j]}, \texttt{j > i}. PTG numbers the flows a task writes before the ones it only reads, so a PTG flow that writes the same data always comes earlier and is never found. A DTD task that lists a data as read-write before listing it as read-only would not be caught either. This was found by reading the code; no test was written for it and it is not changed here.
-\item \textbf{The two loops that follow} have the same index mismatch on master. They are fixed by fork PR \#59, bundled in \fpr{63}, and are not touched here.
+\item \textbf{The two loops that follow} have the same index mismatch on master. They are fixed by fork PR \#59, now carried by \fpr{65}, and are not touched here.
 \end{itemize}
 
 \paragraph{Conclusion.} On master, in a PTG task class with an output-only flow in front, the closest-copy loop of \texttt{\_\_parsec\_execute()} can skip a read-only flow and swap the copy of another flow, possibly one the task writes. The new test shows both in every task of every run, in Release and Debug, and passes with the fix. In this test the values were never wrong, before or after; the evidence is about which copy each flow is handed.
