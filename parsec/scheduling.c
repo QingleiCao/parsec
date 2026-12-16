@@ -157,17 +157,23 @@ int __parsec_execute( parsec_execution_stream_t* es,
         int aliased = 0;
         if( NULL == task->task_class->in[i] ) continue;
         if( PARSEC_FLOW_ACCESS_READ != (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) ) continue;
-        if( (NULL == task->data[i].data_in) || (NULL != task->data[i].data_out) ) continue;
+        /* in[] lists the flows that have an input one after the other, while
+         * the data of a task are indexed by flow: a task class with an
+         * output-only flow has them at different positions. */
+        const int f = task->task_class->in[i]->flow_index;
+        if( (NULL == task->data[f].data_in) || (NULL != task->data[f].data_out) ) continue;
         for( int j = i + 1; j < task->task_class->nb_flows; j++ ) {
-            aliased |= (NULL != task->task_class->in[j]) && (NULL != task->data[j].data_in) &&
+            if( NULL == task->task_class->in[j] ) continue;
+            const int g = task->task_class->in[j]->flow_index;
+            aliased |= (NULL != task->data[g].data_in) &&
                        (PARSEC_FLOW_ACCESS_WRITE & task->task_class->in[j]->flow_flags) &&
-                       (task->data[j].data_in->original == task->data[i].data_in->original);
+                       (task->data[g].data_in->original == task->data[f].data_in->original);
         }
         if( aliased ) continue;
-        closest = parsec_device_closest_copy(task->selected_device, task->data[i].data_in);
+        closest = parsec_device_closest_copy(task->selected_device, task->data[f].data_in);
         if( NULL != closest ) {
-            PARSEC_DATA_COPY_RELEASE(task->data[i].data_in);
-            task->data[i].data_in = closest;
+            PARSEC_DATA_COPY_RELEASE(task->data[f].data_in);
+            task->data[f].data_in = closest;
         }
     }
 #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || \
