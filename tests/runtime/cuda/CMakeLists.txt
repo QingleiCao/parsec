@@ -107,6 +107,12 @@ if(PARSEC_HAVE_CUDA)
   target_ptg_sources(gpu_output_copy PRIVATE "gpu_output_copy.jdf")
   target_link_libraries(gpu_output_copy PRIVATE tests_runtime_common)
 
+  # The closest copy goes to the read-only flow when a write-only flow comes first
+  parsec_addtest_executable(C closest_copy_flow)
+  target_include_directories(closest_copy_flow PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(closest_copy_flow PRIVATE "closest_copy_flow.jdf")
+  target_link_libraries(closest_copy_flow PRIVATE tests_runtime_common)
+
   # The completion of a GPU task run by a worker thread instead of the device
   parsec_addtest_executable(C gpu_shift_completion)
   target_include_directories(gpu_shift_completion PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
