@@ -1,0 +1,12 @@
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.65cm}>{\raggedright\arraybackslash}p{2.65cm}>{\raggedright\arraybackslash}p{2.65cm}>{\raggedright\arraybackslash}p{2.65cm}@{}}
+\caption{New and changed ctest entries of this pull request, run through \texttt{ctest} serially. Each cell gives outcomes over the runs of that build (after: 5 runs, 300\,s limit; before: 3 runs, 60\,s limit).}\label{tab:tests}\\
+\toprule
+ctest entry & before Rel & after Rel & before Dbg & after Dbg \\
+\midrule\endfirsthead
+\toprule ctest entry & before Rel & after Rel & before Dbg & after Dbg \\ \midrule\endhead
+\bottomrule\endfoot
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_last\_reader} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}2} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}4} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}2:\allowbreak{}gpu} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\end{longtable}

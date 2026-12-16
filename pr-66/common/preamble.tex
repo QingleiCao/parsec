@@ -1,0 +1,27 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\usepackage{graphicx,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{okblue}{HTML}{0072B2}
+\definecolor{okorange}{HTML}{E69F00}
+\definecolor{okverm}{HTML}{D55E00}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okgrey}{HTML}{999999}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,framerule=0.3pt}
+\sloppy\emergencystretch=3em
+% allow line breaks after underscores, slashes and colons in identifiers
+\let\origunderscore\_\renewcommand{\_}{\origunderscore\allowbreak}
+\usepackage{xurl}
+\newcommand{\sha}[1]{\texttt{#1}}
+\newcommand{\fpr}[1]{QingleiCao/parsec\##1}
+\newcommand{\upr}[1]{ICLDisco/parsec\##1}
+
+\newcommand{\BASESHA}{5bc39764e}
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{TODO:} #1}}

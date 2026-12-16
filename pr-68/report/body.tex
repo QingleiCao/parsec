@@ -1,0 +1,123 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+This pull request carries two small fixes related to devices:
+\begin{itemize}
+\item \fpr{11}, in \texttt{parsec/mca/device/device.c} (+5/$-$3 lines): when two device components both return modules (for example CUDA and HIP), the first is dropped from the list of components that are attached, and under \texttt{PARSEC\_PROF\_TRACE} its name is read after its slot is cleared;
+\item \fpr{24}, in the test \texttt{tests/dsl/dtd/dtd\_test\_cuda\_again\_async.c} (+60/$-$7 lines): the test's hook returns AGAIN without bound, and its single-stream variants were reported to livelock; the fix bounds the retries, then parks the task until its peer is published.
+\end{itemize}
+The two were combined, with nine others, in \fpr{63}. \fpr{63} proved too large to review, so it is split by area, and this pull request carries its device part, unchanged: the three commits of the two pull requests, cherry-picked onto master \sha{\BASESHA}. They are grouped because each is too small to justify a review of its own and both concern the device layer; they do not depend on each other.
+
+\paragraph{Findings.} Neither defect could be reproduced on this node, so this pull request carries no before-and-after evidence that it fixes them. \fpr{11}'s defect needs two device components, and this build has one; it was checked by reading. \fpr{24}'s livelock did not occur on master: the changed test passed in every run of master and of the branch, through ctest and run directly under rnd, ll and ip. The changed test still passes with the bound, and the full suite shows no regression.
+
+\paragraph{Limitations.} \fpr{11}'s defect needs two device components that return modules, and this build has CUDA only, so it was checked by reading. \fpr{24}'s livelock did not reproduce on master on this node, so its bound is kept without a measured failure.
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+\fpr{63} combined eleven small fixes so that they could be reviewed and merged once. Its 26 files span five areas, each needing a different reviewer, so it is split into five pull requests that change disjoint sets of files. Table~\ref{tab:prs} gives the two in this one. The original pull requests stay available for their full discussion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The two pull requests in this one, in the order their commits were applied. The last column gives the place on master \sha{\BASESHA} where the defect is still present.}\label{tab:prs}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+PR & Defect & Source & Tests & On master \\
+\midrule
+\#11 & A device component already in its slot is not counted; with two components the first one is lost and its name read after it is cleared & +5/$-$3 & -- & \texttt{device.c:575\textendash{}583} \\
+\#24 & \texttt{cuda\_task\_again()} returns AGAIN without bound; the single-stream test can livelock & -- & +60/$-$7 & \texttt{dtd\_test\_cuda\_again\_async.c:242} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+\paragraph{\fpr{11}: the list of device components.}
+\texttt{parsec\_mca\_device\_init()} compacts \texttt{device\_components[]} while it queries the components. The count of kept components, \texttt{j}, advanced only inside \texttt{if(i != j)}, so a component that was already in its slot was not counted. The next component that returned modules then overwrote it. With two such components (CUDA and HIP, or CUDA and Level Zero), the first one disappears from the list that \texttt{parsec\_mca\_device\_attach()} walks. Its devices are never attached, but they are still closed at finalization. Under \texttt{PARSEC\_PROF\_TRACE} the code also read the component's name from slot \texttt{i} after setting it to NULL. The fix moves \texttt{j++} after the name is read from slot \texttt{j}.
+
+\paragraph{\fpr{24}: bounded AGAIN in \texttt{dtd\_test\_cuda\_again\_async}.} This is a test-only change, in two commits.
+\begin{itemize}
+\item \texttt{cuda\_task\_again()} returned AGAIN until the ASYNC task of the same index published its execution context, with no bound. A task waiting with AGAIN keeps its event slot, so once every slot of an execution stream holds an AGAIN task whose ASYNC peer is still pending on that stream, nothing else is submitted there and the run livelocks. The single-stream variants (four slots) reach this state when enough AGAIN tasks get to the device before their peers. \fpr{24} reports it under rnd, ll and ip in a CUDA build with AddressSanitizer. Now the hook returns AGAIN at most \texttt{CUDA\_BATCH\_MAX\_RETRIES} (500) times, as the other hooks of the test already do. Past that it parks its task in \texttt{array\_of\_parked\_again\_tasks[i]} and returns ASYNC, which frees its slot. The ASYNC hook that publishes the peer sends a parked task back with \texttt{\_\_parsec\_reschedule()}.
+\item With the hooks of two device managers running at once, that hand-over could lose the task: AGAIN looks and finds no context, ASYNC publishes it and finds no parked task, AGAIN parks. The second commit makes each side store, fence, then look at the other's slot, so at least one of them sees the other. After parking, AGAIN looks again and, if the context is there, takes its task back with a CAS, unless the ASYNC hook took it first. The registered ctest entries use one device, whose manager runs the hooks one at a time, so they cannot reach this case.
+\end{itemize}
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{\fpr{11}: checked by reading}
+The defect needs two device components that both return modules. This build has only CUDA, so the code path that loses the first component is not reachable, and no test was run for it. With one component, \texttt{j} ends at 1 as before. With two, it ends at 2, and the name is read from slot \texttt{j} before the component in slot \texttt{i} is cleared. The device tests in the full suite (Table~\ref{tab:full}) cover the one-component case.
+
+\subsection{\fpr{24}: the changed test}
+The three \texttt{dsl/dtd/cuda\_batch\_status} ctest entries run the changed test (Table~\ref{tab:tests}). It was also run directly under the three schedulers that hung on master in \fpr{24}'s description (Table~\ref{tab:again}).
+
+\input{res_tests_table.tex}
+
+\input{res_again_table.tex}
+
+\fpr{24} reports that the single-stream variant hung on master under rnd, ll and ip. On this node it did not: all 15 direct runs passed on master and with the branch (Table~\ref{tab:again}), and the three \texttt{cuda\_batch\_status} entries passed in every run of both builds (Table~\ref{tab:tests}). Whether the livelock occurs depends on how many AGAIN tasks reach the device before their peers, which depends on the order the scheduler hands tasks out in, on the speed of the GPU and on the core count; \fpr{24} saw it in a CUDA build with AddressSanitizer. The change is a test-only bound on a loop that had none. It is reported here as unverified on this hardware.
+
+\subsection{Full test suite}\label{sec:full}
+\input{res_full_table.tex}
+Among the entries the two runs have in common, those that passed on master and did not pass with the branch are: Release: \REGRel; Debug: \REGDbg. The entries that did not pass:
+\begingroup\raggedright
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\endgroup
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on this 36-core node. It fails on every build, master included.
+\item \texttt{parsec\_build\_tests} fails only in the ``before'' builds. They carry all 20 test files of \fpr{63}, two of which do not compile on master; they belong to the PTG-compiler pull request of the split, \fpr{67}. This branch builds all of its tests.
+\item \texttt{runtime/cuda/stress:gpu:capped:disable:llp} exists only in the ``before'' Debug build: it is added by the scheduling pull request of the split, \fpr{65}, whose test files that build carries. It is not part of this branch.
+\item \texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} failed once in the Debug suite of the branch. Rerun 20 times on master Debug and on each Debug branch of the split, alternating, it failed 4/20 times on master and 1/20 on this branch, each time on its own check that a timing it needs occurred (``the memory of the matrix was never in use when a version came in''). It is a flaky test of master (\texttt{results/recv\_inplace/}).
+\end{itemize}
+The ``before'' runs excluded the 39 new and changed entries of \fpr{63}, among them the 3 \texttt{cuda\_batch\_status} entries that this branch changes; those are compared in Table~\ref{tab:tests} instead.
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+Not applicable. \fpr{11} runs once, at initialization, and \fpr{24} changes a test. No benchmark was run.
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+Not applicable, for the same reason. No profile was taken.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{../common/repro_system.tex}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_split/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Every script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{scripts/run\_all.sh}, the part for this branch: the 3 \texttt{cuda\_batch\_status} entries 5 times per build through \texttt{ctest -R ... --timeout 300 -j1 --output-on-failure} (\texttt{results/new-<build>/}); the direct runs of Table~\ref{tab:again} (\texttt{results/again-rel/}):
+\begin{lstlisting}
+tests/dsl/dtd/dtd_test_cuda_again_async --mca device_cuda_enabled 1 --mca device_cuda_mask 1 \
+    --mca device_enable_batching 1 --mca device_cuda_max_streams 3 --mca device_cuda_exec_delay_batch 0 \
+    --mca device cuda --mca runtime_num_cores 2 --mca mca_sched rnd|ll|ip
+\end{lstlisting}
+and the full suite, \texttt{ctest --timeout 300 -j1} (\texttt{results/ctest-full-<build>.log}).
+\item The master results reused from \fpr{63} are under \texttt{pr-63/results/} of the same branch: \texttt{new-brel}, \texttt{new-bdbg} (3 runs, 60\,s limit), \texttt{again-brel}, \texttt{ctest-full-brel.log} and \texttt{ctest-full-bdbg.log}.
+\item \texttt{scripts/recv\_inplace.sh}: the 20 alternating runs of \texttt{recv\_inplace:mp:3:mode2:fetch:even} (\texttt{results/recv\_inplace/}).
+\item Tables: \texttt{report/make\_results.py device}. The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\begin{itemize}
+\item \textbf{\fpr{11} is not tested at run time.} Its defect needs two device components that return modules. This build has CUDA only, HIP and Level Zero were not built, and no test in the tree builds two. The fix was checked by reading.
+\item \textbf{\fpr{24}'s livelock did not reproduce} on master on this node. Whether it occurs depends on how fast the AGAIN loop spins relative to the stream that releases the batch, which differs with the GPU and the core count; \fpr{24}'s measurements came from another configuration. The bound is kept without measured evidence of a failure here.
+\item \textbf{The two-manager hand-over of \fpr{24}'s second commit} needs two GPUs running the test's hooks at once. This node has one GPU and the registered entries use one device, so that path was not exercised.
+\end{itemize}
+
+\paragraph{Conclusion.} Both changes are small and local. \fpr{11} corrects a count whose effect needs two device components; \fpr{24} bounds a wait in a test and parks the task until its peer is published. Neither defect occurred on this node, so the evidence here is that the changes do not break anything: the device tests and the changed test pass, and the full suite shows no regression. Evidence that they fix their defects needs a build with two device components, and a configuration where the single-stream test livelocks.

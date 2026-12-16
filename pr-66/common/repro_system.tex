@@ -1,0 +1,25 @@
+\subsection{System}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Node & methane (ICL), shared login node \\
+CPU & 2$\times$ Intel Xeon Gold 6140 (36 cores, 72 hardware threads), 2.3\,GHz \\
+GPU & 1$\times$ NVIDIA A100-PCIE-40GB, driver 580.65.06 \\
+OS & Rocky Linux 9.9, kernel 6.1 \\
+Compiler & GCC 11.5.0; CUDA 12.6.77 \\
+MPI & Open MPI 5.0.5 (UCX 1.15, TCP and shared memory) \\
+Build & CMake 3.30.5, Ninja 1.12.1 \\
+\bottomrule
+\end{tabular}
+
+\subsection{Builds and the reuse of the master results}
+\begin{itemize}
+\item \textbf{after}: this branch alone, commit \sha{\HEADSHA}, in Release and in Debug with \texttt{PARSEC\_DEBUG\_PARANOID} and \texttt{PARSEC\_DEBUG\_NOISIER} (\texttt{scripts/build.sh}):
+\begin{lstlisting}
+cmake -S <src> -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release|Debug \
+      -DPARSEC_DIST_WITH_MPI=ON -DPARSEC_GPU_WITH_CUDA=ON -DPARSEC_GPU_WITH_HIP=OFF -DBUILD_TESTING=ON
+      # Debug adds: -DPARSEC_DEBUG_PARANOID=ON -DPARSEC_DEBUG_NOISIER=ON
+ninja -C <build>
+\end{lstlisting}
+\item \textbf{before}: master \sha{\BASESHA} with the 20 test files of \fpr{63} copied in and nothing else, built with the same options when \fpr{63} was evaluated. This branch's test files are byte-identical to those (checked file by file with \texttt{cmp}). Master's sources and these two build directories have not changed since, so their results are reused here unchanged: the new tests, the full suite and the area-specific runs of this report. The only exception is \texttt{schedmicro}, where both builds were run again, alternating, because timings drift with the load of the node.
+\item The branch is made of the original pull requests' commits, applied to master with \texttt{git cherry-pick -x} and signed. Every file it changes is byte-identical to the same file in \fpr{63}'s head \sha{e205c7f59}. The five branches of the split change disjoint sets of files and merge pairwise without conflict.
+\end{itemize}

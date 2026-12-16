@@ -1,0 +1,6 @@
+install rc=0
+link master rc=1
+link branch rc=0
+run branch rc=127
+run branch (CUDA lib dir added, as in #63) rc=127
+run branch (MPI and CUDA lib dirs added; cc gave no RPATH) rc=0

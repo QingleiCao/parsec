@@ -1,0 +1,3 @@
+      5 dsl/dtd/cuda_batch_status:1stream:delay0:gpu Passed
+      5 dsl/dtd/cuda_batch_status:1stream:delay1:gpu Passed
+      5 dsl/dtd/cuda_batch_status:gpu Passed

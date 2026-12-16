@@ -1,0 +1,7 @@
+Test project /home/qcao3/pr_split/sched/build-dbg
+    Start 518: dsl/dtd/recv_inplace:mp:3:mode2:fetch:even
+1/1 Test #518: dsl/dtd/recv_inplace:mp:3:mode2:fetch:even ...   Passed    0.36 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.39 sec

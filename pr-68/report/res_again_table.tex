@@ -1,0 +1,7 @@
+\begin{table}[htbp]\centering\small
+\caption{\fpr{24}: \texttt{dtd\_test\_cuda\_again\_async} with the options of \texttt{cuda\_batch\_status:1stream:delay0:gpu} (one CUDA stream, batching on, 2 cores), under the three schedulers that hung on master in \fpr{24}\textquotesingle s description. Release builds, 60\,s limit, 5 runs each. 124 = killed at the limit.}\label{tab:again}
+\begin{tabular}{@{}lll@{}}\toprule Scheduler & before Rel & after Rel \\\midrule
+\texttt{rnd} & 5/5 pass & 5/5 pass \\
+\texttt{ll} & 5/5 pass & 5/5 pass \\
+\texttt{ip} & 5/5 pass & 5/5 pass \\
+\bottomrule\end{tabular}\end{table}

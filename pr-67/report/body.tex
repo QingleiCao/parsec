@@ -1,0 +1,136 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+This pull request fixes three defects in the PTG compiler, \texttt{parsec/interfaces/ptg/ptg-compiler/jdf2c.c} (+119/$-$50 lines), and adds three tests (+555 lines):
+\begin{itemize}
+\item \fpr{17}: for a task class without data input, the generated datatype lookup answers a control-input query with an output datatype; a control dependency across ranks is then sent as data;
+\item \fpr{20}: two dependencies of one flow that name their range index the same make the generated C declare it twice, which does not compile;
+\item \fpr{26}: the \texttt{device} property of a body has no effect, and a JDF using it on a CPU body does not compile.
+\end{itemize}
+The three were combined, with eight others, in \fpr{63}. \fpr{63} proved too large to review, so it is split by area, and this pull request carries its PTG-compiler part, unchanged: the four commits of the three pull requests, cherry-picked onto master \sha{\BASESHA}.
+
+\paragraph{Findings.} All 7 new ctest entries pass in every run with the branch (5 runs, Release and Debug). On master, the two tests of \fpr{20} and \fpr{26} do not compile, and \texttt{ctl\_into\_write\_only:mp} aborts in every run, in the remote-dependency code, as \fpr{17} describes. For the 121 C files that \texttt{jdf2c} generates from the tree's JDFs, the branch changes only the lookup functions that \fpr{17} targets, plus the two new tests. In the full suite, no entry that passes on master fails because of the branch.
+
+\paragraph{Limitations.} The control-input defect of \fpr{17} needs two ranks; it was tested with 2 ranks on one node. The \texttt{device} property was tested with one CUDA device, so its modulo over several devices was not exercised.
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+\fpr{63} combined eleven small fixes so that they could be reviewed and merged once. Its 26 files span five areas, each needing a different reviewer, so it is split into five pull requests that change disjoint sets of files. This one holds the three PTG-compiler fixes and their tests (Table~\ref{tab:prs}). The original pull requests stay available for their full discussion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The three pull requests in this one, in the order their commits were applied. ``Source'' and ``tests'' are lines added/removed by each. The last column gives the place on master \sha{\BASESHA} where the defect is still present.}\label{tab:prs}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+PR & Defect & Source & Tests & On master \\
+\midrule
+\#17 & The datatype lookup of a class without data input answers a control-input query with an output datatype & +11/$-$11 & +145 & \texttt{jdf2c.c:6466\textendash{}6481} \\
+\#20 & Two dependencies of one flow with the same named-range index: the generated C redeclares it & +29/$-$1 & +200 & \texttt{jdf2c.c} (successor iterators) \\
+\#26 & The \texttt{device=} property of a body has no effect (shadowed \texttt{dev\_index}); the CPU selection function is missing & +79/$-$38 & +210 & \texttt{jdf2c.c:6889} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+\paragraph{\fpr{17}: control inputs in the datatype lookup.} The generated \texttt{datatype\_lookup\_of\_<class>()} answers two kinds of query. An input query has \texttt{0x80000000} set and carries a flow index; an output query carries a mask of dependency indexes. For a class without data input, the guard that sends an input query to \texttt{no\_mask\_match} was not generated. A control-input query then fell through to the output section and could return an output's datatype. The receiver took the control for data and sent a GET for a dependency the sender had already released, which aborts in \texttt{remote\_dep\_comm\_save\_put\_cb} or hangs. The fix always generates the guard and the label:
+\begin{lstlisting}
++  if( (*flow_mask) & 0x80000000U ) { /* these are the input dependencies remote datatypes  */
++    goto no_mask_match;
++  }
+   /* these are the output dependencies remote datatypes */
++ no_mask_match:
+\end{lstlisting}
+
+\paragraph{\fpr{20}: a named range declared twice.} Two dependencies of one flow can name their range index the same, for example \texttt{-> [k = 0..NB-1] A LOW(k)} and \texttt{-> [k = NB..2*NB-1] A HIGH(k)}. The generated successor iterator then declared \texttt{k} twice and did not compile. The fix declares it once per flow and direction, and every dependency assigns it before reading it.
+
+\paragraph{\fpr{26}: the \texttt{device} property of a body.} \texttt{BODY [type=CUDA device=k]} is turned into an \texttt{evaluate} function that sets \texttt{selected\_device}. Its search loop declared a second \texttt{dev\_index}, which shadowed the outer one, so the property had no effect. The CPU variant of the function was not generated at all, so a JDF using the property on a CPU body did not compile (``\texttt{'k' undeclared}''). The fix adds one generator, \texttt{jdf\_generate\_code\_select\_device()}. The generated function picks, among the enabled devices of the body's type, the one of rank $k \bmod n$. A negative value leaves the choice to the runtime, and \texttt{NEXT} is returned when the taskpool has no device of that type.
+
+\paragraph{Tests added.} \texttt{dsl/ptg/ctl\_into\_write\_only}(\texttt{:mp}) for \fpr{17}, \texttt{dsl/ptg/ptgpp/named\_ranges}(\texttt{:mp}) for \fpr{20}, and \texttt{dsl/ptg/ptgpp/device\_property}(\texttt{:mp}, \texttt{:gpu}) for \fpr{26}.
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{Generated code of the existing JDFs}\label{sec:gen}
+A compiler change can alter every JDF of the tree, so the C files generated by \texttt{jdf2c} were compared between the Release build of master and that of this branch: 121 files present in both. The result (\texttt{results/generated\_code\_diff.txt}):
+\begin{itemize}
+\item 97 files are byte-identical;
+\item 22 files differ only by the guard and label of \fpr{17}, 34 lookup functions in all, each of a class without data input;
+\item the other two are this pull request's own tests: \texttt{named\_ranges.c}, where the duplicate declarations of \texttt{k} are gone (\fpr{20}) and one guard is added, and \texttt{device\_property.c}, which gains the selection functions of \fpr{26}.
+\end{itemize}
+So, for JDFs that compiled before, \fpr{20} and \fpr{26} change no generated code, and \fpr{17} changes only lookup functions that had no guard. (The Bison parser \texttt{parsec.y.c} also differs, in its \texttt{\#line} paths only.)
+
+\subsection{Tests that do not compile on master}\label{sec:compile}
+On master, two of the new tests do not compile. The compiler generates invalid C for them, which is the defect the corresponding fix addresses:
+\begin{lstlisting}
+tests/dsl/ptg/ptgpp/device_property.c:540:19: error: 'k' undeclared (first use in this function)      (PR #26)
+tests/dsl/ptg/ptgpp/named_ranges.c:571:7: error: redeclaration of 'k' with no linkage                (PR #20)
+\end{lstlisting}
+Their entries are therefore ``not built'' on master: ctest reports the single-process entries as \emph{Not Run}, and the \texttt{:mp} entries fail because \texttt{mpiexec} finds no executable. This branch builds with no error, in Release and in Debug.
+
+\subsection{New tests}
+Table~\ref{tab:tests} gives the outcomes. On master, \texttt{ctl\_into\_write\_only} passes in one process, where no control dependency crosses a rank, and \texttt{ctl\_into\_write\_only:mp} fails in every run. In Release it dies with \texttt{An error occurred in MPI\_Isend}; in Debug it aborts on \texttt{Assertion `0 != deps->pending\_ack' failed} in \texttt{remote\_dep\_comm\_save\_put\_cb()}, the receiver having sent a GET for a control dependency. The entries of \texttt{device\_property} and \texttt{named\_ranges} are not built on master (Section~\ref{sec:compile}). With the branch, all 7 entries pass in all 5 runs of both builds, \texttt{device\_property:gpu} included.
+
+\input{res_tests_table.tex}
+
+\subsection{Full test suite}\label{sec:full}
+\input{res_full_table.tex}
+Among the entries the two runs have in common, those that passed on master and did not pass with the branch are: Release: \REGRel; Debug: \REGDbg. The entries that did not pass:
+\begingroup\raggedright
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\endgroup
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on this 36-core node. It fails on every build, master included.
+\item \texttt{parsec\_build\_tests} fails only in the ``before'' builds, because \texttt{device\_property} and \texttt{named\_ranges} do not compile on master (Section~\ref{sec:compile}). This branch builds all of its tests.
+\item \texttt{runtime/cuda/stress:gpu:capped:disable:llp} exists only in the ``before'' Debug build: it is added by the scheduling pull request of the split, \fpr{65}, whose test files that build carries. It is not part of this branch.
+\item \texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} failed once in the Debug suite of the branch. Rerun 20 times on master Debug and on each Debug branch of the split, alternating, it failed 4/20 times on master and 3/20 on this branch, each time on its own check that a timing it needs occurred (``the memory of the matrix was never in use when a version came in''). It is a flaky DTD test of master; this branch changes only the PTG compiler (\texttt{results/recv\_inplace/}).
+\end{itemize}
+Entry counts differ between the columns because the ``before'' runs excluded the 39 new and changed entries of \fpr{63} (including the 3 existing \texttt{cuda\_batch\_status} entries), while the ``after'' runs include this branch's 7 new entries and those 3.
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+No benchmark was run. For the existing JDFs, the only change in generated code is \fpr{17}'s guard in lookup functions of classes without data input (Section~\ref{sec:gen}): one test and a jump, executed when a datatype is looked up for a remote dependency. The other two fixes generate no different code for JDFs that compiled before.
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+Not applicable: the change is in the code generator, and the generated code of the existing JDFs changes only as described above. No profile was taken.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{../common/repro_system.tex}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_split/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Every script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{scripts/run\_all.sh}, the part for this branch: the 7 new entries 5 times per build through \texttt{ctest -R ... --timeout 300 -j1 --output-on-failure} (\texttt{results/new-<build>/}), and the full suite, \texttt{ctest --timeout 300 -j1} (\texttt{results/ctest-full-<build>.log}).
+\item Generated code: each \texttt{.c} file containing \texttt{jdf2c} under the master Release build compared with \texttt{cmp} and \texttt{diff} to the same file of this branch's Release build (\texttt{results/generated\_code\_diff.txt}).
+\item The master results reused from \fpr{63} are under \texttt{pr-63/results/} of the same branch: \texttt{new-brel}, \texttt{new-bdbg} (3 runs, 60\,s limit), \texttt{ctest-full-brel.log} and \texttt{ctest-full-bdbg.log}.
+\item \texttt{scripts/recv\_inplace.sh}: the 20 alternating runs of \texttt{recv\_inplace:mp:3:mode2:fetch:even} (\texttt{results/recv\_inplace/}).
+\item The compiler errors of master are from \fpr{63}'s build log, \texttt{pr-63/results/before\_compile/brel\_errors.txt}.
+\item Tables: \texttt{report/make\_results.py ptg}. The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\begin{itemize}
+\item \textbf{One node.} \texttt{ctl\_into\_write\_only:mp} ran 2 ranks on one node, so \fpr{17}'s remote path was tested without a network.
+\item \textbf{One CUDA device.} \texttt{device\_property:gpu} chose among one device, so the $k \bmod n$ selection over several devices of \fpr{26} was not exercised at run time. HIP was not built.
+\end{itemize}
+
+\paragraph{Conclusion.} Each of the three defects is present on master: two make the compiler emit C that does not compile, and one makes a control dependency across ranks abort. Each has a test that fails on master and passes with the branch, in Release and in Debug. For JDFs that compiled before, the only change in generated code is \fpr{17}'s guard in the lookup functions it targets, and the full suite shows no regression.

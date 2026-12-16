@@ -1,0 +1,210 @@
+{
+ "new_tests": {
+  "dsl/dtd/war_last_reader": {
+   "brel": "3/3 fail",
+   "rel": "5/5 pass",
+   "bdbg": "3/3 fail",
+   "dbg": "5/5 pass"
+  },
+  "dsl/dtd/war_remote_reader:mp:2": {
+   "brel": "3/3 skip",
+   "rel": "5/5 skip",
+   "bdbg": "3/3 skip",
+   "dbg": "5/5 skip"
+  },
+  "dsl/dtd/war_remote_reader:mp:4": {
+   "brel": "3/3 skip",
+   "rel": "5/5 skip",
+   "bdbg": "3/3 skip",
+   "dbg": "5/5 skip"
+  },
+  "dsl/dtd/war_remote_reader:mp:2:gpu": {
+   "brel": "3/3 skip",
+   "rel": "5/5 skip",
+   "bdbg": "3/3 skip",
+   "dbg": "5/5 skip"
+  }
+ },
+ "new_runs": {
+  "brel": 3,
+  "rel": 5,
+  "bdbg": 3,
+  "dbg": 5
+ },
+ "full": {
+  "brel": {
+   "pass": 517,
+   "fail": 2,
+   "skip": 2
+  },
+  "rel": {
+   "pass": 522,
+   "skip": 5,
+   "fail": 1
+  },
+  "bdbg": {
+   "pass": 518,
+   "fail": 2,
+   "crash": 1,
+   "skip": 2
+  },
+  "dbg": {
+   "pass": 523,
+   "skip": 5,
+   "fail": 1
+  }
+ },
+ "full_nonpass": {
+  "brel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ]
+  ],
+  "rel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ]
+  ],
+  "bdbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ],
+   [
+    "runtime/cuda/stress:gpu:capped:disable:llp",
+    "Exception: SegFault"
+   ]
+  ],
+  "dbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ]
+  ]
+ },
+ "regressions": {
+  "rel": [],
+  "dbg": []
+ },
+ "wrr": {
+  "brel": {
+   "np2": {
+    "rc 1": 10
+   },
+   "np4": {
+    "rc 1": 10
+   },
+   "np2gpu": {
+    "pass": 9,
+    "timeout": 1
+   }
+  },
+  "rel": {
+   "np2": {
+    "pass": 10
+   },
+   "np4": {
+    "pass": 10
+   },
+   "np2gpu": {
+    "pass": 10
+   }
+  },
+  "bdbg": {
+   "np2": {
+    "rc 1": 10
+   },
+   "np4": {
+    "rc 1": 10
+   },
+   "np2gpu": {
+    "pass": 9,
+    "signal 6": 1
+   }
+  },
+  "dbg": {
+   "np2": {
+    "pass": 10
+   },
+   "np4": {
+    "pass": 10
+   },
+   "np2gpu": {
+    "pass": 9,
+    "signal 6": 1
+   }
+  }
+ },
+ "wlr": {
+  "brel": {
+   "rc 1": 20
+  },
+  "rel": {
+   "pass": 20
+  },
+  "bdbg": {
+   "rc 1": 20
+  },
+  "dbg": {
+   "pass": 20
+  }
+ },
+ "wrong": {
+  "brel|np2": {
+   "wrr_wrong": 3268
+  },
+  "brel|np4": {
+   "wrr_wrong": 2703
+  },
+  "brel|np2gpu": {
+   "wrr_wrong": 0
+  },
+  "brel|wlr": {
+   "wlr_wrong": 4221
+  },
+  "rel|np2": {
+   "wrr_wrong": 0
+  },
+  "rel|np4": {
+   "wrr_wrong": 0
+  },
+  "rel|np2gpu": {
+   "wrr_wrong": 0
+  },
+  "rel|wlr": {},
+  "bdbg|np2": {
+   "wrr_wrong": 6007
+  },
+  "bdbg|np4": {
+   "wrr_wrong": 13704
+  },
+  "bdbg|np2gpu": {
+   "wrr_wrong": 0,
+   "assert_runs": 1
+  },
+  "bdbg|wlr": {
+   "wlr_wrong": 3848
+  },
+  "dbg|np2": {
+   "wrr_wrong": 0
+  },
+  "dbg|np4": {
+   "wrr_wrong": 0
+  },
+  "dbg|np2gpu": {
+   "wrr_wrong": 0,
+   "assert_runs": 1
+  },
+  "dbg|wlr": {}
+ }
+}

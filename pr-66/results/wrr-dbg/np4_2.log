@@ -1,0 +1,40 @@
+[1797447650.824010] [methane:3812000:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797447650.845579] [methane:3811998:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797447650.847262] [methane:3811999:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797447650.849566] [methane:3811997:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1;37;43mW@00003[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00002[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00002[0m GPU[0:cuda(0)] Requested 4194304 bytes on GPU device, but only 3997696 bytes are available -- reducing allocation to 95% of max available
+[1;37;43mW@00002[0m /home/qcao3/pr_split/dtd/src/parsec/mca/device/cuda/device_cuda_module.c:454 cudaMalloc out of memory
+[1;37;43mW@00002[0m GPU[0:cuda(0)] Allocating 4194304 bytes of memory on the GPU device failed (initial_free_mem was 3997696)
+rank 0 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 0 of 4, behind: 1536 of 1536 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 0 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 3 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 3 of 4, behind: 1536 of 1536 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 3 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 2 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 2 of 4, behind: 1536 of 1536 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 2 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 1 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 1 of 4, behind: 1536 of 1536 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 1 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here

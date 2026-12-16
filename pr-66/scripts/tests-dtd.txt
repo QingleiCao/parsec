@@ -1,0 +1,4 @@
+dsl/dtd/war_last_reader
+dsl/dtd/war_remote_reader:mp:2
+dsl/dtd/war_remote_reader:mp:4
+dsl/dtd/war_remote_reader:mp:2:gpu

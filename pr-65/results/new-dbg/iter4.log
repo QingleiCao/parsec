@@ -1,0 +1,57 @@
+Test project /home/qcao3/pr_split/sched/build-dbg
+      Start  74: runtime/scheduling:nokeep:ap
+ 1/26 Test  #74: runtime/scheduling:nokeep:ap ...........   Passed    2.70 sec
+      Start  75: runtime/scheduling:nokeep:gd
+ 2/26 Test  #75: runtime/scheduling:nokeep:gd ...........   Passed    2.58 sec
+      Start  76: runtime/scheduling:nokeep:ip
+ 3/26 Test  #76: runtime/scheduling:nokeep:ip ...........   Passed    2.54 sec
+      Start  77: runtime/scheduling:nokeep:lfq
+ 4/26 Test  #77: runtime/scheduling:nokeep:lfq ..........   Passed    2.51 sec
+      Start  78: runtime/scheduling:nokeep:lhq
+ 5/26 Test  #78: runtime/scheduling:nokeep:lhq ..........   Passed    2.72 sec
+      Start  79: runtime/scheduling:nokeep:ll
+ 6/26 Test  #79: runtime/scheduling:nokeep:ll ...........   Passed    2.41 sec
+      Start  80: runtime/scheduling:nokeep:llp
+ 7/26 Test  #80: runtime/scheduling:nokeep:llp ..........   Passed    2.42 sec
+      Start  81: runtime/scheduling:nokeep:ltq
+ 8/26 Test  #81: runtime/scheduling:nokeep:ltq ..........   Passed    2.89 sec
+      Start  82: runtime/scheduling:nokeep:pbq
+ 9/26 Test  #82: runtime/scheduling:nokeep:pbq ..........   Passed    2.70 sec
+      Start  83: runtime/scheduling:nokeep:rnd
+10/26 Test  #83: runtime/scheduling:nokeep:rnd ..........   Passed    2.68 sec
+      Start  84: runtime/scheduling:nokeep:spq
+11/26 Test  #84: runtime/scheduling:nokeep:spq ..........   Passed    2.41 sec
+      Start  98: runtime/cuda/arch_probe:gpu
+12/26 Test  #98: runtime/cuda/arch_probe:gpu ............   Passed    0.37 sec
+      Start 107: runtime/cuda/gpu_decline:gpu:ap
+13/26 Test #107: runtime/cuda/gpu_decline:gpu:ap ........   Passed    0.53 sec
+      Start 108: runtime/cuda/gpu_decline:gpu:gd
+14/26 Test #108: runtime/cuda/gpu_decline:gpu:gd ........   Passed    0.48 sec
+      Start 109: runtime/cuda/gpu_decline:gpu:ip
+15/26 Test #109: runtime/cuda/gpu_decline:gpu:ip ........   Passed    0.46 sec
+      Start 110: runtime/cuda/gpu_decline:gpu:lfq
+16/26 Test #110: runtime/cuda/gpu_decline:gpu:lfq .......   Passed    0.45 sec
+      Start 111: runtime/cuda/gpu_decline:gpu:lhq
+17/26 Test #111: runtime/cuda/gpu_decline:gpu:lhq .......   Passed    0.45 sec
+      Start 112: runtime/cuda/gpu_decline:gpu:ll
+18/26 Test #112: runtime/cuda/gpu_decline:gpu:ll ........   Passed    0.46 sec
+      Start 113: runtime/cuda/gpu_decline:gpu:llp
+19/26 Test #113: runtime/cuda/gpu_decline:gpu:llp .......   Passed    0.45 sec
+      Start 114: runtime/cuda/gpu_decline:gpu:ltq
+20/26 Test #114: runtime/cuda/gpu_decline:gpu:ltq .......   Passed    0.46 sec
+      Start 115: runtime/cuda/gpu_decline:gpu:pbq
+21/26 Test #115: runtime/cuda/gpu_decline:gpu:pbq .......   Passed    0.46 sec
+      Start 116: runtime/cuda/gpu_decline:gpu:rnd
+22/26 Test #116: runtime/cuda/gpu_decline:gpu:rnd .......   Passed    0.46 sec
+      Start 117: runtime/cuda/gpu_decline:gpu:spq
+23/26 Test #117: runtime/cuda/gpu_decline:gpu:spq .......   Passed    0.45 sec
+      Start 149: runtime/cuda/host_read_writeback:gpu
+24/26 Test #149: runtime/cuda/host_read_writeback:gpu ...   Passed    0.42 sec
+      Start 164: runtime/host_inputs
+25/26 Test #164: runtime/host_inputs ....................   Passed    0.23 sec
+      Start 165: runtime/host_inputs:gpu
+26/26 Test #165: runtime/host_inputs:gpu ................   Passed    0.42 sec
+
+100% tests passed, 0 tests failed out of 26
+
+Total Test time (real) =  35.14 sec

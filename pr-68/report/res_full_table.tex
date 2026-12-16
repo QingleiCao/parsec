@@ -1,0 +1,8 @@
+\begin{table}[htbp]\centering\small
+\caption{Full \texttt{ctest} suite, serial, 300\,s limit per entry. The ``before'' runs are those of master with all 39 new entries of \fpr{63} excluded (\texttt{ctest -E}); the ``after'' runs are of this branch alone and include its own new entries. Section~\ref{sec:full} compares the entries the two have in common.}\label{tab:full}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule Build & entries & pass & fail & crash & timeout & skip \\\midrule
+before Rel & 521 & 517 & 2 & 0 & 0 & 2 \\
+after Rel & 524 & 521 & 1 & 0 & 0 & 2 \\
+before Dbg & 523 & 518 & 2 & 1 & 0 & 2 \\
+after Dbg & 525 & 521 & 2 & 0 & 0 & 2 \\
+\bottomrule\end{tabular}\end{table}

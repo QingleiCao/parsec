@@ -1,0 +1,13 @@
+prefix=/opt/parsec-pc-test
+exec_prefix=${prefix}/bin
+libdir=${prefix}/lib64
+includedir=${prefix}/include
+
+Name: PaRSEC
+Description: Parallel Runtime Scheduling and Execution Controller
+Version: 4.1.0
+Requires: hwloc
+Libs: -L${libdir} -lparsec -L/usr/lib/gcc/x86_64-redhat-linux/11 -L/usr/lib64 -L/lib64 -L/apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/intel-oneapi-mkl-2024.2.2-gmswvhnqpsibivkjbt5nuay46ydpn6n4/mkl/2024.2/lib -L/usr/lib -lgfortran -lm -lgcc_s -lgcc -lquadmath -lm -lc -lgcc_s -lgcc /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/openmpi-5.0.5-24tp3ez2epnadfl3x57bpvg5epgjshqh/lib/libmpi.so /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/hwloc-2.11.1-qvvqdnanxyqzsrghcedypkvkbk57pkhu/lib/libhwloc.so 
+Libs.private: 
+Cflags: -I${includedir}  -I/apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/hwloc-2.11.1-qvvqdnanxyqzsrghcedypkvkbk57pkhu/include -I/apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/openmpi-5.0.5-24tp3ez2epnadfl3x57bpvg5epgjshqh/include 
+

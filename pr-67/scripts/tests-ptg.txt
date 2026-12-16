@@ -1,0 +1,7 @@
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/device_property:mp
+dsl/ptg/ptgpp/device_property:gpu
+dsl/ptg/ptgpp/named_ranges
+dsl/ptg/ptgpp/named_ranges:mp
+dsl/ptg/ctl_into_write_only
+dsl/ptg/ctl_into_write_only:mp

@@ -1,0 +1,35 @@
+[1797447683.280450] [methane:3815814:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797447683.282863] [methane:3815813:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+dtd_test_war_remote_reader: /home/qcao3/pr_split/dtd/src/parsec/scheduling.c:234: __parsec_execute: Assertion `copy->version == copy->original->device_copies[0]->version' failed.
+[methane:3815813] *** Process received signal ***
+[methane:3815813] Signal: Aborted (6)
+[methane:3815813] Signal code:  (-6)
+[methane:3815813] [ 0] /lib64/libc.so.6(+0x3fb30)[0x7f251e90bb30]
+[methane:3815813] [ 1] /lib64/libc.so.6(+0x8d34c)[0x7f251e95934c]
+[methane:3815813] [ 2] /lib64/libc.so.6(raise+0x16)[0x7f251e90ba86]
+[methane:3815813] [ 3] /lib64/libc.so.6(abort+0xd3)[0x7f251e8f5873]
+[methane:3815813] [ 4] /lib64/libc.so.6(+0x2979b)[0x7f251e8f579b]
+[methane:3815813] [ 5] /lib64/libc.so.6(+0x387c6)[0x7f251e9047c6]
+[methane:3815813] [ 6] /home/qcao3/pr_split/dtd/build-dbg/parsec/libparsec.so.4(__parsec_execute+0x7a6)[0x7f2524e1cb6b]
+[methane:3815813] [ 7] /home/qcao3/pr_split/dtd/build-dbg/parsec/libparsec.so.4(+0x6cf03)[0x7f2524e1df03]
+[methane:3815813] [ 8] /home/qcao3/pr_split/dtd/build-dbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8)[0x7f2524e1e1df]
+[methane:3815813] [ 9] /home/qcao3/pr_split/dtd/build-dbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee)[0x7f2524e1eb99]
+[methane:3815813] [10] /home/qcao3/pr_split/dtd/build-dbg/parsec/libparsec.so.4(+0x5254c)[0x7f2524e0354c]
+[methane:3815813] [11] /lib64/libc.so.6(+0x8b529)[0x7f251e957529]
+[methane:3815813] [12] /lib64/libc.so.6(+0x110a30)[0x7f251e9dca30]
+[methane:3815813] *** End of error message ***
+--------------------------------------------------------------------------
+prterun noticed that process rank 0 with PID 3815813 on node methane exited on
+signal 6 (Aborted).
+--------------------------------------------------------------------------

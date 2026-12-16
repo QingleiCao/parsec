@@ -1,0 +1,77 @@
+{
+ "full": {
+  "brel": {
+   "pass": 517,
+   "fail": 2,
+   "skip": 2
+  },
+  "rel": {
+   "pass": 521,
+   "skip": 2,
+   "fail": 1
+  },
+  "bdbg": {
+   "pass": 518,
+   "fail": 2,
+   "crash": 1,
+   "skip": 2
+  },
+  "dbg": {
+   "pass": 522,
+   "skip": 2,
+   "fail": 1
+  }
+ },
+ "full_nonpass": {
+  "brel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ]
+  ],
+  "rel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ]
+  ],
+  "bdbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ],
+   [
+    "runtime/cuda/stress:gpu:capped:disable:llp",
+    "Exception: SegFault"
+   ]
+  ],
+  "dbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ]
+  ]
+ },
+ "regressions": {
+  "rel": [],
+  "dbg": []
+ },
+ "pkgconfig_rc": {
+  "install": 0,
+  "link master": 1,
+  "link branch": 0,
+  "run branch": 127
+ },
+ "libs_master": "-L/home/qcao3/issue_triage_2026-12-07/install-mrel/lib64 -lparsec -L/usr/lib/gcc/x86_64-redhat-linux/11 -L/lib64 -L/usr/lib -lgfortran -lquadmath -lm -lc -lgcc_s -lgcc /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/openmpi-5.0.5-24tp3ez2epnadfl3x57bpvg5epgjshqh/lib/libmpi.so /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/hwloc-2.11.1-qvvqdnanxyqzsrghcedypkvkbk57pkhu/lib/libhwloc.so -lCUDA::cudart_static_deps -lhwloc",
+ "link_master": "/usr/bin/ld: cannot find -lCUDA::cudart_static_deps\ncollect2: error: ld returned 1 exit status",
+ "libs_branch": "-L/home/qcao3/pr_split/build/install-rel/lib64 -lparsec -L/usr/lib/gcc/x86_64-redhat-linux/11 -L/lib64 -L/usr/lib -lgfortran -lquadmath -lm -lc -lgcc_s -lgcc /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/openmpi-5.0.5-24tp3ez2epnadfl3x57bpvg5epgjshqh/lib/libmpi.so /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/hwloc-2.11.1-qvvqdnanxyqzsrghcedypkvkbk57pkhu/lib/libhwloc.so /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cuda-12.6.2-bgp6v4qsxic23yb6tryztyjtblds2x6r/lib64/libcudart.so /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cuda-12.6.2-bgp6v4qsxic23yb6tryztyjtblds2x6r/targets/x86_64-linux/lib/stubs/libcuda.so -ldl /usr/lib64/librt.a -lhwloc",
+ "link_branch": ""
+}

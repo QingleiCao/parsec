@@ -1,0 +1,20 @@
+Test project /home/qcao3/pr_split/dtd/build-dbg
+    Start  87: runtime/cuda/arch_probe:gpu
+1/5 Test  #87: runtime/cuda/arch_probe:gpu ..........   Passed    0.25 sec
+    Start 392: dsl/dtd/war_last_reader
+2/5 Test #392: dsl/dtd/war_last_reader ..............   Passed    3.60 sec
+    Start 445: dsl/dtd/war_remote_reader:mp:2
+3/5 Test #445: dsl/dtd/war_remote_reader:mp:2 .......***Skipped   0.60 sec
+    Start 446: dsl/dtd/war_remote_reader:mp:4
+4/5 Test #446: dsl/dtd/war_remote_reader:mp:4 .......***Skipped   0.65 sec
+    Start 447: dsl/dtd/war_remote_reader:mp:2:gpu
+5/5 Test #447: dsl/dtd/war_remote_reader:mp:2:gpu ...***Skipped   1.61 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   6.73 sec
+
+The following tests did not run:
+	445 - dsl/dtd/war_remote_reader:mp:2 (Skipped)
+	446 - dsl/dtd/war_remote_reader:mp:4 (Skipped)
+	447 - dsl/dtd/war_remote_reader:mp:2:gpu (Skipped)

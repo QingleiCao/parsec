@@ -1,0 +1,28 @@
+tests/runtime/nb_tasks/hold_user_trigger.c guards_added=1 other_changed_lines=0
+tests/collections/two_dim_band/two_dim_band_free.c guards_added=3 other_changed_lines=0
+tests/runtime/nb_tasks/defer_max_param.c guards_added=1 other_changed_lines=0
+tests/runtime/nb_tasks/callback_adds_taskpool.c guards_added=1 other_changed_lines=0
+tests/collections/redistribute/redistribute_bound.c guards_added=2 other_changed_lines=0
+tests/runtime/nb_tasks/recursive_completion.c guards_added=1 other_changed_lines=0
+tests/runtime/nb_tasks/nested_wait_callback.c guards_added=1 other_changed_lines=0
+tests/runtime/nb_tasks/complete_outside_loop.c guards_added=1 other_changed_lines=0
+tests/runtime/nb_tasks/nested_wait_other_stream.c guards_added=1 other_changed_lines=0
+tests/dsl/ptg/ctl_into_write_only.c guards_added=2 other_changed_lines=0
+tests/dsl/ptg/ptgpp/write_check.c guards_added=1 other_changed_lines=0
+tests/dsl/ptg/controlgather/ctlgat.c guards_added=3 other_changed_lines=0
+tests/dsl/ptg/local-indices/local_indices.c guards_added=1 other_changed_lines=0
+tests/runtime/scheduling/ep.c guards_added=2 other_changed_lines=0
+tests/dsl/ptg/choice/choice.c guards_added=1 other_changed_lines=0
+tests/dsl/ptg/ptgpp/named_ranges.c guards_added=1 other_changed_lines=2
+tests/dsl/ptg/ptgpp/device_property.c guards_added=0 other_changed_lines=84
+tests/dsl/ptg/ptgpp/new_copy.c guards_added=1 other_changed_lines=0
+tests/apps/generalized_reduction/BT_reduction.c guards_added=1 other_changed_lines=0
+tests/dsl/ptg/user-defined-functions/utt.c guards_added=4 other_changed_lines=0
+tests/apps/haar_tree/walk.c guards_added=2 other_changed_lines=0
+tests/api/touch.c guards_added=1 other_changed_lines=0
+tests/apps/haar_tree/project.c guards_added=2 other_changed_lines=0
+parsec/interfaces/ptg/ptg-compiler/parsec.y.c guards_added=0 other_changed_lines=348
+tests/apps/pingpong/bandwidth.c guards_added=1 other_changed_lines=0
+# Method: every .c file containing "jdf2c" in ~/pr_easy_fixes/build-brel (master + #63's tests) compared with
+# ~/pr_split/ptg/build-rel (this branch), both Release. parsec.y.c is the Bison parser, not jdf2c output;
+# its 348 differing lines are all "#line" directives with the source path.

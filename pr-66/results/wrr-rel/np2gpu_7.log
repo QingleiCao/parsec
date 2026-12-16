@@ -1,0 +1,18 @@
+[1797447576.491249] [methane:3808990:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797447576.493571] [methane:3808989:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+rank 0 of 2, ahead: 128 of 128 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 0 of 2, behind: 1024 of 1024 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 0 of 2: 36 threads, first writers on CUDA, 1024 hold-ups of 1024 behind sequences owned here
+rank 1 of 2, ahead: 128 of 128 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 1 of 2, behind: 1024 of 1024 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 1 of 2: 36 threads, first writers on CUDA, 1024 hold-ups of 1024 behind sequences owned here

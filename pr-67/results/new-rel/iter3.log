@@ -1,0 +1,19 @@
+Test project /home/qcao3/pr_split/ptg/build-rel
+    Start 267: dsl/ptg/ptgpp/device_property
+1/7 Test #267: dsl/ptg/ptgpp/device_property .......   Passed    0.22 sec
+    Start 268: dsl/ptg/ptgpp/device_property:mp
+2/7 Test #268: dsl/ptg/ptgpp/device_property:mp ....   Passed    0.29 sec
+    Start 269: dsl/ptg/ptgpp/device_property:gpu
+3/7 Test #269: dsl/ptg/ptgpp/device_property:gpu ...   Passed    0.46 sec
+    Start 273: dsl/ptg/ptgpp/named_ranges
+4/7 Test #273: dsl/ptg/ptgpp/named_ranges ..........   Passed    0.23 sec
+    Start 278: dsl/ptg/ptgpp/named_ranges:mp
+5/7 Test #278: dsl/ptg/ptgpp/named_ranges:mp .......   Passed    0.32 sec
+    Start 302: dsl/ptg/ctl_into_write_only
+6/7 Test #302: dsl/ptg/ctl_into_write_only .........   Passed    0.22 sec
+    Start 303: dsl/ptg/ctl_into_write_only:mp
+7/7 Test #303: dsl/ptg/ctl_into_write_only:mp ......   Passed    0.30 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   2.07 sec

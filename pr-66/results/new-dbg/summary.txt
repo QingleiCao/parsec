@@ -1,0 +1,5 @@
+      5 dsl/dtd/war_last_reader Passed
+      5 dsl/dtd/war_remote_reader:mp:2 Skipped
+      5 dsl/dtd/war_remote_reader:mp:2:gpu Skipped
+      5 dsl/dtd/war_remote_reader:mp:4 Skipped
+      5 runtime/cuda/arch_probe:gpu Passed

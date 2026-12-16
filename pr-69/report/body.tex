@@ -1,0 +1,116 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+A program built with \texttt{pkg-config --libs parsec} against a CUDA-enabled install of master does not link: \texttt{parsec.pc} contains the CMake target name \texttt{-lCUDA::cudart\_static\_deps}, which the linker takes for a library. This pull request (\fpr{45}, top-level \texttt{CMakeLists.txt}, +73 lines) replaces CMake targets in \texttt{parsec.pc} with the files of the imported libraries.
+
+\fpr{45} was combined, with ten others, in \fpr{63}. \fpr{63} proved too large to review, so it is split by area, and this pull request carries its build part, unchanged: the one commit of \fpr{45}, cherry-picked onto master \sha{\BASESHA}.
+
+\paragraph{Findings.} Against master's install, a program compiled with \texttt{\$(pkg-config --cflags --libs parsec)} does not link (\texttt{cannot find -lCUDA::cudart\_static\_deps}). Against this branch's install it links, and it runs. Configured without accelerators, master and the branch write byte-identical \texttt{parsec.pc} files. The full suite shows no regression.
+
+\paragraph{Limitations.} HIP was not built, so the \texttt{hip::host} branch of the expansion was not exercised.
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+\fpr{63} combined eleven small fixes so that they could be reviewed and merged once. Its 26 files span five areas, each needing a different reviewer, so it is split into five pull requests that change disjoint sets of files. This one is the build fix. The original pull request stays available for its full discussion.
+
+The \texttt{Libs:} line of \texttt{parsec.pc} is written from \texttt{EXTRA\_LIBS}. That list took the libraries of the CUDA and HIP runtimes from the \texttt{INTERFACE\_LINK\_LIBRARIES} of the imported targets \texttt{CUDA::cudart} and \texttt{hip::host}. Those properties hold CMake target names (\texttt{CUDA::cudart\_static\_deps} with CMake 3.30, \texttt{hip::amdhip64} with ROCm 6.4), and the expansion for pkg-config turned them into \texttt{-lCUDA::cudart\_static\_deps} and \texttt{-lhip::amdhip64}, which no linker can resolve. The runtime libraries themselves, which \texttt{libparsec} links publicly through \texttt{CUDA::cudart}, \texttt{CUDA::cuda\_driver} and \texttt{hip::host}, were not in \texttt{parsec.pc} at all. CMake users are not affected, because \texttt{find\_package(PaRSEC)} goes through the exported targets; any build that uses \texttt{pkg-config} is.
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+A new CMake function, \texttt{parsec\_pkgconfig\_expand\_targets()}, takes the list of link items for \texttt{parsec.pc} and returns it with every CMake target replaced by what a linker needs for it:
+\begin{itemize}
+\item an imported library becomes its file: \texttt{IMPORTED\_LOCATION}, or \texttt{IMPORTED\_IMPLIB} for a stub library such as CUDA's \texttt{libcuda.so} on a node without a driver, or their per-configuration variants (the build type first, then the target's \texttt{IMPORTED\_CONFIGURATIONS});
+\item the target's own \texttt{INTERFACE\_LINK\_LIBRARIES} are appended to the work list and expanded the same way; a target is expanded once;
+\item \texttt{\$<LINK\_ONLY:x>} is unwrapped to \texttt{x}; any other generator expression is left out with a status message;
+\item an imported target with no file found gives a CMake warning;
+\item an item that is not a target is kept in place, duplicates included.
+\end{itemize}
+The list given to it is \texttt{EXTRA\_LIBS}, plus \texttt{CUDA::cudart} and \texttt{CUDA::cuda\_driver} when CUDA is enabled and \texttt{hip::host} when HIP is. Because items that are not targets are kept as they were, a build without accelerators writes the same \texttt{parsec.pc} as before. The function runs once, when \texttt{parsec.pc} is configured. The link interface of the \texttt{parsec} target, and with it the CMake package, does not change.
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{Linking with pkg-config}
+A one-file C program calling \texttt{parsec\_init()} and \texttt{parsec\_fini()} was compiled with \texttt{\$(pkg-config --cflags --libs parsec)} against two Release installs, with MPI and CUDA:
+\begin{lstlisting}
+#include <parsec.h>
+int main(int argc, char **argv) { parsec_context_t *ctx = parsec_init(1, &argc, &argv);
+                                  if(!ctx) return 1; parsec_fini(&ctx); return 0; }
+\end{lstlisting}
+\begin{itemize}
+\item \textbf{master}: the link fails.
+\begin{lstlisting}
+/usr/bin/ld: cannot find -lCUDA::cudart_static_deps
+\end{lstlisting}
+\item \textbf{this branch}: the link succeeds. In the \texttt{Libs:} line, the item \texttt{-lCUDA::cudart\_static\_deps} is gone, and the files \texttt{lib64/libcudart.so} and \texttt{stubs/libcuda.so} of the CUDA toolkit appear in its place (with \texttt{-ldl} and \texttt{librt.a}, from \texttt{CUDA::cudart\_static\_deps}); every other item is unchanged. The program runs and exits with 0. It was compiled with \texttt{/usr/bin/cc}, which adds no run path, so the MPI and CUDA library directories had to be put in \texttt{LD\_LIBRARY\_PATH} to run it; the first attempt, without them, failed to load \texttt{libmpi.so.40} (\texttt{run\_branch\_noenv.log}, \texttt{run\_branch\_cudaonly.log}).
+\end{itemize}
+The driver item is the toolkit's stub \texttt{libcuda.so} because that is the file CMake found for \texttt{CUDA::cuda\_driver} in this build (\texttt{CUDA\_cuda\_driver\_LIBRARY} in \texttt{CMakeCache.txt}); \texttt{libparsec} itself links the same file. At run time the loader resolves \texttt{libcuda.so.1} to the driver's library, \texttt{/lib64/libcuda.so.1} here.
+
+\subsection{A build without accelerators}
+The commit states that a build without accelerators writes the same \texttt{parsec.pc} as before. Master and the branch were configured with \texttt{-DPARSEC\_GPU\_WITH\_CUDA=OFF -DPARSEC\_GPU\_WITH\_HIP=OFF} and the same install prefix (configure only). The two \texttt{parsec.pc} files are byte-identical (\texttt{cmp}; \texttt{results/pc\_nogpu/}).
+
+\subsection{Full test suite}\label{sec:full}
+\input{res_full_table.tex}
+Among the entries the two runs have in common, those that passed on master and did not pass with the branch are: Release: \REGRel; Debug: \REGDbg. The entries that did not pass:
+\begingroup\raggedright
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\endgroup
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on this 36-core node. It fails on every build, master included.
+\item \texttt{parsec\_build\_tests} fails only in the ``before'' builds. They carry all 20 test files of \fpr{63}, two of which do not compile on master; they belong to the PTG-compiler pull request of the split, \fpr{67}.
+\item \texttt{runtime/cuda/stress:gpu:capped:disable:llp} exists only in the ``before'' Debug build: it is added by the scheduling pull request of the split, \fpr{65}, whose test files that build carries.
+\end{itemize}
+The ``before'' runs excluded the 39 new and changed entries of \fpr{63}, among them 3 existing \texttt{cuda\_batch\_status} entries, which the ``after'' runs include. This branch changes no test; its suite is master's.
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+Not applicable: the change is in the generation of \texttt{parsec.pc}. No benchmark was run.
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+Not applicable. No profile was taken.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{../common/repro_system.tex}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_split/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Every script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{scripts/run\_all.sh}, the part for this branch: \texttt{ninja install} of the Release build, then, for master's install and this branch's (\texttt{results/pkgconfig/}):
+\begin{lstlisting}
+export PKG_CONFIG_PATH=<install>/lib64/pkgconfig
+pkg-config --libs parsec
+cc hello.c $(pkg-config --cflags --libs parsec) -o hello
+LD_LIBRARY_PATH=<mpi>/lib:<cuda>/lib64:<install>/lib64:$LD_LIBRARY_PATH ./hello
+\end{lstlisting}
+and the full suite, \texttt{ctest --timeout 300 -j1} (\texttt{results/ctest-full-<build>.log}).
+\item The master Release install is \texttt{\textasciitilde/issue\_triage\_2026-12-07/install-mrel}, built from master \sha{\BASESHA} with the same options. The master full-suite results reused from \fpr{63} are under \texttt{pr-63/results/} of the same branch (\texttt{ctest-full-brel.log}, \texttt{ctest-full-bdbg.log}).
+\item \texttt{scripts/pc\_nogpu.sh}: the configure-only comparison without accelerators (\texttt{results/pc\_nogpu/}).
+\item Tables: \texttt{report/make\_results.py build}. The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\begin{itemize}
+\item \textbf{HIP was not built}, so the \texttt{hip::host} expansion was not exercised. Level Zero was not built either.
+\item \textbf{One configuration.} The expansion was tested with the CUDA of this node, whose \texttt{CUDA::cudart} links to \texttt{CUDA::cuda\_driver}; other CUDA packagings may name other targets, which the function follows the same way.
+\end{itemize}
+
+\paragraph{Conclusion.} With CUDA, master's \texttt{parsec.pc} cannot be used to link a program; with the branch it can, and without accelerators the file is unchanged. The HIP case follows the same code path but was not built.

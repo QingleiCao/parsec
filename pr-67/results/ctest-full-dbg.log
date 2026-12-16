@@ -1,0 +1,1080 @@
+Test project /home/qcao3/pr_split/ptg/build-dbg
+        Start   1: launcher:shm
+  1/532 Test   #1: launcher:shm .............................................................   Passed    0.00 sec
+        Start   2: launcher:mpi
+  2/532 Test   #2: launcher:mpi .............................................................   Passed    0.18 sec
+        Start   3: launcher:cuda
+  3/532 Test   #3: launcher:cuda ............................................................   Passed    0.19 sec
+        Start   4: parsec_build_tests
+  4/532 Test   #4: parsec_build_tests .......................................................   Passed    0.06 sec
+        Start   5: class/atomics
+  5/532 Test   #5: class/atomics ............................................................   Passed    0.04 sec
+        Start   6: class/rwlock
+  6/532 Test   #6: class/rwlock .............................................................   Passed    0.04 sec
+        Start   7: class/lifo
+  7/532 Test   #7: class/lifo ...............................................................   Passed    1.87 sec
+        Start   8: class/heap
+  8/532 Test   #8: class/heap ...............................................................   Passed    0.31 sec
+        Start   9: class/list
+  9/532 Test   #9: class/list ...............................................................   Passed    2.42 sec
+        Start  10: class/hash
+ 10/532 Test  #10: class/hash ...............................................................   Passed    0.18 sec
+        Start  11: class/obj_allocator
+ 11/532 Test  #11: class/obj_allocator ......................................................   Passed    4.01 sec
+        Start  12: class/class_init
+ 12/532 Test  #12: class/class_init .........................................................   Passed    0.14 sec
+        Start  13: class/future
+ 13/532 Test  #13: class/future .............................................................   Passed    0.01 sec
+        Start  14: class/future_datacopy
+ 14/532 Test  #14: class/future_datacopy ....................................................   Passed    0.01 sec
+        Start  15: class/private_mempool
+ 15/532 Test  #15: class/private_mempool ....................................................   Passed    0.01 sec
+        Start  16: class/atomics:inline
+ 16/532 Test  #16: class/atomics:inline .....................................................   Passed    0.04 sec
+        Start  17: class/rwlock:inline
+ 17/532 Test  #17: class/rwlock:inline ......................................................   Passed    0.04 sec
+        Start  18: class/lifo:inline
+ 18/532 Test  #18: class/lifo:inline ........................................................   Passed    1.87 sec
+        Start  19: class/list:inline
+ 19/532 Test  #19: class/list:inline ........................................................   Passed    2.62 sec
+        Start  20: class/hash:inline
+ 20/532 Test  #20: class/hash:inline ........................................................   Passed    0.18 sec
+        Start  21: class/obj_allocator:inline
+ 21/532 Test  #21: class/obj_allocator:inline ...............................................   Passed    5.05 sec
+        Start  22: class/class_init:inline
+ 22/532 Test  #22: class/class_init:inline ..................................................   Passed    0.14 sec
+        Start  23: api/trim_chores
+ 23/532 Test  #23: api/trim_chores ..........................................................   Passed    0.01 sec
+        Start  24: api/init_fini
+ 24/532 Test  #24: api/init_fini ............................................................   Passed    0.27 sec
+        Start  25: api/kv_config:config
+ 25/532 Test  #25: api/kv_config:config .....................................................   Passed    0.27 sec
+        Start  26: api/kv_config:fallback
+ 26/532 Test  #26: api/kv_config:fallback ...................................................   Passed    0.27 sec
+        Start  27: api/kv_config:nullcfg
+ 27/532 Test  #27: api/kv_config:nullcfg ....................................................   Passed    0.27 sec
+        Start  28: api/kv_config:badvalue
+ 28/532 Test  #28: api/kv_config:badvalue ...................................................   Passed    0.27 sec
+        Start  29: api/kv_config:legacy
+ 29/532 Test  #29: api/kv_config:legacy .....................................................   Passed    0.28 sec
+        Start  30: api/kv_config:symbol
+ 30/532 Test  #30: api/kv_config:symbol .....................................................   Passed    0.27 sec
+        Start  31: api/kv_config:nowarn
+ 31/532 Test  #31: api/kv_config:nowarn .....................................................   Passed    0.27 sec
+        Start  32: api/kv_config:warnkey
+ 32/532 Test  #32: api/kv_config:warnkey ....................................................   Passed    0.27 sec
+        Start  33: api/kv_config:warnvalue
+ 33/532 Test  #33: api/kv_config:warnvalue ..................................................   Passed    0.27 sec
+        Start  34: api/mca_overlay
+ 34/532 Test  #34: api/mca_overlay ..........................................................   Passed    0.27 sec
+        Start  35: api/mca_overlay:nowarn
+ 35/532 Test  #35: api/mca_overlay:nowarn ...................................................   Passed    0.27 sec
+        Start  36: api/mca_overlay:warnkey
+ 36/532 Test  #36: api/mca_overlay:warnkey ..................................................   Passed    0.27 sec
+        Start  37: api/mca_overlay:warnvalue
+ 37/532 Test  #37: api/mca_overlay:warnvalue ................................................   Passed    0.27 sec
+        Start  38: api/taskpool_config
+ 38/532 Test  #38: api/taskpool_config ......................................................   Passed    0.28 sec
+        Start  39: api/taskpool_config:context
+ 39/532 Test  #39: api/taskpool_config:context ..............................................   Passed    0.27 sec
+        Start  40: api/taskpool_config:scheduler
+ 40/532 Test  #40: api/taskpool_config:scheduler ............................................   Passed    0.27 sec
+        Start  41: api/taskpool_config:nowarn
+ 41/532 Test  #41: api/taskpool_config:nowarn ...............................................   Passed    0.27 sec
+        Start  42: api/taskpool_config:warnkey
+ 42/532 Test  #42: api/taskpool_config:warnkey ..............................................   Passed    0.27 sec
+        Start  43: api/taskpool_config:warnvalue
+ 43/532 Test  #43: api/taskpool_config:warnvalue ............................................   Passed    0.27 sec
+        Start  44: api/touch
+ 44/532 Test  #44: api/touch ................................................................   Passed    0.27 sec
+        Start  45: api/touch:inline
+ 45/532 Test  #45: api/touch:inline .........................................................   Passed    0.27 sec
+        Start  46: api/touchf:fortran
+ 46/532 Test  #46: api/touchf:fortran .......................................................   Passed    0.27 sec
+        Start  47: api/kv_config:fortran
+ 47/532 Test  #47: api/kv_config:fortran ....................................................   Passed    0.27 sec
+        Start  48: api/device_config:off
+ 48/532 Test  #48: api/device_config:off ....................................................   Passed    0.28 sec
+        Start  49: api/device_config:one
+ 49/532 Test  #49: api/device_config:one ....................................................   Passed    0.54 sec
+        Start  50: api/compose
+ 50/532 Test  #50: api/compose ..............................................................   Passed    0.23 sec
+        Start  51: api/arena_datatype
+ 51/532 Test  #51: api/arena_datatype .......................................................   Passed    0.01 sec
+        Start  52: api/init_fini:mp
+ 52/532 Test  #52: api/init_fini:mp .........................................................   Passed    0.32 sec
+        Start  53: api/compose:mp
+ 53/532 Test  #53: api/compose:mp ...........................................................   Passed    0.32 sec
+        Start  54: api/operator:mp
+ 54/532 Test  #54: api/operator:mp ..........................................................   Passed    0.32 sec
+        Start  55: api/comm_ctx:group
+ 55/532 Test  #55: api/comm_ctx:group .......................................................   Passed    0.33 sec
+        Start  56: api/comm_ctx:self
+ 56/532 Test  #56: api/comm_ctx:self ........................................................   Passed    0.32 sec
+        Start  57: api/comm_ctx:string
+ 57/532 Test  #57: api/comm_ctx:string ......................................................   Passed    0.37 sec
+        Start  58: api/comm_ctx:fortran
+ 58/532 Test  #58: api/comm_ctx:fortran .....................................................   Passed    0.38 sec
+        Start  59: api/comm_ctx:bad
+ 59/532 Test  #59: api/comm_ctx:bad .........................................................   Passed    0.38 sec
+        Start  60: api/taskpool_free_unenqueued
+ 60/532 Test  #60: api/taskpool_free_unenqueued .............................................   Passed    0.26 sec
+        Start  61: api/taskpool_wait
+ 61/532 Test  #61: api/taskpool_wait ........................................................   Passed    0.78 sec
+        Start  62: api/taskpool_wait:mp
+ 62/532 Test  #62: api/taskpool_wait:mp .....................................................   Passed   49.78 sec
+        Start  63: runtime/scheduling:ap
+ 63/532 Test  #63: runtime/scheduling:ap ....................................................   Passed    2.32 sec
+        Start  64: runtime/scheduling:gd
+ 64/532 Test  #64: runtime/scheduling:gd ....................................................   Passed    2.27 sec
+        Start  65: runtime/scheduling:ip
+ 65/532 Test  #65: runtime/scheduling:ip ....................................................   Passed    2.32 sec
+        Start  66: runtime/scheduling:lfq
+ 66/532 Test  #66: runtime/scheduling:lfq ...................................................   Passed    2.31 sec
+        Start  67: runtime/scheduling:lhq
+ 67/532 Test  #67: runtime/scheduling:lhq ...................................................   Passed    2.37 sec
+        Start  68: runtime/scheduling:ll
+ 68/532 Test  #68: runtime/scheduling:ll ....................................................   Passed    2.26 sec
+        Start  69: runtime/scheduling:llp
+ 69/532 Test  #69: runtime/scheduling:llp ...................................................   Passed    2.27 sec
+        Start  70: runtime/scheduling:ltq
+ 70/532 Test  #70: runtime/scheduling:ltq ...................................................   Passed    2.40 sec
+        Start  71: runtime/scheduling:pbq
+ 71/532 Test  #71: runtime/scheduling:pbq ...................................................   Passed    2.31 sec
+        Start  72: runtime/scheduling:rnd
+ 72/532 Test  #72: runtime/scheduling:rnd ...................................................   Passed    2.32 sec
+        Start  73: runtime/scheduling:spq
+ 73/532 Test  #73: runtime/scheduling:spq ...................................................   Passed    2.32 sec
+        Start  74: runtime/scheduling/llp_order
+ 74/532 Test  #74: runtime/scheduling/llp_order .............................................   Passed    0.27 sec
+        Start  75: runtime/scheduling/llp_concurrent_push
+ 75/532 Test  #75: runtime/scheduling/llp_concurrent_push ...................................   Passed    0.78 sec
+        Start  76: runtime/scheduling:mp:ap
+ 76/532 Test  #76: runtime/scheduling:mp:ap .................................................   Passed    1.66 sec
+        Start  77: runtime/scheduling:mp:gd
+ 77/532 Test  #77: runtime/scheduling:mp:gd .................................................   Passed    1.63 sec
+        Start  78: runtime/scheduling:mp:ip
+ 78/532 Test  #78: runtime/scheduling:mp:ip .................................................   Passed    1.65 sec
+        Start  79: runtime/scheduling:mp:lfq
+ 79/532 Test  #79: runtime/scheduling:mp:lfq ................................................   Passed    1.64 sec
+        Start  80: runtime/scheduling:mp:lhq
+ 80/532 Test  #80: runtime/scheduling:mp:lhq ................................................   Passed    1.68 sec
+        Start  81: runtime/scheduling:mp:ll
+ 81/532 Test  #81: runtime/scheduling:mp:ll .................................................   Passed    1.63 sec
+        Start  82: runtime/scheduling:mp:llp
+ 82/532 Test  #82: runtime/scheduling:mp:llp ................................................   Passed    1.63 sec
+        Start  83: runtime/scheduling:mp:ltq
+ 83/532 Test  #83: runtime/scheduling:mp:ltq ................................................   Passed    1.72 sec
+        Start  84: runtime/scheduling:mp:pbq
+ 84/532 Test  #84: runtime/scheduling:mp:pbq ................................................   Passed    1.66 sec
+        Start  85: runtime/scheduling:mp:rnd
+ 85/532 Test  #85: runtime/scheduling:mp:rnd ................................................   Passed    1.66 sec
+        Start  86: runtime/scheduling:mp:spq
+ 86/532 Test  #86: runtime/scheduling:mp:spq ................................................   Passed    1.63 sec
+        Start  87: runtime/cuda/arch_probe:gpu
+ 87/532 Test  #87: runtime/cuda/arch_probe:gpu ..............................................   Passed    0.38 sec
+        Start  88: runtime/cuda/get_best_device:gpu
+ 88/532 Test  #88: runtime/cuda/get_best_device:gpu .........................................   Passed    0.51 sec
+        Start  89: runtime/cuda/device_statistics:gpu
+ 89/532 Test  #89: runtime/cuda/device_statistics:gpu .......................................   Passed    0.43 sec
+        Start  90: runtime/cuda/nvlink:gpu
+ 90/532 Test  #90: runtime/cuda/nvlink:gpu ..................................................   Passed    0.56 sec
+        Start  91: runtime/cuda/stress:gpu
+ 91/532 Test  #91: runtime/cuda/stress:gpu ..................................................   Passed    2.08 sec
+        Start  92: runtime/cuda/stress:gpu:capped
+ 92/532 Test  #92: runtime/cuda/stress:gpu:capped ...........................................   Passed    0.81 sec
+        Start  93: runtime/cuda/stress:gpu:capped:oversized
+ 93/532 Test  #93: runtime/cuda/stress:gpu:capped:oversized .................................   Passed    0.74 sec
+        Start  94: runtime/cuda/stress:gpu:capped:disable
+ 94/532 Test  #94: runtime/cuda/stress:gpu:capped:disable ...................................   Passed    0.87 sec
+        Start  95: runtime/cuda/new_staging:gpu
+ 95/532 Test  #95: runtime/cuda/new_staging:gpu .............................................   Passed    0.92 sec
+        Start  96: runtime/cuda/new_staging:gpu:gpu_writer
+ 96/532 Test  #96: runtime/cuda/new_staging:gpu:gpu_writer ..................................   Passed    0.78 sec
+        Start  97: runtime/cuda/new_staging:gpu:gpu_writer:keep
+ 97/532 Test  #97: runtime/cuda/new_staging:gpu:gpu_writer:keep .............................   Passed    0.73 sec
+        Start  98: runtime/cuda/new_staging:mp:gpu:gpu_writer
+ 98/532 Test  #98: runtime/cuda/new_staging:mp:gpu:gpu_writer ...............................   Passed    1.26 sec
+        Start  99: runtime/cuda/prefetch_advice:gpu
+ 99/532 Test  #99: runtime/cuda/prefetch_advice:gpu .........................................   Passed    0.42 sec
+        Start 100: runtime/cuda/prefetch_advice:gpu:oversized
+100/532 Test #100: runtime/cuda/prefetch_advice:gpu:oversized ...............................   Passed    0.42 sec
+        Start 101: runtime/cuda/prefetch_advice:gpu:oversized_task
+101/532 Test #101: runtime/cuda/prefetch_advice:gpu:oversized_task ..........................   Passed    0.41 sec
+        Start 102: runtime/cuda/prefetch_advice:gpu:oversized_task_fatal
+102/532 Test #102: runtime/cuda/prefetch_advice:gpu:oversized_task_fatal ....................   Passed    0.41 sec
+        Start 103: runtime/cuda/stage:gpu
+103/532 Test #103: runtime/cuda/stage:gpu ...................................................   Passed    0.57 sec
+        Start 104: runtime/cuda/rtt:gpu
+104/532 Test #104: runtime/cuda/rtt:gpu .....................................................   Passed    0.43 sec
+        Start 105: runtime/cuda/gpu_body_error:gpu
+105/532 Test #105: runtime/cuda/gpu_body_error:gpu ..........................................   Passed    0.41 sec
+        Start 106: runtime/cuda/gpu_empty_flow:gpu
+106/532 Test #106: runtime/cuda/gpu_empty_flow:gpu ..........................................   Passed    0.43 sec
+        Start 107: runtime/cuda/gpu_empty_evict:gpu
+107/532 Test #107: runtime/cuda/gpu_empty_evict:gpu .........................................   Passed    0.41 sec
+        Start 108: runtime/cuda/gpu_output_copy:gpu
+108/532 Test #108: runtime/cuda/gpu_output_copy:gpu .........................................   Passed    0.42 sec
+        Start 109: runtime/cuda/gpu_shift_completion:gpu
+109/532 Test #109: runtime/cuda/gpu_shift_completion:gpu ....................................   Passed    0.42 sec
+        Start 110: runtime/cuda/gpu_shift_completion:gpu:mca
+110/532 Test #110: runtime/cuda/gpu_shift_completion:gpu:mca ................................   Passed    0.42 sec
+        Start 111: runtime/cuda/gemm_small_tiles:gpu
+111/532 Test #111: runtime/cuda/gemm_small_tiles:gpu ........................................   Passed    0.72 sec
+        Start 112: runtime/cuda/gemm_small_tiles:gpu:shift
+112/532 Test #112: runtime/cuda/gemm_small_tiles:gpu:shift ..................................   Passed    0.66 sec
+        Start 113: runtime/cuda/gpu_rw_new:gpu
+113/532 Test #113: runtime/cuda/gpu_rw_new:gpu ..............................................   Passed    0.42 sec
+        Start 114: runtime/cuda/gpu_writeback_other:gpu
+114/532 Test #114: runtime/cuda/gpu_writeback_other:gpu .....................................   Passed    0.40 sec
+        Start 115: runtime/cuda/user_gpu_copy:gpu
+115/532 Test #115: runtime/cuda/user_gpu_copy:gpu ...........................................   Passed    0.41 sec
+        Start 116: runtime/cuda/ptg_pingpong:gpu
+116/532 Test #116: runtime/cuda/ptg_pingpong:gpu ............................................   Passed    0.42 sec
+        Start 117: runtime/cuda/dtd_pingpong:gpu
+117/532 Test #117: runtime/cuda/dtd_pingpong:gpu ............................................   Passed    0.42 sec
+        Start 118: runtime/cuda/dtd_pingpong:gpu:pushout
+118/532 Test #118: runtime/cuda/dtd_pingpong:gpu:pushout ....................................   Passed    0.43 sec
+        Start 119: runtime/cuda/dtd_multigpu_read:gpu
+119/532 Test #119: runtime/cuda/dtd_multigpu_read:gpu .......................................***Skipped   0.42 sec
+        Start 120: runtime/cuda/dtd_gpu_late_successor:gpu
+120/532 Test #120: runtime/cuda/dtd_gpu_late_successor:gpu ..................................   Passed    0.57 sec
+        Start 121: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer
+121/532 Test #121: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer ...........................   Passed    0.58 sec
+        Start 122: runtime/cuda/dtd_gpu_late_successor:mp:gpu
+122/532 Test #122: runtime/cuda/dtd_gpu_late_successor:mp:gpu ...............................   Passed    4.76 sec
+        Start 123: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm
+123/532 Test #123: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm ......................   Passed    4.77 sec
+        Start 124: runtime/cuda/dtd_gpu_remote_reader:mp:gpu
+124/532 Test #124: runtime/cuda/dtd_gpu_remote_reader:mp:gpu ................................   Passed    0.87 sec
+        Start 125: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm
+125/532 Test #125: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm .......................   Passed    0.86 sec
+        Start 126: runtime/cuda/ptg_pingpong:mp:gpu:capped
+126/532 Test #126: runtime/cuda/ptg_pingpong:mp:gpu:capped ..................................   Passed    0.65 sec
+        Start 127: runtime/nb_tasks/hold_user_trigger
+127/532 Test #127: runtime/nb_tasks/hold_user_trigger .......................................   Passed    0.24 sec
+        Start 128: runtime/nb_tasks/nested_wait_callback
+128/532 Test #128: runtime/nb_tasks/nested_wait_callback ....................................   Passed    0.22 sec
+        Start 129: runtime/nb_tasks/nested_wait_other_stream
+129/532 Test #129: runtime/nb_tasks/nested_wait_other_stream ................................   Passed    0.22 sec
+        Start 130: runtime/nb_tasks/callback_adds_taskpool
+130/532 Test #130: runtime/nb_tasks/callback_adds_taskpool ..................................   Passed    0.22 sec
+        Start 131: runtime/nb_tasks/complete_outside_loop
+131/532 Test #131: runtime/nb_tasks/complete_outside_loop ...................................   Passed    0.23 sec
+        Start 132: runtime/nb_tasks/recursive_completion
+132/532 Test #132: runtime/nb_tasks/recursive_completion ....................................   Passed    0.24 sec
+        Start 133: runtime/nb_tasks/defer_max_param
+133/532 Test #133: runtime/nb_tasks/defer_max_param .........................................   Passed    0.25 sec
+        Start 134: runtime/nb_tasks/defer_max_param:off
+134/532 Test #134: runtime/nb_tasks/defer_max_param:off .....................................   Passed    0.26 sec
+        Start 135: runtime/nb_tasks/defer_max_param:4
+135/532 Test #135: runtime/nb_tasks/defer_max_param:4 .......................................   Passed    0.26 sec
+        Start 136: runtime/nb_tasks/gpu_manager_hold:gpu
+136/532 Test #136: runtime/nb_tasks/gpu_manager_hold:gpu ....................................   Passed    0.55 sec
+        Start 137: runtime/multichain:mp
+137/532 Test #137: runtime/multichain:mp ....................................................   Passed    2.37 sec
+        Start 138: runtime/arena_classes
+138/532 Test #138: runtime/arena_classes ....................................................   Passed    0.32 sec
+        Start 139: runtime/data_copy_release_race
+139/532 Test #139: runtime/data_copy_release_race ...........................................   Passed    1.51 sec
+        Start 140: collections/reduce
+140/532 Test #140: collections/reduce .......................................................   Passed    0.28 sec
+        Start 141: collections/redistribute:mp
+141/532 Test #141: collections/redistribute:mp ..............................................   Passed    0.66 sec
+        Start 142: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cpu
+142/532 Test #142: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cpu ......................   Passed    0.36 sec
+        Start 143: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_managed
+143/532 Test #143: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_managed ..................   Passed    0.97 sec
+        Start 144: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cuda
+144/532 Test #144: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cuda .....................   Passed    0.87 sec
+        Start 145: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cpu
+145/532 Test #145: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cpu ..................   Passed    0.84 sec
+        Start 146: collections/redistribute:mp:2dbc_to_2dbc:managed_to_managed
+146/532 Test #146: collections/redistribute:mp:2dbc_to_2dbc:managed_to_managed ..............   Passed    0.85 sec
+        Start 147: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda
+147/532 Test #147: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda .................   Passed    0.86 sec
+        Start 148: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cpu
+148/532 Test #148: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cpu .....................   Passed    0.88 sec
+        Start 149: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed
+149/532 Test #149: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed .................   Passed    0.88 sec
+        Start 150: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cuda
+150/532 Test #150: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cuda ....................   Passed    0.89 sec
+        Start 151: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cpu
+151/532 Test #151: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cpu ..................   Passed    0.33 sec
+        Start 152: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_managed
+152/532 Test #152: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_managed ..............   Passed    0.84 sec
+        Start 153: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cuda
+153/532 Test #153: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cuda .................   Passed    0.86 sec
+        Start 154: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cpu
+154/532 Test #154: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cpu ..............   Passed    0.84 sec
+        Start 155: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_managed
+155/532 Test #155: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_managed ..........   Passed    0.85 sec
+        Start 156: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda
+156/532 Test #156: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda .............   Passed    0.86 sec
+        Start 157: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cpu
+157/532 Test #157: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cpu .................   Passed    0.88 sec
+        Start 158: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed
+158/532 Test #158: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed .............   Passed    0.87 sec
+        Start 159: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cuda
+159/532 Test #159: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cuda ................   Passed    0.89 sec
+        Start 160: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cpu
+160/532 Test #160: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cpu .......................   Passed    0.33 sec
+        Start 161: collections/redistribute:mp:2dbc_to_sdb:cpu_to_managed
+161/532 Test #161: collections/redistribute:mp:2dbc_to_sdb:cpu_to_managed ...................   Passed    0.85 sec
+        Start 162: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cuda
+162/532 Test #162: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cuda ......................   Passed    0.86 sec
+        Start 163: collections/redistribute:mp:2dbc_to_sdb:managed_to_cpu
+163/532 Test #163: collections/redistribute:mp:2dbc_to_sdb:managed_to_cpu ...................   Passed    0.85 sec
+        Start 164: collections/redistribute:mp:2dbc_to_sdb:managed_to_managed
+164/532 Test #164: collections/redistribute:mp:2dbc_to_sdb:managed_to_managed ...............   Passed    0.85 sec
+        Start 165: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda
+165/532 Test #165: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda ..................   Passed    0.86 sec
+        Start 166: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cpu
+166/532 Test #166: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cpu ......................   Passed    0.87 sec
+        Start 167: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed
+167/532 Test #167: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed ..................   Passed    0.88 sec
+        Start 168: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cuda
+168/532 Test #168: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cuda .....................   Passed    0.90 sec
+        Start 169: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cpu:upper
+169/532 Test #169: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cpu:upper ................   Passed    0.32 sec
+        Start 170: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cpu:upper
+170/532 Test #170: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cpu:upper ............   Passed    0.32 sec
+        Start 171: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cpu:upper
+171/532 Test #171: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cpu:upper .................   Passed    0.32 sec
+        Start 172: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cpu
+172/532 Test #172: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cpu ..................   Passed    0.32 sec
+        Start 173: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_managed
+173/532 Test #173: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_managed ..............   Passed    0.85 sec
+        Start 174: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cuda
+174/532 Test #174: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cuda .................   Passed    0.87 sec
+        Start 175: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cpu
+175/532 Test #175: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cpu ..............   Passed    0.84 sec
+        Start 176: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_managed
+176/532 Test #176: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_managed ..........   Passed    0.85 sec
+        Start 177: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda
+177/532 Test #177: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda .............   Passed    0.87 sec
+        Start 178: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cpu
+178/532 Test #178: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cpu .................   Passed    0.86 sec
+        Start 179: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed
+179/532 Test #179: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed .............   Passed    0.87 sec
+        Start 180: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cuda
+180/532 Test #180: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cuda ................   Passed    0.87 sec
+        Start 181: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu
+181/532 Test #181: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu ..............   Passed    0.32 sec
+        Start 182: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_managed
+182/532 Test #182: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_managed ..........   Passed    0.85 sec
+        Start 183: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cuda
+183/532 Test #183: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cuda .............   Passed    0.86 sec
+        Start 184: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cpu
+184/532 Test #184: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cpu ..........   Passed    0.85 sec
+        Start 185: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_managed
+185/532 Test #185: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_managed ......   Passed    0.85 sec
+        Start 186: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda
+186/532 Test #186: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda .........   Passed    0.86 sec
+        Start 187: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cpu
+187/532 Test #187: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cpu .............   Passed    0.87 sec
+        Start 188: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed
+188/532 Test #188: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed .........   Passed    0.87 sec
+        Start 189: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cuda
+189/532 Test #189: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cuda ............   Passed    0.87 sec
+        Start 190: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cpu
+190/532 Test #190: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cpu ...................   Passed    0.33 sec
+        Start 191: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_managed
+191/532 Test #191: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_managed ...............   Passed    0.84 sec
+        Start 192: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cuda
+192/532 Test #192: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cuda ..................   Passed    0.86 sec
+        Start 193: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cpu
+193/532 Test #193: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cpu ...............   Passed    0.84 sec
+        Start 194: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_managed
+194/532 Test #194: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_managed ...........   Passed    0.86 sec
+        Start 195: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda
+195/532 Test #195: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda ..............   Passed    0.86 sec
+        Start 196: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cpu
+196/532 Test #196: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cpu ..................   Passed    0.86 sec
+        Start 197: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed
+197/532 Test #197: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed ..............   Passed    0.87 sec
+        Start 198: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cuda
+198/532 Test #198: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cuda .................   Passed    0.87 sec
+        Start 199: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cpu:upper
+199/532 Test #199: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cpu:upper ............   Passed    0.33 sec
+        Start 200: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:upper
+200/532 Test #200: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:upper ........   Passed    0.32 sec
+        Start 201: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cpu:upper
+201/532 Test #201: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cpu:upper .............   Passed    0.32 sec
+        Start 202: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cpu
+202/532 Test #202: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cpu .......................   Passed    0.32 sec
+        Start 203: collections/redistribute:mp:sdb_to_2dbc:cpu_to_managed
+203/532 Test #203: collections/redistribute:mp:sdb_to_2dbc:cpu_to_managed ...................   Passed    0.85 sec
+        Start 204: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cuda
+204/532 Test #204: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cuda ......................   Passed    0.87 sec
+        Start 205: collections/redistribute:mp:sdb_to_2dbc:managed_to_cpu
+205/532 Test #205: collections/redistribute:mp:sdb_to_2dbc:managed_to_cpu ...................   Passed    0.86 sec
+        Start 206: collections/redistribute:mp:sdb_to_2dbc:managed_to_managed
+206/532 Test #206: collections/redistribute:mp:sdb_to_2dbc:managed_to_managed ...............   Passed    0.85 sec
+        Start 207: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda
+207/532 Test #207: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda ..................   Passed    0.86 sec
+        Start 208: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cpu
+208/532 Test #208: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cpu ......................   Passed    0.86 sec
+        Start 209: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed
+209/532 Test #209: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed ..................   Passed    0.86 sec
+        Start 210: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cuda
+210/532 Test #210: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cuda .....................   Passed    0.89 sec
+        Start 211: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cpu
+211/532 Test #211: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cpu ...................   Passed    0.32 sec
+        Start 212: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_managed
+212/532 Test #212: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_managed ...............   Passed    0.85 sec
+        Start 213: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cuda
+213/532 Test #213: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cuda ..................   Passed    0.86 sec
+        Start 214: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cpu
+214/532 Test #214: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cpu ...............   Passed    0.86 sec
+        Start 215: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_managed
+215/532 Test #215: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_managed ...........   Passed    0.86 sec
+        Start 216: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda
+216/532 Test #216: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda ..............   Passed    0.85 sec
+        Start 217: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cpu
+217/532 Test #217: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cpu ..................   Passed    0.86 sec
+        Start 218: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed
+218/532 Test #218: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed ..............   Passed    0.86 sec
+        Start 219: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cuda
+219/532 Test #219: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cuda .................   Passed    0.88 sec
+        Start 220: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu
+220/532 Test #220: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu ........................   Passed    0.32 sec
+        Start 221: collections/redistribute:mp:sdb_to_sdb:cpu_to_managed
+221/532 Test #221: collections/redistribute:mp:sdb_to_sdb:cpu_to_managed ....................   Passed    0.83 sec
+        Start 222: collections/redistribute:mp:sdb_to_sdb:cpu_to_cuda
+222/532 Test #222: collections/redistribute:mp:sdb_to_sdb:cpu_to_cuda .......................   Passed    0.86 sec
+        Start 223: collections/redistribute:mp:sdb_to_sdb:managed_to_cpu
+223/532 Test #223: collections/redistribute:mp:sdb_to_sdb:managed_to_cpu ....................   Passed    0.84 sec
+        Start 224: collections/redistribute:mp:sdb_to_sdb:managed_to_managed
+224/532 Test #224: collections/redistribute:mp:sdb_to_sdb:managed_to_managed ................   Passed    0.84 sec
+        Start 225: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda
+225/532 Test #225: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda ...................   Passed    0.87 sec
+        Start 226: collections/redistribute:mp:sdb_to_sdb:cuda_to_cpu
+226/532 Test #226: collections/redistribute:mp:sdb_to_sdb:cuda_to_cpu .......................   Passed    0.86 sec
+        Start 227: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed
+227/532 Test #227: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed ...................   Passed    0.86 sec
+        Start 228: collections/redistribute:mp:sdb_to_sdb:cuda_to_cuda
+228/532 Test #228: collections/redistribute:mp:sdb_to_sdb:cuda_to_cuda ......................   Passed    0.87 sec
+        Start 229: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cpu:upper
+229/532 Test #229: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cpu:upper .................   Passed    0.33 sec
+        Start 230: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cpu:upper
+230/532 Test #230: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cpu:upper .............   Passed    0.32 sec
+        Start 231: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:upper
+231/532 Test #231: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:upper ..................   Passed    0.32 sec
+        Start 232: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:lower_view
+232/532 Test #232: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:lower_view ...   Passed    0.32 sec
+        Start 233: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:upper_view
+233/532 Test #233: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cpu:upper_view ...   Passed    0.32 sec
+        Start 234: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:lower_view
+234/532 Test #234: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:lower_view .............   Passed    0.33 sec
+        Start 235: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:upper_view
+235/532 Test #235: collections/redistribute:mp:sdb_to_sdb:cpu_to_cpu:upper_view .............   Passed    0.38 sec
+        Start 236: collections/redistribute_random:mp
+236/532 Test #236: collections/redistribute_random:mp .......................................   Passed    0.66 sec
+        Start 237: collections/reshape
+237/532 Test #237: collections/reshape ......................................................   Passed    0.29 sec
+        Start 238: collections/reshape:mt
+238/532 Test #238: collections/reshape:mt ...................................................   Passed    0.29 sec
+        Start 239: collections/reshape:mp
+239/532 Test #239: collections/reshape:mp ...................................................   Passed    0.76 sec
+        Start 240: collections/reshape:mp:mt
+240/532 Test #240: collections/reshape:mp:mt ................................................   Passed    0.59 sec
+        Start 241: collections/reshape/shape
+241/532 Test #241: collections/reshape/shape ................................................   Passed    0.30 sec
+        Start 242: collections/reshape/shape:mt
+242/532 Test #242: collections/reshape/shape:mt .............................................   Passed    0.29 sec
+        Start 243: collections/reshape/shape:mp
+243/532 Test #243: collections/reshape/shape:mp .............................................   Passed    0.73 sec
+        Start 244: collections/reshape/shape:mp:mt
+244/532 Test #244: collections/reshape/shape:mp:mt ..........................................   Passed    0.64 sec
+        Start 245: collections/reshape/input_single_copy
+245/532 Test #245: collections/reshape/input_single_copy ....................................   Passed    0.28 sec
+        Start 246: collections/reshape/input_single_copy:mt
+246/532 Test #246: collections/reshape/input_single_copy:mt .................................   Passed    0.28 sec
+        Start 247: collections/reshape/input_single_copy:mp
+247/532 Test #247: collections/reshape/input_single_copy:mp .................................   Passed    0.80 sec
+        Start 248: collections/reshape/input_single_copy:mp:mt
+248/532 Test #248: collections/reshape/input_single_copy:mp:mt ..............................   Passed    0.84 sec
+        Start 249: collections/reshape/remote_multiple_outs_same_pred_flow
+249/532 Test #249: collections/reshape/remote_multiple_outs_same_pred_flow ..................   Passed    0.32 sec
+        Start 250: collections/reshape/remote_multiple_outs_same_pred_flow:mt
+250/532 Test #250: collections/reshape/remote_multiple_outs_same_pred_flow:mt ...............   Passed    0.32 sec
+        Start 251: collections/reshape/remote_multiple_outs_same_pred_flow:mp
+251/532 Test #251: collections/reshape/remote_multiple_outs_same_pred_flow:mp ...............   Passed    0.67 sec
+        Start 252: collections/reshape/remote_multiple_outs_same_pred_flow:mp:mt
+252/532 Test #252: collections/reshape/remote_multiple_outs_same_pred_flow:mp:mt ............   Passed    0.79 sec
+        Start 253: collections/reshape/avoidable
+253/532 Test #253: collections/reshape/avoidable ............................................   Passed    0.31 sec
+        Start 254: collections/matrix/band
+254/532 Test #254: collections/matrix/band ..................................................   Passed    0.56 sec
+        Start 255: dsl/ptg/ptgpp/output_NULL
+255/532 Test #255: dsl/ptg/ptgpp/output_NULL ................................................   Passed    0.00 sec
+        Start 256: dsl/ptg/ptgpp/output_NULL_true
+256/532 Test #256: dsl/ptg/ptgpp/output_NULL_true ...........................................   Passed    0.00 sec
+        Start 257: dsl/ptg/ptgpp/output_NULL_false
+257/532 Test #257: dsl/ptg/ptgpp/output_NULL_false ..........................................   Passed    0.00 sec
+        Start 258: dsl/ptg/ptgpp/output_NEW
+258/532 Test #258: dsl/ptg/ptgpp/output_NEW .................................................   Passed    0.00 sec
+        Start 259: dsl/ptg/ptgpp/output_NEW_true
+259/532 Test #259: dsl/ptg/ptgpp/output_NEW_true ............................................   Passed    0.00 sec
+        Start 260: dsl/ptg/ptgpp/output_NEW_false
+260/532 Test #260: dsl/ptg/ptgpp/output_NEW_false ...........................................   Passed    0.00 sec
+        Start 261: dsl/ptg/ptgpp/rw_new
+261/532 Test #261: dsl/ptg/ptgpp/rw_new .....................................................   Passed    0.00 sec
+        Start 262: dsl/ptg/ptgpp/rw_new:exit
+262/532 Test #262: dsl/ptg/ptgpp/rw_new:exit ................................................   Passed    0.00 sec
+        Start 263: dsl/ptg/ptgpp/shape_type
+263/532 Test #263: dsl/ptg/ptgpp/shape_type .................................................   Passed    0.00 sec
+        Start 264: dsl/ptg/ptgpp/shape_not_code
+264/532 Test #264: dsl/ptg/ptgpp/shape_not_code .............................................   Passed    0.00 sec
+        Start 265: dsl/ptg/ptgpp/auto_removed
+265/532 Test #265: dsl/ptg/ptgpp/auto_removed ...............................................   Passed    0.00 sec
+        Start 266: dsl/ptg/ptgpp/forward_RW_NULL
+266/532 Test #266: dsl/ptg/ptgpp/forward_RW_NULL ............................................   Passed    0.25 sec
+        Start 267: dsl/ptg/ptgpp/forward_READ_NULL
+267/532 Test #267: dsl/ptg/ptgpp/forward_READ_NULL ..........................................   Passed    0.24 sec
+        Start 268: dsl/ptg/ptgpp/device_property
+268/532 Test #268: dsl/ptg/ptgpp/device_property ............................................   Passed    0.25 sec
+        Start 269: dsl/ptg/ptgpp/device_property:mp
+269/532 Test #269: dsl/ptg/ptgpp/device_property:mp .........................................   Passed    0.33 sec
+        Start 270: dsl/ptg/ptgpp/device_property:gpu
+270/532 Test #270: dsl/ptg/ptgpp/device_property:gpu ........................................   Passed    0.50 sec
+        Start 271: dsl/ptg/ptgpp/write_check
+271/532 Test #271: dsl/ptg/ptgpp/write_check ................................................   Passed    0.23 sec
+        Start 272: dsl/ptg/ptgpp/new_copy
+272/532 Test #272: dsl/ptg/ptgpp/new_copy ...................................................   Passed    0.22 sec
+        Start 273: dsl/ptg/ptgpp/new_zero_size
+273/532 Test #273: dsl/ptg/ptgpp/new_zero_size ..............................................   Passed    0.22 sec
+        Start 274: dsl/ptg/ptgpp/named_ranges
+274/532 Test #274: dsl/ptg/ptgpp/named_ranges ...............................................   Passed    0.22 sec
+        Start 275: dsl/ptg/ptgpp/forward_RW_NULL:mp
+275/532 Test #275: dsl/ptg/ptgpp/forward_RW_NULL:mp .........................................   Passed    0.51 sec
+        Start 276: dsl/ptg/ptgpp/forward_READ_NULL:mp
+276/532 Test #276: dsl/ptg/ptgpp/forward_READ_NULL:mp .......................................   Passed    0.53 sec
+        Start 277: dsl/ptg/ptgpp/write_check:mp
+277/532 Test #277: dsl/ptg/ptgpp/write_check:mp .............................................   Passed    0.41 sec
+        Start 278: dsl/ptg/ptgpp/new_copy:mp
+278/532 Test #278: dsl/ptg/ptgpp/new_copy:mp ................................................   Passed    0.41 sec
+        Start 279: dsl/ptg/ptgpp/named_ranges:mp
+279/532 Test #279: dsl/ptg/ptgpp/named_ranges:mp ............................................   Passed    0.42 sec
+        Start 280: dsl/ptg/ptgpp/must_fail_too_many_in_deps
+280/532 Test #280: dsl/ptg/ptgpp/must_fail_too_many_in_deps .................................   Passed    0.01 sec
+        Start 281: dsl/ptg/ptgpp/must_fail_too_many_out_deps
+281/532 Test #281: dsl/ptg/ptgpp/must_fail_too_many_out_deps ................................   Passed    0.01 sec
+        Start 282: dsl/ptg/ptgpp/must_fail_too_many_read_flows
+282/532 Test #282: dsl/ptg/ptgpp/must_fail_too_many_read_flows ..............................   Passed    0.01 sec
+        Start 283: dsl/ptg/ptgpp/must_fail_too_many_write_flows
+283/532 Test #283: dsl/ptg/ptgpp/must_fail_too_many_write_flows .............................   Passed    0.01 sec
+        Start 284: dsl/ptg/ptgpp/must_fail_too_many_local_vars
+284/532 Test #284: dsl/ptg/ptgpp/must_fail_too_many_local_vars ..............................   Passed    0.01 sec
+        Start 285: dsl/ptg/user-defined-functions/udf
+285/532 Test #285: dsl/ptg/user-defined-functions/udf .......................................   Passed    0.28 sec
+        Start 286: dsl/ptg/branching/hashtable
+286/532 Test #286: dsl/ptg/branching/hashtable ..............................................   Passed    0.27 sec
+        Start 287: dsl/ptg/branching/idxarray
+287/532 Test #287: dsl/ptg/branching/idxarray ...............................................   Passed    0.27 sec
+        Start 288: dsl/ptg/multisize_bcast
+288/532 Test #288: dsl/ptg/multisize_bcast ..................................................   Passed    0.28 sec
+        Start 289: dsl/ptg/multisize_bcast:mp
+289/532 Test #289: dsl/ptg/multisize_bcast:mp ...............................................   Passed    0.43 sec
+        Start 290: dsl/ptg/partial_bcast:mp:star
+290/532 Test #290: dsl/ptg/partial_bcast:mp:star ............................................   Passed    0.43 sec
+        Start 291: dsl/ptg/partial_bcast:mp:chain
+291/532 Test #291: dsl/ptg/partial_bcast:mp:chain ...........................................   Passed    0.43 sec
+        Start 292: dsl/ptg/partial_bcast:mp:binomial
+292/532 Test #292: dsl/ptg/partial_bcast:mp:binomial ........................................   Passed    0.42 sec
+        Start 293: dsl/ptg/partial_bcast:mp:chain_no_in_order
+293/532 Test #293: dsl/ptg/partial_bcast:mp:chain_no_in_order ...............................   Passed    0.42 sec
+        Start 294: dsl/ptg/startup1
+294/532 Test #294: dsl/ptg/startup1 .........................................................   Passed    0.32 sec
+        Start 295: dsl/ptg/startup2
+295/532 Test #295: dsl/ptg/startup2 .........................................................   Passed    0.50 sec
+        Start 296: dsl/ptg/startup3
+296/532 Test #296: dsl/ptg/startup3 .........................................................   Passed    1.27 sec
+        Start 297: dsl/ptg/strange
+297/532 Test #297: dsl/ptg/strange ..........................................................   Passed    0.61 sec
+        Start 298: dsl/ptg/dynamic_termdet
+298/532 Test #298: dsl/ptg/dynamic_termdet ..................................................   Passed    0.28 sec
+        Start 299: dsl/ptg/dynamic_termdet:mp
+299/532 Test #299: dsl/ptg/dynamic_termdet:mp ...............................................   Passed    0.43 sec
+        Start 300: dsl/ptg/displ_remote:mp
+300/532 Test #300: dsl/ptg/displ_remote:mp ..................................................   Passed    0.38 sec
+        Start 301: dsl/ptg/displ_remote:mp:rendezvous
+301/532 Test #301: dsl/ptg/displ_remote:mp:rendezvous .......................................   Passed    0.38 sec
+        Start 302: dsl/ptg/displ_remote:mp:large
+302/532 Test #302: dsl/ptg/displ_remote:mp:large ............................................   Passed    0.38 sec
+        Start 303: dsl/ptg/ctl_into_write_only
+303/532 Test #303: dsl/ptg/ctl_into_write_only ..............................................   Passed    0.28 sec
+        Start 304: dsl/ptg/ctl_into_write_only:mp
+304/532 Test #304: dsl/ptg/ctl_into_write_only:mp ...........................................   Passed    0.37 sec
+        Start 305: dsl/ptg/batch_cpu
+305/532 Test #305: dsl/ptg/batch_cpu ........................................................   Passed    0.28 sec
+        Start 306: dsl/ptg/receive_ctx
+306/532 Test #306: dsl/ptg/receive_ctx ......................................................   Passed    0.28 sec
+        Start 307: dsl/ptg/receive_ctx:mp
+307/532 Test #307: dsl/ptg/receive_ctx:mp ...................................................   Passed    0.38 sec
+        Start 308: dsl/ptg/receive_ctx:rdv:mp
+308/532 Test #308: dsl/ptg/receive_ctx:rdv:mp ...............................................   Passed    0.37 sec
+        Start 309: dsl/ptg/receive_shape
+309/532 Test #309: dsl/ptg/receive_shape ....................................................   Passed    0.28 sec
+        Start 310: dsl/ptg/receive_shape:mp
+310/532 Test #310: dsl/ptg/receive_shape:mp .................................................   Passed    0.37 sec
+        Start 311: dsl/ptg/receive_shape:rdv:mp
+311/532 Test #311: dsl/ptg/receive_shape:rdv:mp .............................................   Passed    0.38 sec
+        Start 312: dsl/ptg/receive_auto
+312/532 Test #312: dsl/ptg/receive_auto .....................................................   Passed    0.28 sec
+        Start 313: dsl/ptg/receive_auto:mp
+313/532 Test #313: dsl/ptg/receive_auto:mp ..................................................   Passed    0.38 sec
+        Start 314: dsl/ptg/receive_auto:rdv:mp
+314/532 Test #314: dsl/ptg/receive_auto:rdv:mp ..............................................   Passed    0.38 sec
+        Start 315: dsl/ptg/receive_auto:large:mp
+315/532 Test #315: dsl/ptg/receive_auto:large:mp ............................................   Passed    0.47 sec
+        Start 316: dsl/ptg/receive_auto:gpu:mp
+316/532 Test #316: dsl/ptg/receive_auto:gpu:mp ..............................................   Passed    0.66 sec
+        Start 317: dsl/ptg/receive_auto:cpu:mp
+317/532 Test #317: dsl/ptg/receive_auto:cpu:mp ..............................................   Passed    0.33 sec
+        Start 318: dsl/ptg/receive_auto:gpudirect:mp
+318/532 Test #318: dsl/ptg/receive_auto:gpudirect:mp ........................................   Passed    0.53 sec
+        Start 319: dsl/ptg/receive_auto_mixed
+319/532 Test #319: dsl/ptg/receive_auto_mixed ...............................................   Passed    0.23 sec
+        Start 320: dsl/ptg/receive_auto_mixed:mp
+320/532 Test #320: dsl/ptg/receive_auto_mixed:mp ............................................   Passed    0.31 sec
+        Start 321: dsl/ptg/receive_auto_mixed:rdv:mp
+321/532 Test #321: dsl/ptg/receive_auto_mixed:rdv:mp ........................................   Passed    0.31 sec
+        Start 322: dsl/ptg/receive_auto_pad
+322/532 Test #322: dsl/ptg/receive_auto_pad .................................................   Passed    0.23 sec
+        Start 323: dsl/ptg/receive_auto_pad:mp
+323/532 Test #323: dsl/ptg/receive_auto_pad:mp ..............................................   Passed    0.32 sec
+        Start 324: dsl/ptg/receive_auto_pad:rdv:mp
+324/532 Test #324: dsl/ptg/receive_auto_pad:rdv:mp ..........................................   Passed    0.31 sec
+        Start 325: dsl/ptg/receive_auto_displ
+325/532 Test #325: dsl/ptg/receive_auto_displ ...............................................   Passed    0.24 sec
+        Start 326: dsl/ptg/receive_auto_displ:mp
+326/532 Test #326: dsl/ptg/receive_auto_displ:mp ............................................   Passed    0.36 sec
+        Start 327: dsl/ptg/receive_auto_displ:rdv:mp
+327/532 Test #327: dsl/ptg/receive_auto_displ:rdv:mp ........................................   Passed    0.36 sec
+        Start 328: dsl/ptg/receive_auto_displ:negative:mp
+328/532 Test #328: dsl/ptg/receive_auto_displ:negative:mp ...................................   Passed    0.58 sec
+        Start 329: dsl/ptg/receive_auto_fwd
+329/532 Test #329: dsl/ptg/receive_auto_fwd .................................................   Passed    0.28 sec
+        Start 330: dsl/ptg/receive_auto_fwd:mp
+330/532 Test #330: dsl/ptg/receive_auto_fwd:mp ..............................................   Passed    0.37 sec
+        Start 331: dsl/ptg/receive_auto_fwd:rdv:mp
+331/532 Test #331: dsl/ptg/receive_auto_fwd:rdv:mp ..........................................   Passed    0.38 sec
+        Start 332: dsl/ptg/receive_auto_fwd:gpu:mp
+332/532 Test #332: dsl/ptg/receive_auto_fwd:gpu:mp ..........................................   Passed    0.64 sec
+        Start 333: dsl/ptg/receive_auto_fwd:gpu:rdv:mp
+333/532 Test #333: dsl/ptg/receive_auto_fwd:gpu:rdv:mp ......................................   Passed    0.51 sec
+        Start 334: dsl/ptg/receive_auto_fwd:gpudirect:mp
+334/532 Test #334: dsl/ptg/receive_auto_fwd:gpudirect:mp ....................................   Passed    0.51 sec
+        Start 335: dsl/ptg/receive_auto_bcast:star:mp
+335/532 Test #335: dsl/ptg/receive_auto_bcast:star:mp .......................................   Passed    0.31 sec
+        Start 336: dsl/ptg/receive_auto_bcast:chain:mp
+336/532 Test #336: dsl/ptg/receive_auto_bcast:chain:mp ......................................   Passed    0.33 sec
+        Start 337: dsl/ptg/receive_auto_bcast:chain:rdv:mp
+337/532 Test #337: dsl/ptg/receive_auto_bcast:chain:rdv:mp ..................................   Passed    0.33 sec
+        Start 338: dsl/ptg/receive_auto_bcast:binomial:mp
+338/532 Test #338: dsl/ptg/receive_auto_bcast:binomial:mp ...................................   Passed    0.33 sec
+        Start 339: dsl/ptg/receive_auto_bcast:binomial:rdv:mp
+339/532 Test #339: dsl/ptg/receive_auto_bcast:binomial:rdv:mp ...............................   Passed    0.34 sec
+        Start 340: dsl/ptg/receive_defaults:0
+340/532 Test #340: dsl/ptg/receive_defaults:0 ...............................................   Passed    0.24 sec
+        Start 341: dsl/ptg/receive_defaults:0:mp
+341/532 Test #341: dsl/ptg/receive_defaults:0:mp ............................................   Passed    0.34 sec
+        Start 342: dsl/ptg/receive_defaults:0:rdv:mp
+342/532 Test #342: dsl/ptg/receive_defaults:0:rdv:mp ........................................   Passed    0.34 sec
+        Start 343: dsl/ptg/receive_defaults:1
+343/532 Test #343: dsl/ptg/receive_defaults:1 ...............................................   Passed    0.26 sec
+        Start 344: dsl/ptg/receive_defaults:1:mp
+344/532 Test #344: dsl/ptg/receive_defaults:1:mp ............................................   Passed    0.36 sec
+        Start 345: dsl/ptg/receive_defaults:1:rdv:mp
+345/532 Test #345: dsl/ptg/receive_defaults:1:rdv:mp ........................................   Passed    0.37 sec
+        Start 346: dsl/ptg/receive_defaults:2
+346/532 Test #346: dsl/ptg/receive_defaults:2 ...............................................   Passed    0.28 sec
+        Start 347: dsl/ptg/receive_defaults:2:mp
+347/532 Test #347: dsl/ptg/receive_defaults:2:mp ............................................   Passed    0.37 sec
+        Start 348: dsl/ptg/receive_defaults:2:rdv:mp
+348/532 Test #348: dsl/ptg/receive_defaults:2:rdv:mp ........................................   Passed    0.38 sec
+        Start 349: dsl/ptg/receive_defaults:4
+349/532 Test #349: dsl/ptg/receive_defaults:4 ...............................................   Passed    0.28 sec
+        Start 350: dsl/ptg/receive_defaults:4:mp
+350/532 Test #350: dsl/ptg/receive_defaults:4:mp ............................................   Passed    0.37 sec
+        Start 351: dsl/ptg/receive_defaults:4:rdv:mp
+351/532 Test #351: dsl/ptg/receive_defaults:4:rdv:mp ........................................   Passed    0.37 sec
+        Start 352: dsl/ptg/receive_defaults:5
+352/532 Test #352: dsl/ptg/receive_defaults:5 ...............................................   Passed    0.28 sec
+        Start 353: dsl/ptg/receive_defaults:5:mp
+353/532 Test #353: dsl/ptg/receive_defaults:5:mp ............................................   Passed    0.37 sec
+        Start 354: dsl/ptg/receive_defaults:5:rdv:mp
+354/532 Test #354: dsl/ptg/receive_defaults:5:rdv:mp ........................................   Passed    0.37 sec
+        Start 355: dsl/ptg/receive_defaults:3:mp
+355/532 Test #355: dsl/ptg/receive_defaults:3:mp ............................................   Passed    0.58 sec
+        Start 356: dsl/ptg/receive_tern_shape
+356/532 Test #356: dsl/ptg/receive_tern_shape ...............................................   Passed    0.28 sec
+        Start 357: dsl/ptg/receive_tern_shape:mp
+357/532 Test #357: dsl/ptg/receive_tern_shape:mp ............................................   Passed    0.38 sec
+        Start 358: dsl/ptg/receive_tern_shape:rdv:mp
+358/532 Test #358: dsl/ptg/receive_tern_shape:rdv:mp ........................................   Passed    0.37 sec
+        Start 359: dsl/ptg/receive_tern_pair
+359/532 Test #359: dsl/ptg/receive_tern_pair ................................................   Passed    0.27 sec
+        Start 360: dsl/ptg/receive_tern_pair:mp
+360/532 Test #360: dsl/ptg/receive_tern_pair:mp .............................................   Passed    0.37 sec
+        Start 361: dsl/ptg/receive_tern_pair:rdv:mp
+361/532 Test #361: dsl/ptg/receive_tern_pair:rdv:mp .........................................   Passed    0.37 sec
+        Start 362: dsl/ptg/receive_tern_auto
+362/532 Test #362: dsl/ptg/receive_tern_auto ................................................   Passed    0.28 sec
+        Start 363: dsl/ptg/receive_tern_auto:mp
+363/532 Test #363: dsl/ptg/receive_tern_auto:mp .............................................   Passed    0.37 sec
+        Start 364: dsl/ptg/receive_tern_auto:rdv:mp
+364/532 Test #364: dsl/ptg/receive_tern_auto:rdv:mp .........................................   Passed    0.37 sec
+        Start 365: dsl/ptg/receive_count_expr
+365/532 Test #365: dsl/ptg/receive_count_expr ...............................................   Passed    0.28 sec
+        Start 366: dsl/ptg/receive_count_expr:mp
+366/532 Test #366: dsl/ptg/receive_count_expr:mp ............................................   Passed    0.37 sec
+        Start 367: dsl/ptg/receive_count_expr:rdv:mp
+367/532 Test #367: dsl/ptg/receive_count_expr:rdv:mp ........................................   Passed    0.37 sec
+        Start 368: dsl/ptg/receive_dep_order
+368/532 Test #368: dsl/ptg/receive_dep_order ................................................   Passed    0.28 sec
+        Start 369: dsl/ptg/receive_auto_refused:control
+369/532 Test #369: dsl/ptg/receive_auto_refused:control .....................................   Passed    0.27 sec
+        Start 370: dsl/ptg/receive_auto_refused:output
+370/532 Test #370: dsl/ptg/receive_auto_refused:output ......................................   Passed    0.27 sec
+        Start 371: dsl/ptg/receive_auto_refused:desc
+371/532 Test #371: dsl/ptg/receive_auto_refused:desc ........................................   Passed    0.27 sec
+        Start 372: dsl/ptg/receive_auto_refused:new
+372/532 Test #372: dsl/ptg/receive_auto_refused:new .........................................   Passed    0.27 sec
+        Start 373: dsl/ptg/receive_auto_refused:control:mp
+373/532 Test #373: dsl/ptg/receive_auto_refused:control:mp ..................................   Passed    0.37 sec
+        Start 374: dsl/ptg/receive_auto_refused:rw:mp
+374/532 Test #374: dsl/ptg/receive_auto_refused:rw:mp .......................................   Passed    0.58 sec
+        Start 375: dsl/ptg/receive_displ
+375/532 Test #375: dsl/ptg/receive_displ ....................................................   Passed    0.28 sec
+        Start 376: dsl/ptg/receive_displ:mp
+376/532 Test #376: dsl/ptg/receive_displ:mp .................................................   Passed    0.37 sec
+        Start 377: dsl/ptg/receive_displ:rdv:mp
+377/532 Test #377: dsl/ptg/receive_displ:rdv:mp .............................................   Passed    0.37 sec
+        Start 378: dsl/ptg/receive_packed_exact
+378/532 Test #378: dsl/ptg/receive_packed_exact .............................................   Passed    0.28 sec
+        Start 379: dsl/ptg/receive_packed_exact:mp
+379/532 Test #379: dsl/ptg/receive_packed_exact:mp ..........................................   Passed    0.39 sec
+        Start 380: dsl/ptg/receive_packed_exact:eager:mp
+380/532 Test #380: dsl/ptg/receive_packed_exact:eager:mp ....................................   Passed    0.38 sec
+        Start 381: dsl/ptg/receive_packed_exact:rdv:mp
+381/532 Test #381: dsl/ptg/receive_packed_exact:rdv:mp ......................................   Passed    0.38 sec
+        Start 382: dsl/ptg/tlr_bench:auto:mp
+382/532 Test #382: dsl/ptg/tlr_bench:auto:mp ................................................   Passed    0.38 sec
+        Start 383: dsl/ptg/tlr_bench:ctx:mp
+383/532 Test #383: dsl/ptg/tlr_bench:ctx:mp .................................................   Passed    0.38 sec
+        Start 384: dsl/ptg/tlr_bench:ctxtile:mp
+384/532 Test #384: dsl/ptg/tlr_bench:ctxtile:mp .............................................   Passed    0.41 sec
+        Start 385: dsl/ptg/tlr_bench:padded:mp
+385/532 Test #385: dsl/ptg/tlr_bench:padded:mp ..............................................   Passed    0.38 sec
+        Start 386: dsl/ptg/tlr_bench:fixed:mp
+386/532 Test #386: dsl/ptg/tlr_bench:fixed:mp ...............................................   Passed    0.38 sec
+        Start 387: dsl/dtd/empty
+387/532 Test #387: dsl/dtd/empty ............................................................   Passed    0.28 sec
+        Start 388: dsl/dtd/config
+388/532 Test #388: dsl/dtd/config ...........................................................   Passed    0.28 sec
+        Start 389: dsl/dtd/config:context
+389/532 Test #389: dsl/dtd/config:context ...................................................   Passed    0.28 sec
+        Start 390: dsl/dtd/task_generation
+390/532 Test #390: dsl/dtd/task_generation ..................................................   Passed   26.06 sec
+        Start 391: dsl/dtd/task_inserting_task
+391/532 Test #391: dsl/dtd/task_inserting_task ..............................................   Passed    0.28 sec
+        Start 392: dsl/dtd/insert_window_stress
+392/532 Test #392: dsl/dtd/insert_window_stress .............................................   Passed    0.36 sec
+        Start 393: dsl/dtd/insert_window_two_taskpools
+393/532 Test #393: dsl/dtd/insert_window_two_taskpools ......................................   Passed    0.30 sec
+        Start 394: dsl/dtd/insert_window_one_thread
+394/532 Test #394: dsl/dtd/insert_window_one_thread .........................................   Passed    0.27 sec
+        Start 395: dsl/dtd/task_insertion
+395/532 Test #395: dsl/dtd/task_insertion ...................................................   Passed    1.42 sec
+        Start 396: dsl/dtd/war
+396/532 Test #396: dsl/dtd/war ..............................................................   Passed    0.28 sec
+        Start 397: dsl/dtd/reader_release
+397/532 Test #397: dsl/dtd/reader_release ...................................................   Passed    0.42 sec
+        Start 398: dsl/dtd/war_loop:cpu
+398/532 Test #398: dsl/dtd/war_loop:cpu .....................................................   Passed    0.31 sec
+        Start 399: dsl/dtd/interleave_actions
+399/532 Test #399: dsl/dtd/interleave_actions ...............................................   Passed    0.28 sec
+        Start 400: dsl/dtd/bench_arg_passing
+400/532 Test #400: dsl/dtd/bench_arg_passing ................................................   Passed    0.82 sec
+        Start 401: dsl/dtd/task_class_decl
+401/532 Test #401: dsl/dtd/task_class_decl ..................................................   Passed    0.28 sec
+        Start 402: dsl/dtd/allreduce
+402/532 Test #402: dsl/dtd/allreduce ........................................................   Passed    0.28 sec
+        Start 403: dsl/dtd/broadcast
+403/532 Test #403: dsl/dtd/broadcast ........................................................   Passed    0.28 sec
+        Start 404: dsl/dtd/data_flush
+404/532 Test #404: dsl/dtd/data_flush .......................................................   Passed    0.28 sec
+        Start 405: dsl/dtd/flush_late_users
+405/532 Test #405: dsl/dtd/flush_late_users .................................................   Passed    0.41 sec
+        Start 406: dsl/dtd/global_id_for_dc_assumed
+406/532 Test #406: dsl/dtd/global_id_for_dc_assumed .........................................   Passed    0.27 sec
+        Start 407: dsl/dtd/hierarchy
+407/532 Test #407: dsl/dtd/hierarchy ........................................................   Passed    0.28 sec
+        Start 408: dsl/dtd/insert_task_interface
+408/532 Test #408: dsl/dtd/insert_task_interface ............................................   Passed    0.28 sec
+        Start 409: dsl/dtd/flag_dont_track
+409/532 Test #409: dsl/dtd/flag_dont_track ..................................................   Passed    0.28 sec
+        Start 410: dsl/dtd/atomic_write
+410/532 Test #410: dsl/dtd/atomic_write .....................................................   Passed    0.28 sec
+        Start 411: dsl/dtd/atomic_write_misuse_combined_access
+411/532 Test #411: dsl/dtd/atomic_write_misuse_combined_access ..............................   Passed    0.27 sec
+        Start 412: dsl/dtd/atomic_write_misuse_two_atomic_flows
+412/532 Test #412: dsl/dtd/atomic_write_misuse_two_atomic_flows .............................   Passed    0.27 sec
+        Start 413: dsl/dtd/atomic_write_misuse_atomic_pushout
+413/532 Test #413: dsl/dtd/atomic_write_misuse_atomic_pushout ...............................   Passed    0.27 sec
+        Start 414: dsl/dtd/atomic_write_misuse_atomic_and_other_flow
+414/532 Test #414: dsl/dtd/atomic_write_misuse_atomic_and_other_flow ........................   Passed    0.27 sec
+        Start 415: dsl/dtd/multiple_handle_wait
+415/532 Test #415: dsl/dtd/multiple_handle_wait .............................................   Passed    1.25 sec
+        Start 416: dsl/dtd/null_as_tile
+416/532 Test #416: dsl/dtd/null_as_tile .....................................................   Passed    0.28 sec
+        Start 417: dsl/dtd/reduce
+417/532 Test #417: dsl/dtd/reduce ...........................................................   Passed    0.28 sec
+        Start 418: dsl/dtd/explicit_task_creation
+418/532 Test #418: dsl/dtd/explicit_task_creation ...........................................   Passed    0.28 sec
+        Start 419: dsl/dtd/task_class_release
+419/532 Test #419: dsl/dtd/task_class_release ...............................................   Passed    0.28 sec
+        Start 420: dsl/dtd/template_counter
+420/532 Test #420: dsl/dtd/template_counter .................................................   Passed    0.28 sec
+        Start 421: dsl/dtd/untie
+421/532 Test #421: dsl/dtd/untie ............................................................   Passed    6.02 sec
+        Start 422: dsl/dtd/tp_enqueue_dequeue
+422/532 Test #422: dsl/dtd/tp_enqueue_dequeue ...............................................   Passed    0.71 sec
+        Start 423: dsl/dtd/new_tile:cpu
+423/532 Test #423: dsl/dtd/new_tile:cpu .....................................................   Passed    0.28 sec
+        Start 424: dsl/dtd/new_copy:cpu
+424/532 Test #424: dsl/dtd/new_copy:cpu .....................................................   Passed    0.28 sec
+        Start 425: dsl/dtd/new_copy:gpu
+425/532 Test #425: dsl/dtd/new_copy:gpu .....................................................   Passed    0.56 sec
+        Start 426: dsl/dtd/new_copy:gpu:keep
+426/532 Test #426: dsl/dtd/new_copy:gpu:keep ................................................   Passed    0.47 sec
+        Start 427: dsl/dtd/new_tile:gpu
+427/532 Test #427: dsl/dtd/new_tile:gpu .....................................................   Passed    0.44 sec
+        Start 428: dsl/dtd/atomic_write:gpu
+428/532 Test #428: dsl/dtd/atomic_write:gpu .................................................   Passed    0.43 sec
+        Start 429: dsl/dtd/war_loop:cpu:gpu
+429/532 Test #429: dsl/dtd/war_loop:cpu:gpu .................................................   Passed    0.45 sec
+        Start 430: dsl/dtd/war_loop:gpu:gpu
+430/532 Test #430: dsl/dtd/war_loop:gpu:gpu .................................................   Passed    0.51 sec
+        Start 431: dsl/dtd/war_loop:mix:gpu
+431/532 Test #431: dsl/dtd/war_loop:mix:gpu .................................................   Passed    0.46 sec
+        Start 432: dsl/dtd/gpu_memory_pressure:gpu
+432/532 Test #432: dsl/dtd/gpu_memory_pressure:gpu ..........................................***Skipped   0.41 sec
+        Start 433: dsl/dtd/memory_pressure:gpu
+433/532 Test #433: dsl/dtd/memory_pressure:gpu ..............................................   Passed    1.42 sec
+        Start 434: dsl/dtd/memory_pressure:gpu:short
+434/532 Test #434: dsl/dtd/memory_pressure:gpu:short ........................................   Passed    0.44 sec
+        Start 435: dsl/dtd/cuda_batch_status:gpu
+435/532 Test #435: dsl/dtd/cuda_batch_status:gpu ............................................   Passed    0.42 sec
+        Start 436: dsl/dtd/simple_gemm:gpu
+436/532 Test #436: dsl/dtd/simple_gemm:gpu ..................................................   Passed    0.66 sec
+        Start 437: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+437/532 Test #437: dsl/dtd/cuda_batch_status:1stream:delay0:gpu .............................   Passed    0.43 sec
+        Start 438: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+438/532 Test #438: dsl/dtd/cuda_batch_status:1stream:delay1:gpu .............................   Passed    0.42 sec
+        Start 439: dsl/dtd/batch_cpu
+439/532 Test #439: dsl/dtd/batch_cpu ........................................................   Passed    0.23 sec
+        Start 440: dsl/dtd/batch_cpu:disabled
+440/532 Test #440: dsl/dtd/batch_cpu:disabled ...............................................   Passed    0.22 sec
+        Start 441: dsl/dtd/empty:mp
+441/532 Test #441: dsl/dtd/empty:mp .........................................................   Passed    0.30 sec
+        Start 442: dsl/dtd/atomic_write:mp:2
+442/532 Test #442: dsl/dtd/atomic_write:mp:2 ................................................   Passed    0.31 sec
+        Start 443: dsl/dtd/atomic_write:mp:3
+443/532 Test #443: dsl/dtd/atomic_write:mp:3 ................................................   Passed    0.34 sec
+        Start 444: dsl/dtd/atomic_write_ranks:mp:2
+444/532 Test #444: dsl/dtd/atomic_write_ranks:mp:2 ..........................................   Passed    0.40 sec
+        Start 445: dsl/dtd/atomic_write_ranks:mp:3
+445/532 Test #445: dsl/dtd/atomic_write_ranks:mp:3 ..........................................   Passed    0.47 sec
+        Start 446: dsl/dtd/pingpong:mp
+446/532 Test #446: dsl/dtd/pingpong:mp ......................................................   Passed    0.39 sec
+        Start 447: dsl/dtd/task_inserting_task:mp
+447/532 Test #447: dsl/dtd/task_inserting_task:mp ...........................................   Passed    0.43 sec
+        Start 448: dsl/dtd/task_insertion:mp
+448/532 Test #448: dsl/dtd/task_insertion:mp ................................................   Passed    1.91 sec
+        Start 449: dsl/dtd/war:mp
+449/532 Test #449: dsl/dtd/war:mp ...........................................................   Passed    0.43 sec
+        Start 450: dsl/dtd/war_loop:mp:cpu
+450/532 Test #450: dsl/dtd/war_loop:mp:cpu ..................................................   Passed    0.47 sec
+        Start 451: dsl/dtd/interleave_actions:mp
+451/532 Test #451: dsl/dtd/interleave_actions:mp ............................................   Passed    4.42 sec
+        Start 452: dsl/dtd/allreduce:mp
+452/532 Test #452: dsl/dtd/allreduce:mp .....................................................   Passed    0.43 sec
+        Start 453: dsl/dtd/broadcast:mp:star:plain
+453/532 Test #453: dsl/dtd/broadcast:mp:star:plain ..........................................   Passed    0.43 sec
+        Start 454: dsl/dtd/broadcast:mp:star:late
+454/532 Test #454: dsl/dtd/broadcast:mp:star:late ...........................................   Passed    0.62 sec
+        Start 455: dsl/dtd/broadcast:mp:star:writer
+455/532 Test #455: dsl/dtd/broadcast:mp:star:writer .........................................   Passed    0.43 sec
+        Start 456: dsl/dtd/broadcast:mp:star:multi
+456/532 Test #456: dsl/dtd/broadcast:mp:star:multi ..........................................   Passed    0.42 sec
+        Start 457: dsl/dtd/broadcast:mp:star:multiset
+457/532 Test #457: dsl/dtd/broadcast:mp:star:multiset .......................................   Passed    0.42 sec
+        Start 458: dsl/dtd/broadcast:mp:star:multisingle
+458/532 Test #458: dsl/dtd/broadcast:mp:star:multisingle ....................................   Passed    0.43 sec
+        Start 459: dsl/dtd/broadcast:mp:star:root3
+459/532 Test #459: dsl/dtd/broadcast:mp:star:root3 ..........................................   Passed    0.48 sec
+        Start 460: dsl/dtd/broadcast:mp:chain:plain
+460/532 Test #460: dsl/dtd/broadcast:mp:chain:plain .........................................   Passed    0.43 sec
+        Start 461: dsl/dtd/broadcast:mp:chain:late
+461/532 Test #461: dsl/dtd/broadcast:mp:chain:late ..........................................   Passed    0.62 sec
+        Start 462: dsl/dtd/broadcast:mp:chain:writer
+462/532 Test #462: dsl/dtd/broadcast:mp:chain:writer ........................................   Passed    0.42 sec
+        Start 463: dsl/dtd/broadcast:mp:chain:multi
+463/532 Test #463: dsl/dtd/broadcast:mp:chain:multi .........................................   Passed    0.42 sec
+        Start 464: dsl/dtd/broadcast:mp:chain:multiset
+464/532 Test #464: dsl/dtd/broadcast:mp:chain:multiset ......................................   Passed    0.42 sec
+        Start 465: dsl/dtd/broadcast:mp:chain:multisingle
+465/532 Test #465: dsl/dtd/broadcast:mp:chain:multisingle ...................................   Passed    0.43 sec
+        Start 466: dsl/dtd/broadcast:mp:chain:root3
+466/532 Test #466: dsl/dtd/broadcast:mp:chain:root3 .........................................   Passed    0.48 sec
+        Start 467: dsl/dtd/broadcast:mp:chain:groups
+467/532 Test #467: dsl/dtd/broadcast:mp:chain:groups ........................................   Passed    0.47 sec
+        Start 468: dsl/dtd/broadcast:mp:chain:groups:multiset
+468/532 Test #468: dsl/dtd/broadcast:mp:chain:groups:multiset ...............................   Passed    0.45 sec
+        Start 469: dsl/dtd/broadcast:mp:binomial:plain
+469/532 Test #469: dsl/dtd/broadcast:mp:binomial:plain ......................................   Passed    0.41 sec
+        Start 470: dsl/dtd/broadcast:mp:binomial:late
+470/532 Test #470: dsl/dtd/broadcast:mp:binomial:late .......................................   Passed    0.60 sec
+        Start 471: dsl/dtd/broadcast:mp:binomial:writer
+471/532 Test #471: dsl/dtd/broadcast:mp:binomial:writer .....................................   Passed    0.41 sec
+        Start 472: dsl/dtd/broadcast:mp:binomial:multi
+472/532 Test #472: dsl/dtd/broadcast:mp:binomial:multi ......................................   Passed    0.42 sec
+        Start 473: dsl/dtd/broadcast:mp:binomial:multiset
+473/532 Test #473: dsl/dtd/broadcast:mp:binomial:multiset ...................................   Passed    0.43 sec
+        Start 474: dsl/dtd/broadcast:mp:binomial:multisingle
+474/532 Test #474: dsl/dtd/broadcast:mp:binomial:multisingle ................................   Passed    0.43 sec
+        Start 475: dsl/dtd/broadcast:mp:binomial:root3
+475/532 Test #475: dsl/dtd/broadcast:mp:binomial:root3 ......................................   Passed    0.47 sec
+        Start 476: dsl/dtd/broadcast:mp:binomial:groups
+476/532 Test #476: dsl/dtd/broadcast:mp:binomial:groups .....................................   Passed    0.45 sec
+        Start 477: dsl/dtd/broadcast:mp:binomial:groups:multiset
+477/532 Test #477: dsl/dtd/broadcast:mp:binomial:groups:multiset ............................   Passed    0.45 sec
+        Start 478: dsl/dtd/broadcast:mp:taskpool:star
+478/532 Test #478: dsl/dtd/broadcast:mp:taskpool:star .......................................   Passed    0.45 sec
+        Start 479: dsl/dtd/broadcast:mp:taskpool:binomial
+479/532 Test #479: dsl/dtd/broadcast:mp:taskpool:binomial ...................................   Passed    0.44 sec
+        Start 480: dsl/dtd/broadcast:mp:chain:list
+480/532 Test #480: dsl/dtd/broadcast:mp:chain:list ..........................................***Failed    0.17 sec
+        Start 481: dsl/dtd/data_flush:mp:2
+481/532 Test #481: dsl/dtd/data_flush:mp:2 ..................................................   Passed    0.36 sec
+        Start 482: dsl/dtd/data_flush:mp:3
+482/532 Test #482: dsl/dtd/data_flush:mp:3 ..................................................   Passed    0.38 sec
+        Start 483: dsl/dtd/flush_late_users:mp:2
+483/532 Test #483: dsl/dtd/flush_late_users:mp:2 ............................................   Passed    2.29 sec
+        Start 484: dsl/dtd/flush_late_users:mp:3
+484/532 Test #484: dsl/dtd/flush_late_users:mp:3 ............................................   Passed    2.34 sec
+        Start 485: dsl/dtd/flush_late_users:mp:4
+485/532 Test #485: dsl/dtd/flush_late_users:mp:4 ............................................   Passed    2.35 sec
+        Start 486: dsl/dtd/recv_inplace:mp:2:mode0:eager
+486/532 Test #486: dsl/dtd/recv_inplace:mp:2:mode0:eager ....................................   Passed    0.45 sec
+        Start 487: dsl/dtd/recv_inplace:mp:2:mode0:fetch
+487/532 Test #487: dsl/dtd/recv_inplace:mp:2:mode0:fetch ....................................   Passed    0.54 sec
+        Start 488: dsl/dtd/recv_inplace:mp:3:mode0:eager
+488/532 Test #488: dsl/dtd/recv_inplace:mp:3:mode0:eager ....................................   Passed    0.42 sec
+        Start 489: dsl/dtd/recv_inplace:mp:3:mode0:fetch
+489/532 Test #489: dsl/dtd/recv_inplace:mp:3:mode0:fetch ....................................   Passed    0.47 sec
+        Start 490: dsl/dtd/recv_inplace:mp:4:mode0:eager
+490/532 Test #490: dsl/dtd/recv_inplace:mp:4:mode0:eager ....................................   Passed    0.44 sec
+        Start 491: dsl/dtd/recv_inplace:mp:4:mode0:fetch
+491/532 Test #491: dsl/dtd/recv_inplace:mp:4:mode0:fetch ....................................   Passed    0.48 sec
+        Start 492: dsl/dtd/recv_inplace:mp:4:mode0:fetch:even
+492/532 Test #492: dsl/dtd/recv_inplace:mp:4:mode0:fetch:even ...............................   Passed    0.49 sec
+        Start 493: dsl/dtd/recv_inplace:mp:4:mode1:eager
+493/532 Test #493: dsl/dtd/recv_inplace:mp:4:mode1:eager ....................................   Passed    0.44 sec
+        Start 494: dsl/dtd/recv_inplace:mp:4:mode1:fetch:even
+494/532 Test #494: dsl/dtd/recv_inplace:mp:4:mode1:fetch:even ...............................   Passed    0.50 sec
+        Start 495: dsl/dtd/recv_inplace:mp:3:mode2:eager
+495/532 Test #495: dsl/dtd/recv_inplace:mp:3:mode2:eager ....................................   Passed    0.43 sec
+        Start 496: dsl/dtd/recv_inplace:mp:3:mode2:fetch
+496/532 Test #496: dsl/dtd/recv_inplace:mp:3:mode2:fetch ....................................   Passed    0.48 sec
+        Start 497: dsl/dtd/recv_inplace:mp:4:mode2:eager
+497/532 Test #497: dsl/dtd/recv_inplace:mp:4:mode2:eager ....................................   Passed    0.46 sec
+        Start 498: dsl/dtd/recv_inplace:mp:4:mode2:fetch
+498/532 Test #498: dsl/dtd/recv_inplace:mp:4:mode2:fetch ....................................   Passed    0.51 sec
+        Start 499: dsl/dtd/recv_inplace:mp:3:mode2:fetch:even
+499/532 Test #499: dsl/dtd/recv_inplace:mp:3:mode2:fetch:even ...............................***Failed    0.72 sec
+        Start 500: dsl/dtd/recv_inplace:mp:3:mode0:off
+500/532 Test #500: dsl/dtd/recv_inplace:mp:3:mode0:off ......................................   Passed    0.47 sec
+        Start 501: dsl/dtd/recv_inplace:mp:4:mode2:off
+501/532 Test #501: dsl/dtd/recv_inplace:mp:4:mode2:off ......................................   Passed    0.47 sec
+        Start 502: dsl/dtd/global_id_for_dc_assumed:mp
+502/532 Test #502: dsl/dtd/global_id_for_dc_assumed:mp ......................................   Passed    0.39 sec
+        Start 503: dsl/dtd/hierarchy:mp
+503/532 Test #503: dsl/dtd/hierarchy:mp .....................................................   Passed    0.38 sec
+        Start 504: dsl/dtd/multiple_handle_wait:mp
+504/532 Test #504: dsl/dtd/multiple_handle_wait:mp ..........................................   Passed    1.61 sec
+        Start 505: dsl/dtd/null_as_tile:mp
+505/532 Test #505: dsl/dtd/null_as_tile:mp ..................................................   Passed    0.38 sec
+        Start 506: dsl/dtd/reduce:mp
+506/532 Test #506: dsl/dtd/reduce:mp ........................................................   Passed    0.43 sec
+        Start 507: dsl/dtd/task_placement:mp
+507/532 Test #507: dsl/dtd/task_placement:mp ................................................   Passed    0.40 sec
+        Start 508: dsl/dtd/template_counter:mp
+508/532 Test #508: dsl/dtd/template_counter:mp ..............................................   Passed    0.39 sec
+        Start 509: dsl/dtd/new_tile:mp:cpu
+509/532 Test #509: dsl/dtd/new_tile:mp:cpu ..................................................   Passed    0.37 sec
+        Start 510: dsl/dtd/new_copy:mp:cpu
+510/532 Test #510: dsl/dtd/new_copy:mp:cpu ..................................................   Passed    0.38 sec
+        Start 511: dsl/dtd/new_copy:mp:gpu
+511/532 Test #511: dsl/dtd/new_copy:mp:gpu ..................................................   Passed    0.92 sec
+        Start 512: dsl/dtd/new_tile:mp:gpu
+512/532 Test #512: dsl/dtd/new_tile:mp:gpu ..................................................   Passed    0.68 sec
+        Start 513: dsl/dtd/atomic_write:mp:gpu
+513/532 Test #513: dsl/dtd/atomic_write:mp:gpu ..............................................   Passed    0.67 sec
+        Start 514: dsl/dtd/memory_pressure:mp:gpu
+514/532 Test #514: dsl/dtd/memory_pressure:mp:gpu ...........................................   Passed    2.10 sec
+        Start 515: dsl/dtd/memory_pressure:mp:gpu:shift
+515/532 Test #515: dsl/dtd/memory_pressure:mp:gpu:shift .....................................   Passed    2.16 sec
+        Start 516: dsl/dtd/atomic_write_matrix:mp:gpu
+516/532 Test #516: dsl/dtd/atomic_write_matrix:mp:gpu .......................................   Passed    0.87 sec
+        Start 517: dsl/dtd/war_loop:mp:gpu
+517/532 Test #517: dsl/dtd/war_loop:mp:gpu ..................................................   Passed    0.84 sec
+        Start 518: apps/haar_tree:mp
+518/532 Test #518: apps/haar_tree:mp ........................................................   Passed    0.35 sec
+        Start 519: apps/merge_sort
+519/532 Test #519: apps/merge_sort ..........................................................   Passed    0.24 sec
+        Start 520: apps/merge_sort:mp
+520/532 Test #520: apps/merge_sort:mp .......................................................   Passed    0.41 sec
+        Start 521: apps/stencil
+521/532 Test #521: apps/stencil .............................................................   Passed    0.24 sec
+        Start 522: apps/stencil:mp
+522/532 Test #522: apps/stencil:mp ..........................................................   Passed    0.41 sec
+        Start 523: dsl/dtd/decl_must_fail:profile_info_on_value
+523/532 Test #523: dsl/dtd/decl_must_fail:profile_info_on_value .............................   Passed    0.15 sec
+        Start 524: dsl/dtd/decl_must_fail:profile_info_on_flow
+524/532 Test #524: dsl/dtd/decl_must_fail:profile_info_on_flow ..............................   Passed    0.11 sec
+        Start 525: dsl/dtd/decl_must_fail:region_bits_on_flow
+525/532 Test #525: dsl/dtd/decl_must_fail:region_bits_on_flow ...............................   Passed    0.10 sec
+        Start 526: dsl/dtd/decl_must_fail:pushout_on_value
+526/532 Test #526: dsl/dtd/decl_must_fail:pushout_on_value ..................................   Passed    0.11 sec
+        Start 527: dsl/dtd/decl_must_fail:affinity_on_ref
+527/532 Test #527: dsl/dtd/decl_must_fail:affinity_on_ref ...................................   Passed    0.11 sec
+        Start 528: dsl/dtd/decl_must_fail:affinity_on_scratch
+528/532 Test #528: dsl/dtd/decl_must_fail:affinity_on_scratch ...............................   Passed    0.11 sec
+        Start 529: dsl/dtd/decl_must_fail:affinity_on_float
+529/532 Test #529: dsl/dtd/decl_must_fail:affinity_on_float .................................   Passed    0.11 sec
+        Start 530: dsl/dtd/decl_must_fail:affinity_on_wide_integer
+530/532 Test #530: dsl/dtd/decl_must_fail:affinity_on_wide_integer ..........................   Passed    0.10 sec
+        Start 531: dsl/dtd/decl_must_fail:affinity_on_struct
+531/532 Test #531: dsl/dtd/decl_must_fail:affinity_on_struct ................................   Passed    0.11 sec
+        Start 532: dsl/dtd/decl_must_fail:affinity_on_info
+532/532 Test #532: dsl/dtd/decl_must_fail:affinity_on_info ..................................   Passed    0.11 sec
+
+99% tests passed, 2 tests failed out of 532
+
+Total Test time (real) = 395.25 sec
+
+The following tests did not run:
+	119 - runtime/cuda/dtd_multigpu_read:gpu (Skipped)
+	432 - dsl/dtd/gpu_memory_pressure:gpu (Skipped)
+
+The following tests FAILED:
+	480 - dsl/dtd/broadcast:mp:chain:list (Failed)
+	499 - dsl/dtd/recv_inplace:mp:3:mode2:fetch:even (Failed)
+Errors while running CTest
+Output from these tests are in: /home/qcao3/pr_split/ptg/build-dbg/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

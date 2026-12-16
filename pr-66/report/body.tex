@@ -1,0 +1,166 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+In DTD, a writer inserted behind readers of a tile waits for them through the tile's reader count. On master, the successor walk of a completed task can mark the tile as having no live user before it counts the reader it is about to release. A writer inserted in that window sees no live user and a count of zero, is released at once, and can run before or during the read. This pull request closes the window for a local reader (\fpr{28}) and for a reader on another rank (\fpr{30}), in \texttt{parsec/interfaces/dtd/overlap\_strategies.c} (+38/$-$7 lines), and adds two tests (+1019 lines).
+
+The two fixes were combined, with nine others, in \fpr{63}. \fpr{63} proved too large to review, so it is split by area, and this pull request carries its DTD part, unchanged: the six commits of \fpr{28} and \fpr{30}, cherry-picked onto master \sha{\BASESHA}.
+
+\paragraph{Findings.} Run directly with the launcher of the upstream CI, \texttt{war\_remote\_reader} fails 10/10 on master with 2 and 4 ranks, in Release and in Debug: 2703 to 13704 readers per 10 runs saw the tile after a later writer changed it. With the branch, it passes 10/10 with no such reader. \texttt{war\_last\_reader} fails 20/20 on master and passes 20/20 with the branch, in both builds. In the full suite, no entry that passes on master fails with the branch. One Debug run in ten of the GPU-writer variant aborts on a pre-existing assertion of \texttt{\_\_parsec\_execute()}, on master and on the branch alike (Section~\ref{sec:direct}).
+
+\paragraph{Limitations.} All MPI runs were 2 or 4 ranks on one node, so the remote path was tested without a network. The cost of the added atomics was not measured separately. The \texttt{war\_remote\_reader} ctest entries skip themselves under ctest's default launcher (Section~\ref{sec:direct}).
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+\fpr{63} combined eleven small fixes so that they could be reviewed and merged once. Its 26 files span five areas, each needing a different reviewer, so it is split into five pull requests that change disjoint sets of files. This one holds the two DTD fixes and their tests (Table~\ref{tab:prs}). The original pull requests stay available for their full discussion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The two pull requests in this one, in the order their commits were applied. ``Source'' and ``tests'' are lines added/removed by each. The last column gives the place on master \sha{\BASESHA} where the defect is still present.}\label{tab:prs}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\toprule
+PR & Defect & Source & Tests & On master \\
+\midrule
+\#28 & A local reader is counted after the tile is told it has no live user; a writer can run before or during the read & +16/$-$7 & +472 & \texttt{overlap\_strategies.c:357\textendash{}372} \\
+\#30 & Same, for a reader on another rank, counted only when the message is activated & +22 & +547 & \texttt{overlap\_strategies.c} (successor walk) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+A writer inserted behind readers of a tile waits for them through the tile's reader count: \texttt{data\_lookup\_of\_dtd\_task()} returns AGAIN while the count is non-zero. When a task completes, \texttt{parsec\_dtd\_ordering\_correctly()} walks its successors. For a reader that is the last task on the tile so far, master first calls \texttt{made\_sure\_nextinline\_is\_null()}, which marks the tile's last user as not alive and unlocks the tile, and only then counts the reader. A writer inserted between the two steps sees no live user and a count of zero, so it is released by its own insertion and can run before or during the read (Figure~\ref{fig:race}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=0.9cm,font=\footnotesize,
+  ev/.style={draw,rounded corners=1pt,inner sep=2pt,align=center,fill=white},
+  bad/.style={ev,draw=okverm,text=okverm,thick},
+  good/.style={ev,draw=okgreen,thick}]
+\begin{scope}
+\node[font=\small\bfseries] at (3.4,3.6) {master \sha{\BASESHA}};
+\draw[->,okgrey] (0,0) -- (7.2,0) node[right,black]{time};
+\node[anchor=east] at (-0.1,2.4) {walk (T1)};
+\node[anchor=east] at (-0.1,1.2) {insert (T2)};
+\draw[thick] (0,2.4) -- (7,2.4); \draw[thick] (0,1.2) -- (7,1.2);
+\node[ev] at (1.3,2.4) {nextinline\\=NULL?};
+\node[bad] at (3.0,2.4) {tile: no live\\user, unlock};
+\node[ev] at (6.0,2.4) {count\\reader};
+\node[bad] at (4.5,1.2) {insert W:\\released,\\count $=0$};
+\node[bad,anchor=north] at (4.5,0.55) {W runs before R reads};
+\end{scope}
+\begin{scope}[xshift=8.6cm]
+\node[font=\small\bfseries] at (3.4,3.6) {this pull request};
+\draw[->,okgrey] (0,0) -- (7.2,0) node[right,black]{time};
+\draw[thick] (0,2.4) -- (7,2.4); \draw[thick] (0,1.2) -- (7,1.2);
+\node[good] at (1.2,2.4) {count\\reader};
+\node[ev] at (2.9,2.4) {nextinline\\=NULL?};
+\node[ev] at (4.6,2.4) {tile: no live\\user, unlock};
+\node[good] at (5.6,1.2) {insert W:\\count $>0$,\\AGAIN};
+\node[good,anchor=north] at (5.6,0.55) {W waits for R};
+\end{scope}
+\end{tikzpicture}}
+\caption{The race fixed by \fpr{28} (schematic, not to scale). T1 walks the successors of a completed task and reaches reader R, the last task on the tile. T2 inserts writer W on the same tile. On master, the reader is counted after the tile is marked as having no live user. A writer inserted in that window is released by its own insertion and sees a reader count of zero. \fpr{30} closes the same window for a reader on another rank by counting one reader on the tile for the message until the message counts itself.}\label{fig:race}
+\end{figure}
+
+\fpr{28} counts a local reader as soon as the walk reaches it, before it looks for what follows. Two cases need care:
+\begin{itemize}
+\item the walk loops back to \texttt{look\_for\_next}: the reader is already counted and is not counted again;
+\item the same task uses the tile in a later flow (\texttt{nextinline == current\_desc}): the count is given back at once, so the task is counted only for its last such flow, as before.
+\end{itemize}
+
+\fpr{30} handles a reader on another rank. The message that carries the data to that rank counts itself only when it is activated, after the walk. So the walk counts one reader on the tile for the message (\texttt{message\_reader}) and gives it back after the remote activation, or at once when no message was needed. The count goes on the tile rather than on the producer's copy: since \upr{909} and \upr{914}, a later writer may be handed a different copy of the same version, but every writer checks the tile first.
+
+\paragraph{How the two fit together.} They touch different branches of the same loop: \texttt{count\_reader} applies only to a \emph{local} successor, and \texttt{message\_reader} only to a \emph{remote} successor of a local task. Each retain has exactly one release on every path out of the loop body. \fpr{28} was written 26 commits behind master and \fpr{30} on \sha{\BASESHA}; the cherry-picks applied without a conflict.
+
+\paragraph{Tests added.} Two tests insert writers behind readers and check that no reader saw the value of a writer inserted after it: \texttt{war\_last\_reader}, in one process, for \fpr{28}, and \texttt{war\_remote\_reader}, with 2 and 4 ranks and with the first writers on a GPU, for \fpr{30}. Their ctest entries are \texttt{dsl/dtd/war\_last\_reader} and \texttt{dsl/dtd/war\_remote\_reader:mp:2}, \texttt{:mp:4} and \texttt{:mp:2:gpu}.
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{New tests through ctest}
+\texttt{war\_last\_reader} fails in every run on master and passes in every run with the branch, in both builds (Table~\ref{tab:tests}). The three \texttt{war\_remote\_reader} entries report themselves skipped on both, for the reason given in Section~\ref{sec:direct}, so ctest alone does not exercise \fpr{30}.
+
+\input{res_tests_table.tex}
+
+\subsection{The tests run directly}\label{sec:direct}
+\texttt{war\_remote\_reader} needs three threads per rank. Under ctest, Open MPI 5 binds each rank to one core, so the test reports itself skipped (exit code 10) on both builds. It was therefore also run directly, 10 times per configuration, with \texttt{mpiexec --bind-to none --oversubscribe}, the launcher of the upstream CI. \texttt{war\_last\_reader} was run 20 times with 4 threads (Table~\ref{tab:dtd}).
+
+\input{res_dtd_table.tex}
+
+With 2 and 4 ranks, every run on master fails, and every run with the branch passes with zero readers that saw a later writer's value. \texttt{war\_last\_reader} fails all 20 runs on master and passes all 20 with the branch; a passing run reports ``all checks passed'', which includes that count being zero.
+
+The variant whose first writers run on the GPU did not expose the race on master in these runs; its timing differs. It did not pass every run, on either build. One master Release run reached the 120\,s limit. One Debug run on master and one on the branch aborted in \texttt{\_\_parsec\_execute()} on
+\begin{lstlisting}
+assert(copy->version == copy->original->device_copies[0]->version);   /* scheduling.c:234 */
+\end{lstlisting}
+This assertion is in the write-back code of \texttt{\_\_parsec\_execute()}, which this branch does not change; it fired once in ten Debug runs on master as well. Every GPU-writer run that completed, on either build, reported zero wrong readers.
+
+\subsection{Full test suite}\label{sec:full}
+\input{res_full_table.tex}
+Among the entries the two runs have in common, those that passed on master and did not pass with the branch are: Release: \REGRel; Debug: \REGDbg. The entries that did not pass:
+\begingroup\raggedright
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\endgroup
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on this 36-core node. It fails on every build, master included.
+\item \texttt{parsec\_build\_tests} fails only in the ``before'' builds. They carry all 20 test files of \fpr{63}, two of which do not compile on master; they belong to the PTG-compiler pull request of the split, \fpr{67}. This branch builds all of its tests.
+\item \texttt{runtime/cuda/stress:gpu:capped:disable:llp} exists only in the ``before'' Debug build: it is added by the scheduling pull request of the split, \fpr{65}, whose test files that build carries. It is not part of this branch.
+\end{itemize}
+In the Debug suite of this branch, \texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} passed. It is a flaky test of master: rerun 20 times on master Debug and on each Debug branch of the split, alternating, it failed 4/20 times on master and 4/20 on this branch, each time on its own check that a timing it needs occurred (\texttt{results/recv\_inplace/}). Entry counts differ between the columns because the ``before'' runs excluded the 39 new and changed entries of \fpr{63} (including the 3 existing \texttt{cuda\_batch\_status} entries), while the ``after'' runs include this branch's 4 new entries and those 3.
+
+\subsection{Reference counts}
+Each new retain of the tile's reader count has exactly one release on every path out of the successor walk, and \texttt{count\_reader} and \texttt{message\_reader} never apply to the same successor. A miscount would either release a writer too early, which the \texttt{war\_*} tests detect, or never release it, which would hang every DTD test with a writer after readers. No DTD entry of the full suite reached its time limit on either build, and no direct run of the branch did either.
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+No benchmark was run. \fpr{30} adds one atomic increment and one decrement on the tile per successor walk that reaches a remote reader, against a message that is sent anyway; \fpr{28} moves an existing increment earlier. Their cost was not measured separately. The DTD entries of the full suite ran without timeouts, but they are not a benchmark. To measure it, a DTD broadcast or a distributed DTD factorization (for example DPLASMA's DTD Cholesky) would be timed on several nodes before and after.
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+Not applicable: the change moves or adds one atomic operation per reader and flow, and no performance change was measured or expected. No profile was taken.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{../common/repro_system.tex}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_split/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Every script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{scripts/run\_all.sh}, the part for this branch: the 4 new entries 5 times per build through \texttt{ctest -R ... --timeout 300 -j1 --output-on-failure} (\texttt{results/new-<build>/}); the direct runs (\texttt{results/wrr-<build>/}, \texttt{results/wlr-<build>/}):
+\begin{lstlisting}
+mpiexec --bind-to none --oversubscribe -n 2|4 tests/dsl/dtd/dtd_test_war_remote_reader [0 256 16384 8 1 gpu]
+tests/dsl/dtd/dtd_test_war_last_reader 4
+\end{lstlisting}
+and the full suite, \texttt{ctest --timeout 300 -j1} (\texttt{results/ctest-full-<build>.log}).
+\item The master results reused from \fpr{63} are under \texttt{pr-63/results/} of the same branch: \texttt{new-brel}, \texttt{new-bdbg} (3 runs, 60\,s limit), \texttt{wrr-brel}, \texttt{wrr-bdbg}, \texttt{wlr-brel}, \texttt{wlr-bdbg}, \texttt{ctest-full-brel.log} and \texttt{ctest-full-bdbg.log}.
+\item \texttt{scripts/recv\_inplace.sh}: the 20 alternating runs of \texttt{recv\_inplace:mp:3:mode2:fetch:even} (\texttt{results/recv\_inplace/}).
+\item Tables: \texttt{report/make\_results.py dtd}. The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\begin{itemize}
+\item \textbf{One node.} Every MPI test ran 2 or 4 ranks on one node, over shared memory and TCP, so the remote-reader path of \fpr{30} was tested without a network between the ranks.
+\item \textbf{The \texttt{war\_remote\_reader} ctest entries skip} under ctest's default launcher. They exercise the fix only with \texttt{--bind-to none --oversubscribe} or on a launcher that gives three cores per rank. This is how \fpr{30} added them; it is not changed here.
+\item \textbf{No benchmark} of the added atomics (Section~\ref{sec:perf}).
+\item \textbf{The GPU-writer variant} did not expose the race on master in these runs, so it gives no evidence for or against the fix. One Debug run in ten aborts on the assertion \texttt{copy->version == copy->original->device\_copies[0]->version} in \texttt{\_\_parsec\_execute()}, on master and on this branch alike. It is not caused or fixed by this pull request and was not investigated further here.
+\end{itemize}
+
+\paragraph{Conclusion.} On master, a writer inserted behind the last reader of a tile can run before or during the read, for a local reader and for a reader on another rank. Both tests show it in every run, with thousands of wrong readers, and both pass in every run with the branch. No regression was found in the full suite. The remote case was tested on one node.

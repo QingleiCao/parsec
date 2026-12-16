@@ -1,0 +1,162 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+This pull request fixes three defects in the scheduling path of the runtime, in \texttt{parsec/scheduling.c}; \texttt{scheduling.h} gets one line of documentation. Each was reported and fixed in its own pull request of the fork. They were then combined, with eight others, in \fpr{63}. \fpr{63} proved too large to review, so it is split by area, and this pull request carries its runtime-scheduling part, unchanged:
+\begin{itemize}
+\item \fpr{7}: with \texttt{runtime\_keep\_highest\_priority\_task=0}, every stream hands the tasks it releases to stream~0 of its virtual process, and the cost per task grows with the thread count;
+\item \fpr{47}: \texttt{\_\_parsec\_reschedule()} passes a task with stale list links to \texttt{\_\_parsec\_schedule()}, which treats it as a ring; this crashes or hangs when a GPU body declines;
+\item \fpr{59}: two loops of \texttt{\_\_parsec\_execute()} pair \texttt{in[i]} with \texttt{data[i]}, while \texttt{data[]} is indexed by flow; a host task can then read device memory or a stale host copy.
+\end{itemize}
+The branch is the six commits of the three pull requests, cherry-picked onto master \sha{\BASESHA} (+\,53/$-$\,19 source lines, +\,637 test lines).
+
+\paragraph{Findings.} All 25 new ctest entries pass in every run with the branch (5 runs, Release and Debug). On master, every entry for \fpr{47} and \fpr{59} that is meant to fail does: \texttt{gpu\_decline} crashes or hangs under 8 (Release) and 7 (Debug) of the 11 schedulers, \texttt{host\_read\_writeback:gpu} segfaults reading GPU memory from a host body, and both \texttt{host\_inputs} entries fail their check. A Debug-only entry that \fpr{47} adds, which runs the existing \texttt{stress} test under llp, segfaults in 10/10 runs on master and passes 10/10 with the branch. In the full suite, no entry that passes on master fails because of the branch (Section~\ref{sec:full}). With \texttt{runtime\_keep\_highest\_priority\_task=0} on 36 threads, the cost per empty task falls from \SMThirtySixBef{} to \SMThirtySixAft{}\,ns with \texttt{lfq} and from \SMLtqBef{} to \SMLtqAft{}\,ns with \texttt{ltq}. With the default option, the two builds are indistinguishable.
+
+\paragraph{Limitations.} One node with one GPU, CUDA only. No profile of the branch was taken. \fpr{64} fixes the same index mismatch as \fpr{59} in a third loop of \texttt{\_\_parsec\_execute()}; it is a separate pull request and merges cleanly with this one.
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+\fpr{63} combined eleven small fixes so that they could be reviewed and merged once. Its 26 files span five areas (scheduling, DTD, the PTG compiler, devices and the build), each needing a different reviewer, and 88\% of its diff is tests. It is therefore split into five pull requests that change disjoint sets of files. This one holds the three fixes to \texttt{parsec/scheduling.c} and \texttt{scheduling.h}, and their tests. Table~\ref{tab:prs} gives the defects and where master still has them; the original pull requests stay available for their full discussion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The three pull requests in this one, in the order their commits were applied. ``Source'' and ``tests'' are lines added/removed by each. The last column gives the place on master \sha{\BASESHA} where the defect is still present.}\label{tab:prs}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+PR & Defect & Source & Tests & On master \\
+\midrule
+\#7 & With \texttt{runtime\_keep\_highest\_priority\_task=0}, every stream pushes its ready tasks to stream~0 of its VP; the cost per task grows with threads & +21/$-$4 & +6 & \texttt{scheduling.c:525} \\
+\#47 & \texttt{\_\_parsec\_reschedule()} passes a task with stale list links; crash or hang when a GPU body declines & +13/$-$2 & +185 & \texttt{scheduling.c:608\textendash{}630} \\
+\#59 & \texttt{\_\_parsec\_execute()} pairs \texttt{in[i]} with \texttt{data[i]}; \texttt{data[]} is indexed by flow & +19/$-$13 & +446 & \texttt{scheduling.c:183\textendash{}255} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+\paragraph{\fpr{7}: tasks of the local VP when no task is kept.}
+\texttt{\_\_parsec\_schedule\_vp()} has two paths. The path that keeps one task for the submitting stream schedules the rest of its VP's ring on that stream. The other path hands every ring to stream~0 of its VP. The second path is taken with \texttt{runtime\_keep\_highest\_priority\_task=0}, so every stream pushes the tasks it releases into stream~0's queue and takes its next task from there. Its cost per task grows with the thread count (Section~\ref{sec:perf}). With the fix, a computing stream schedules the tasks of its own VP on itself. Tasks of other VPs, and tasks submitted with no stream or from the communication thread, still go to stream~0. The paranoid assertion checks that only the owning thread schedules on the submitting stream, because llp relies on a single writer for streams other than~0. With the default option (1) and distance~0 the executed code is unchanged.
+
+\paragraph{\fpr{47}: list links of a rescheduled task.}
+A task whose CUDA body returns \texttt{PARSEC\_HOOK\_RETURN\_DISABLE} goes back to the scheduler through \texttt{\_\_parsec\_reschedule()}. \texttt{\_\_parsec\_schedule()} treats its argument as a ring and follows the task's list links. Those links are whatever the scheduler's queue left: llp and ll pop from a LIFO, which keeps \texttt{list\_prev} pointing at a task that may still be queued, and paranoid builds set both links to \texttt{0xdeadbeef}. The fix is one statement, \texttt{PARSEC\_LIST\_ITEM\_SINGLETON(task)}, at the entry of \texttt{\_\_parsec\_reschedule()}. The AGAIN path of \texttt{\_\_parsec\_task\_progress()} already does the same. Placing it in the callee covers all four callers in \texttt{device\_gpu.c}.
+
+\paragraph{\fpr{59}: flow index in \texttt{\_\_parsec\_execute()}.}
+\texttt{task->task\_class->in[]} lists only the flows that have an input. \texttt{task->data[]} is indexed by flow, and the PTG compiler numbers first the flows a task writes. For a class with an output-only flow, \texttt{in[i]} and \texttt{data[i]} therefore refer to different flows. Two loops paired them: the write-back request before a host read (added by \upr{895}) and the loop that pins host inputs. With the mismatch, a host task whose GPU body declined read device memory or a stale host copy. The fix indexes \texttt{data[]} by \texttt{in[i]->flow\_index}, in both loops and in the debug print. \texttt{pinned\_input\_mask} is now set by flow index. Its only consumer, \texttt{parsec\_task\_unpin\_inputs()}, also reads \texttt{data[bit]}, so setting and clearing stay consistent.
+
+A third loop of the same function, which hands read-only flows the closest copy, has the same mismatch. It was added to master after \fpr{59} was written and is fixed by \fpr{64}, which changes other lines of the function and merges cleanly with this branch (\texttt{git merge-tree}).
+
+\paragraph{Tests added.} 25 ctest entries: \texttt{runtime/scheduling:nokeep:<sched>} for each of the 11 schedulers (\fpr{7}), \texttt{runtime/cuda/gpu\_decline:gpu:<sched>} for each scheduler (\fpr{47}), and \texttt{runtime/host\_inputs}, \texttt{runtime/host\_inputs:gpu} and \texttt{runtime/cuda/host\_read\_writeback:gpu} (\fpr{59}).
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{Method and invariants}
+Each fix has a test that is meant to fail on master and pass with the fix:
+\begin{itemize}
+\item \fpr{7}: \texttt{scheduling:nokeep:<sched>}. All tasks still run with the option at 0, under each scheduler. This is a functional check; the defect is in cost, measured in Section~\ref{sec:perf}.
+\item \fpr{47}: \texttt{gpu\_decline:gpu:<sched>}. Every CUDA body declines once; each task must then run on the CPU, once, under each scheduler.
+\item \fpr{59}: \texttt{host\_inputs}(\texttt{:gpu}) and \texttt{host\_read\_writeback:gpu}. A host task must receive, for each input flow, the host copy of that flow and its latest version.
+\end{itemize}
+The ``before'' and ``after'' builds are described in Section~\ref{sec:repro}.
+
+\subsection{New tests}
+Table~\ref{tab:tests} gives the outcomes. On master, \texttt{gpu\_decline} fails under 8 of the 11 schedulers in Release, by a segfault or by reaching the 60\,s limit, and under 7 in Debug, all by a segfault. It passes on master under lhq, ltq and pbq, and under lfq in Debug only; why the links those schedulers leave happen to be harmless was not investigated. \texttt{host\_read\_writeback:gpu} segfaults on master with \texttt{invalid permissions for mapped object} at a device address: the host body of the reader is handed the GPU copy. \texttt{host\_inputs} and \texttt{host\_inputs:gpu} fail their value check. With the branch, all 25 entries pass in all 5 runs of both builds (\NewAllPassRel{} of \NewN{} in Release, \NewAllPassDbg{} of \NewN{} in Debug). The \texttt{nokeep} entries pass on both builds, as expected: the defect of \fpr{7} is in cost, not in results. The master runs used a 60\,s limit and the branch runs 300\,s. No branch run came close to 60\,s: the slowest took 3.8\,s in Release and 8.4\,s in Debug.
+
+\input{res_tests_table.tex}
+
+\subsection{The llp stress entry}
+\fpr{47} also adds \texttt{runtime/cuda/stress:gpu:capped:disable:llp}, next to master's \texttt{stress:gpu:capped:disable}. It runs master's \texttt{stress} test under llp, and, like its neighbour, exists only in Debug builds, because \texttt{device\_inject\_disable} does. It sends tasks back from the device through the path that \fpr{47} fixes. (\fpr{63}'s report called it an existing test of master; that was wrong. The ``before'' build has it because it carries all of \fpr{63}'s test files.) Run 10 times on each Debug build: master \StressBefore{}, this branch \StressAfter{}. On master every crash is at address \texttt{0xdeadbf4f}, with the backtrace \texttt{parsec\_device\_kernel\_scheduler} $\rightarrow$ \texttt{\_\_parsec\_reschedule} $\rightarrow$ \texttt{\_\_parsec\_schedule}: the paranoid poison value \texttt{0xdeadbeef} of a list link, plus a field offset.
+
+\subsection{Full test suite}\label{sec:full}
+\input{res_full_table.tex}
+Among the entries the two runs have in common, those that passed on master and did not pass with the branch are: Release: \REGRel; Debug: \REGDbg. The entries that did not pass:
+\begingroup\raggedright
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\endgroup
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on this 36-core node. It fails on every build, master included.
+\item \texttt{parsec\_build\_tests} fails only in the ``before'' builds. They carry all 20 test files of \fpr{63}, two of which do not compile on master; they belong to the PTG-compiler pull request of the split, \fpr{67}. This branch carries only its own test files and builds all of them.
+\item \texttt{stress:gpu:capped:disable:llp} is the \fpr{47} entry described above.
+\item \texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} failed once in the Debug suite of the branch. Rerun 20 times on master Debug and on each Debug branch of the split, alternating, it failed 4/20 times on master and 4/20 on this branch, each time on its own check that a timing it needs occurred (``the memory of the matrix was never in use when a version came in''). It is a flaky test of master, and DTD code this branch does not change (\texttt{results/recv\_inplace/}).
+\end{itemize}
+Entry counts differ between the columns because the ``before'' runs excluded the 39 new and changed entries of \fpr{63} (including the 3 existing \texttt{cuda\_batch\_status} entries, which \fpr{68} of the split changes), while the ``after'' runs include this branch's 25 new entries and those 3.
+
+\subsection{Thread safety and ownership}
+\begin{itemize}
+\item \textbf{Single writer per stream queue (\fpr{7}).} The new target stream is the submitting stream itself, and only for tasks of its own VP. The Debug build asserts \texttt{parsec\_my\_execution\_stream() == submission\_es} on that path. It held in every Debug run: no run of the new entries or of the full suite aborted.
+\item \textbf{List links (\fpr{47}).} The task is made a singleton before it is handed to \texttt{\_\_parsec\_schedule()}, so no link of another task's queue can be followed. Both links are written by the thread that owns the task at that point.
+\item \textbf{Pinned inputs (\fpr{59}).} \texttt{pinned\_input\_mask} is now set by flow index. Its consumer, \texttt{parsec\_task\_unpin\_inputs()}, iterates over the bits and reads \texttt{data[bit]}, so pinning and unpinning refer to the same copy. On master, for a class with an output-only flow, they could refer to different copies.
+\end{itemize}
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+Only \fpr{7} is meant to change performance. \fpr{47} adds two stores per rescheduled task, on a path taken only when a GPU body declines, and \fpr{59} replaces an index with a load of \texttt{flow\_index}.
+
+\subsection{Method}
+\texttt{tests/runtime/scheduling/schedmicro} builds a taskpool of 64 levels of 4096 empty tasks, each level depending on the previous one, and reports the time per level over 3 tries. The cost per task is the mean time of the 64-level, 4096-task row divided by $64\times4096$. Each configuration was run in 5 separate processes per build, and the default-option cell at 36 threads in 20. The two builds ran one after the other within each repetition, so slow drift of the node's load affects both equally. The node is a shared login node, and the 36-thread runs use every physical core, so other users' processes can delay them; this is the main source of spread.
+
+\input{res_sched_table.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\linewidth]{fig/schedmicro.pdf}
+\caption{Time per empty task in \texttt{schedmicro} (64$\times$4096 tasks, \texttt{lfq}), log--log. Filled markers: \texttt{runtime\_keep\_highest\_priority\_task=0}, median of 5 processes, bars from minimum to maximum. Open markers at 36 threads: the default option 1, every one of 20 runs per build, drawn side by side.}\label{fig:sched}
+\end{figure}
+
+\subsection{Results}
+With \texttt{runtime\_keep\_highest\_priority\_task=0} the cost per task on master grows with the thread count: \SMOneBef{}, \SMFourBef{}, \SMEighteenBef{} and \SMThirtySixBef{}\,ns with \texttt{lfq} on 1, 4, 18 and 36 threads (Table~\ref{tab:sched}, Figure~\ref{fig:sched}). With the branch it falls as threads are added: \SMOneAft{}, \SMFourAft{}, \SMEighteenAft{} and \SMThirtySixAft{}\,ns, that is \SMFourRatio{}, \SMEighteenRatio{} and \SMThirtySixRatio{} times less than master on 4, 18 and 36 threads. With \texttt{ltq} on 36 threads, \SMLtqBef{} becomes \SMLtqAft{}\,ns. On one thread the two builds are equal within the spread, as expected: stream~0 is then the submitting stream.
+
+With the default option (1), the executed path of \texttt{\_\_parsec\_schedule\_vp()} is unchanged. Both builds are bimodal at 36 threads: of 20 runs each, \AHiBef{} (master) and \AHiAft{} (branch) fall in a slow mode near 140\,ns (medians \HiMedBef{} and \HiMedAft{}\,ns), the others in a fast mode near 74\,ns (medians \LoMedBef{} and \LoMedAft{}\,ns). The medians over all 20 runs are \AMedBef{} and \AMedAft{}\,ns. With only the 5 runs of the main sweep, the medians would be 72 and 124\,ns, because one of master's 5 runs and three of the branch's fell in the slow mode; the 15 further runs per build show that this split is a sampling effect. The cause of the two modes was not investigated; it is present on master and is not changed by this pull request.
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+No profile was taken for this pull request. \fpr{7}'s description reports a profile of master with the option at 0 on 36 threads (\texttt{lfq}): 95\% of the CPU samples were in \texttt{parsec\_hbbuffer\_pop\_best}, because streams other than 0 found 95\% of their tasks in stream~0's queue. Each task cost them about 20 bounded-buffer scans and 5 to 14 lost compare-and-swaps. The fix removes that contention by construction: each stream schedules into and selects from its own queue first. The measurements of Section~\ref{sec:perf} are consistent with this explanation, but they are not a profile of this branch. To take one:
+\begin{lstlisting}
+perf record -g tests/runtime/scheduling/schedmicro -t 3 -l 64 -n 4096 -c 36 -- \
+    --mca runtime_keep_highest_priority_task 0 --mca mca_sched lfq
+perf report --no-children | head -40   # expect parsec_hbbuffer_pop_best no longer dominant
+\end{lstlisting}
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{../common/repro_system.tex}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_split/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Every script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{scripts/run\_all.sh}, the part for this branch: the 25 new entries (the \texttt{:llp} stress entry is listed separately) 5 times per build through \texttt{ctest -R ... --timeout 300 -j1 --output-on-failure} (\texttt{results/new-<build>/}); \texttt{stress:gpu:capped:disable:llp} 10 times on the Debug build (\texttt{results/followup/}); \texttt{schedmicro} as in Section~\ref{sec:perf} (\texttt{results/schedmicro/}):
+\begin{lstlisting}
+tests/runtime/scheduling/schedmicro -t 3 -l 64 -n 4096 -c <threads> -- \
+    --mca runtime_keep_highest_priority_task <0|1> --mca mca_sched <lfq|ltq>
+\end{lstlisting}
+and the full suite, \texttt{ctest --timeout 300 -j1} (\texttt{results/ctest-full-<build>.log}).
+\item \texttt{scripts/recv\_inplace.sh}: the 20 alternating runs of \texttt{recv\_inplace:mp:3:mode2:fetch:even} on master Debug and the five Debug branches (\texttt{results/recv\_inplace/}).
+\item The master results reused from \fpr{63} are under \texttt{pr-63/results/} of the same branch: \texttt{new-brel}, \texttt{new-bdbg} (3 runs, 60\,s limit), \texttt{ctest-full-brel.log}, \texttt{ctest-full-bdbg.log} and \texttt{followup/stress\_disable\_llp\_bdbg\_*.log}.
+\item Tables: \texttt{report/make\_results.py sched}; figure: \texttt{report/fig\_sched.py} (matplotlib). The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\begin{itemize}
+\item \textbf{One node, one GPU, CUDA only.} \texttt{gpu\_decline} and \texttt{host\_inputs:gpu} ran with one CUDA device. HIP was not built.
+\item \textbf{Performance.} Only \texttt{lfq} and \texttt{ltq} were measured with option 0, and no application benchmark was run. The default-option cell at 36 threads is bimodal on both builds; the cause was not investigated.
+\item \textbf{No profile of this branch} (the command is in the previous section).
+\item \textbf{A related loop is fixed elsewhere.} The closest-copy loop of \texttt{\_\_parsec\_execute()} has the same index mismatch as the two loops fixed here; \fpr{64} fixes it.
+\end{itemize}
+
+\paragraph{Conclusion.} The three defects are present on master and each has a test that fails there and passes with the branch, in Release and in Debug. \fpr{47} also removes a segfault of master's \texttt{stress} test under llp. \fpr{7} removes the growth of the per-task cost with the thread count when no task is kept, a factor of \SMThirtySixRatio{} on 36 threads, and leaves the default configuration unchanged. No regression was found in the full suite. The evaluation covers one node with one GPU; the measured effect of \fpr{7} is on a microbenchmark of empty tasks, not on an application.

@@ -1,0 +1,179 @@
+{
+ "new_tests": {
+  "runtime/scheduling:nokeep:<sched>": {
+   "brel": "33/33 pass",
+   "rel": "55/55 pass",
+   "bdbg": "33/33 pass",
+   "dbg": "55/55 pass"
+  },
+  "runtime/cuda/gpu_decline:gpu:<sched>": {
+   "brel": "9/33 pass, 6/33 crash, 18/33 timeout. timeout: ap, ip, ll, llp, rnd, spq; crash: gd, lfq",
+   "rel": "55/55 pass",
+   "bdbg": "12/33 pass, 21/33 crash. crash: ap, gd, ip, ll, llp, rnd, spq",
+   "dbg": "55/55 pass"
+  },
+  "runtime/cuda/host_read_writeback:gpu": {
+   "brel": "3/3 crash",
+   "rel": "5/5 pass",
+   "bdbg": "3/3 crash",
+   "dbg": "5/5 pass"
+  },
+  "runtime/host_inputs": {
+   "brel": "3/3 fail",
+   "rel": "5/5 pass",
+   "bdbg": "3/3 fail",
+   "dbg": "5/5 pass"
+  },
+  "runtime/host_inputs:gpu": {
+   "brel": "3/3 fail",
+   "rel": "5/5 pass",
+   "bdbg": "3/3 fail",
+   "dbg": "5/5 pass"
+  }
+ },
+ "new_runs": {
+  "brel": 3,
+  "rel": 5,
+  "bdbg": 3,
+  "dbg": 5
+ },
+ "full": {
+  "brel": {
+   "pass": 517,
+   "fail": 2,
+   "skip": 2
+  },
+  "rel": {
+   "pass": 546,
+   "skip": 2,
+   "fail": 1
+  },
+  "bdbg": {
+   "pass": 518,
+   "fail": 2,
+   "crash": 1,
+   "skip": 2
+  },
+  "dbg": {
+   "pass": 547,
+   "skip": 2,
+   "fail": 2
+  }
+ },
+ "full_nonpass": {
+  "brel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ]
+  ],
+  "rel": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ]
+  ],
+  "bdbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "parsec_build_tests",
+    "Failed"
+   ],
+   [
+    "runtime/cuda/stress:gpu:capped:disable:llp",
+    "Exception: SegFault"
+   ]
+  ],
+  "dbg": [
+   [
+    "dsl/dtd/broadcast:mp:chain:list",
+    "Failed"
+   ],
+   [
+    "dsl/dtd/recv_inplace:mp:3:mode2:fetch:even",
+    "Failed"
+   ]
+  ]
+ },
+ "regressions": {
+  "rel": [],
+  "dbg": [
+   "dsl/dtd/recv_inplace:mp:3:mode2:fetch:even"
+  ]
+ },
+ "stress_llp": {
+  "bdbg": {
+   "segfault": 10
+  },
+  "dbg": {
+   "pass": 10
+  }
+ },
+ "schedmicro_medians": {
+  "brel|lfq|0|1": 344.7681427001953,
+  "brel|lfq|0|4": 597.8431701660156,
+  "brel|lfq|0|18": 1615.1237487792969,
+  "brel|lfq|0|36": 2850.238800048828,
+  "brel|lfq|1|36": 71.9757080078125,
+  "brel|ltq|0|36": 2449.0737915039062,
+  "rel|lfq|0|1": 336.7286682128906,
+  "rel|lfq|0|4": 213.98887634277344,
+  "rel|lfq|0|18": 128.9531707763672,
+  "rel|lfq|0|36": 97.216796875,
+  "rel|lfq|1|36": 124.07417297363281,
+  "rel|ltq|0|36": 84.81025695800781
+ },
+ "lfq_keep1_c36_all": {
+  "brel": [
+   70.64895629882812,
+   71.044921875,
+   71.16012573242188,
+   71.22230529785156,
+   71.9757080078125,
+   72.15118408203125,
+   73.38294982910156,
+   76.48887634277344,
+   78.99017333984375,
+   79.35104370117188,
+   81.51397705078125,
+   84.01603698730469,
+   84.82246398925781,
+   126.66969299316406,
+   136.81259155273438,
+   137.0800018310547,
+   140.5567169189453,
+   142.30194091796875,
+   142.523193359375,
+   145.8740234375
+  ],
+  "rel": [
+   69.97032165527344,
+   70.33576965332031,
+   70.38536071777344,
+   70.75614929199219,
+   71.16889953613281,
+   71.35772705078125,
+   73.78616333007812,
+   74.06845092773438,
+   75.68702697753906,
+   75.93650817871094,
+   76.62582397460938,
+   76.78947448730469,
+   76.80282592773438,
+   77.31437683105469,
+   124.07417297363281,
+   129.4178009033203,
+   139.0697479248047,
+   141.25289916992188,
+   142.11349487304688,
+   146.23374938964844
+  ]
+ }
+}

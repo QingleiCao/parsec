@@ -1,0 +1,7 @@
+      5 dsl/ptg/ctl_into_write_only Passed
+      5 dsl/ptg/ctl_into_write_only:mp Passed
+      5 dsl/ptg/ptgpp/device_property Passed
+      5 dsl/ptg/ptgpp/device_property:gpu Passed
+      5 dsl/ptg/ptgpp/device_property:mp Passed
+      5 dsl/ptg/ptgpp/named_ranges Passed
+      5 dsl/ptg/ptgpp/named_ranges:mp Passed
