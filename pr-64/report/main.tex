@@ -1,0 +1,49 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{graphicx,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{okblue}{HTML}{0072B2}
+\definecolor{okorange}{HTML}{E69F00}
+\definecolor{okverm}{HTML}{D55E00}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okgrey}{HTML}{999999}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,framerule=0.3pt}
+\lstdefinelanguage{diff}{morecomment=[f][\color{okverm}]-,morecomment=[f][\color{okgreen}]+,morecomment=[f][\color{okgrey}]{@@}}
+\sloppy\emergencystretch=3em
+\let\origunderscore\_\renewcommand{\_}{\origunderscore\allowbreak}
+\usepackage{xurl}
+\newcommand{\sha}[1]{\texttt{#1}}
+\newcommand{\fpr}[1]{QingleiCao/parsec\##1}
+\input{meta.tex}
+\input{res_macros.tex}
+
+\title{Hand the closest copy to the flow that is read:\\ a flow-index fix in \texttt{\_\_parsec\_execute()}\\[0.4em]
+\large Technical report for \fpr{\PRNUM}}
+\author{PaRSEC fork QingleiCao/parsec}
+\date{Revision \REVDATE}
+
+\begin{document}
+\maketitle
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Pull request & \fpr{\PRNUM} (branch \texttt{fix/closest-copy-flow-index}) \\
+Evaluated commit (head) & \sha{\HEADSHA} \\
+Baseline commit & \sha{\BASESHA} (upstream \texttt{ICLDisco/parsec} master, 2026-12-15) \\
+Report revision & \REVDATE \\
+Related & \fpr{63}, which bundles fork PR \#59 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\input{body.tex}
+
+\end{document}

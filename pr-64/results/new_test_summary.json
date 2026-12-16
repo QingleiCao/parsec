@@ -1,0 +1,50 @@
+{
+ "brel": {
+  "runs": 20,
+  "passed": 0,
+  "mode0": 20,
+  "mode1": 20,
+  "tasks0": [
+   "8 of 8"
+  ],
+  "tasks1": [
+   "8 of 8"
+  ],
+  "wrong_values": 0,
+  "no_device_copy": 0
+ },
+ "rel": {
+  "runs": 20,
+  "passed": 20,
+  "mode0": 0,
+  "mode1": 0,
+  "tasks0": [],
+  "tasks1": [],
+  "wrong_values": 0,
+  "no_device_copy": 0
+ },
+ "bdbg": {
+  "runs": 20,
+  "passed": 0,
+  "mode0": 20,
+  "mode1": 20,
+  "tasks0": [
+   "8 of 8"
+  ],
+  "tasks1": [
+   "8 of 8"
+  ],
+  "wrong_values": 0,
+  "no_device_copy": 0
+ },
+ "dbg": {
+  "runs": 20,
+  "passed": 20,
+  "mode0": 0,
+  "mode1": 0,
+  "tasks0": [],
+  "tasks1": [],
+  "wrong_values": 0,
+  "no_device_copy": 0
+ }
+}

@@ -1,0 +1,4 @@
+      5 bdbg fail-coverage
+     25 bdbg pass
+      5 dbg fail-coverage
+     25 dbg pass

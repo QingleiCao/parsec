@@ -1,0 +1,10 @@
+\begin{tabular}{@{}llrr>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedleft\arraybackslash}p{1.3cm}>{\raggedleft\arraybackslash}p{1.3cm}@{}}
+\toprule
+Build & Code & Runs & Passed & Read flow not handed the GPU copy (mode 0) & Written flow moved (mode 1) & Wrong values & No GPU copy \\
+\midrule
+Release & before & 20 & 0 & 20 (8 of 8) & 20 (8 of 8) & 0 & 0 \\
+Release & after & 20 & 20 & 0 & 0 & 0 & 0 \\
+Debug & before & 20 & 0 & 20 (8 of 8) & 20 (8 of 8) & 0 & 0 \\
+Debug & after & 20 & 20 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}

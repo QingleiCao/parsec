@@ -1,0 +1,9 @@
+Test project /home/qcao3/pr_closest_copy/build-dbg
+    Start  87: runtime/cuda/arch_probe:gpu
+1/2 Test  #87: runtime/cuda/arch_probe:gpu ..........   Passed    0.29 sec
+    Start 108: runtime/cuda/closest_copy_flow:gpu
+2/2 Test #108: runtime/cuda/closest_copy_flow:gpu ...   Passed    0.45 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.76 sec

@@ -1,0 +1,252 @@
+\section{Executive summary}
+
+\paragraph{What changed and why.} Once \texttt{\_\_parsec\_execute()} knows the device of a task, a loop hands each flow the task only reads the copy of the same version that the device reaches the fastest (commit \sha{1b12f90f7}). The loop read the access mode of a flow from \texttt{in[i]} and its copies from \texttt{data[i]}. \texttt{in[]} lists the flows that have an input one after the other, while \texttt{data[]} is indexed by flow. In a PTG task class with a flow it only writes, the two differ. The read-only flow was then not handed the closest copy, and the flow at its position in \texttt{in[]}, which can be one the task writes, was handed another copy instead. This PR indexes \texttt{data[]} by \texttt{in[i]->flow\_index} in that loop and in its aliasing check (12 lines added, 6 removed, one function), and adds a GPU test.
+
+\paragraph{Findings.}
+\begin{itemize}
+\item The new test \texttt{runtime/cuda/closest\_copy\_flow:gpu} fails on master in all \RUNS{} runs of each build, in both of its modes: the read-only flow keeps the host copy (\NUSE{} of \NUSE{} tasks per run) and the written flow is moved to the GPU copy (\NUSE{} of \NUSE{}). On the branch it passes all \RUNS{} runs of each build (Section~\ref{sec:newtest}).
+\item The values were correct in every run of every build, before and after. In this test the wrong selection changes which copy a flow is handed, not what the task computes (Section~\ref{sec:impact}).
+\item Full test suite: \FullSummary{} (Section~\ref{sec:full}).
+\item Device transfers of the test, before and after: \StatsSummary{} (Section~\ref{sec:impact}).
+\end{itemize}
+
+\paragraph{Limitations.} One node with one GPU, CUDA only. The case where the closest copy matters most, a peer GPU that can be read directly, was not available. The aliasing check only looks at the flows after the one it considers; that is unchanged here and is reported in Section~\ref{sec:limits}.
+
+\section{Background and motivation}
+\label{sec:background}
+
+\subsection{The closest-copy loop}
+Commit \sha{1b12f90f7} (2026-12-12, ``DTD: let a late successor read the latest version, and the closest copy of it once placed'') builds the dependencies of a task with the copy that holds the latest value, on the lowest device that holds it. Where the task will run is not known at that point. Once it is, after \texttt{parsec\_select\_best\_device()}, the loop in \texttt{parsec/scheduling.c} swaps the input of each read-only flow for the copy of the same version that the selected device reaches the fastest, through \texttt{parsec\_device\_closest\_copy()}: the device's own copy, then a peer it can read directly, then the host. Three kinds of flow are left alone:
+\begin{itemize}
+\item flows that are not read-only;
+\item flows that already have an output copy (\texttt{data\_out} set);
+\item read-only flows whose data another flow of the task writes (the aliasing check).
+\end{itemize}
+
+\subsection{Two numberings of the same flows}
+A task class has two arrays of flows, and the task has one array of data:
+\begin{itemize}
+\item \texttt{data[f]} holds the input and output copies of the flow whose \texttt{flow\_index} is \texttt{f}.
+\item \texttt{in[]} lists the flows that have an input, in order, and ends with \texttt{NULL}.
+\end{itemize}
+PTG numbers the flows of a task class with the flows the task writes first, then the flows it only reads, then the control flows (\texttt{jdf.c}, lines 1646--1657). \texttt{jdf2c} fills \texttt{in[]} with the flows that have at least one input dependency (\texttt{dump\_dataflow}, \texttt{jdf2c.c}, lines 751--768). A flow the task only writes has no input dependency. It keeps its flow index, at the front, but has no entry in \texttt{in[]}, so every flow after it sits at a position in \texttt{in[]} lower than its flow index. Figure~\ref{fig:mapping} shows the task class of the new test. DTD places each flow at \texttt{in[flow\_index]} (\texttt{insert\_function.c}, line 3369), so for DTD the two always agree.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  slot/.style={draw, minimum width=3.4cm, minimum height=0.75cm, font=\small, align=center},
+  lab/.style={font=\small\bfseries},
+  >={Stealth[length=2.2mm]}]
+  % data[] by flow index
+  \node[lab] at (0,0.85) {\texttt{task->data[f]}};
+  \node[slot, fill=okgrey!15] (d0) at (0,0) {\texttt{data[0]}: \textbf{X} (write)};
+  \node[slot, fill=okorange!20] (d1) at (0,-0.95) {\texttt{data[1]}: \textbf{B} (read-write)};
+  \node[slot, fill=okblue!15] (d2) at (0,-1.9) {\texttt{data[2]}: \textbf{A} (read)};
+  % in[]
+  \node[lab] at (-7.6,0.85) {\texttt{task\_class->in[i]}};
+  \node[slot, fill=okorange!20] (i0) at (-7.6,-0.95) {\texttt{in[0]} $\to$ B (flow 1)};
+  \node[slot, fill=okblue!15] (i1) at (-7.6,-1.9) {\texttt{in[1]} $\to$ A (flow 2)};
+  \node[slot, draw=okgrey, text=okgrey] (i2) at (-7.6,-2.85) {\texttt{in[2]} = \texttt{NULL}};
+  % arrows from in[1]
+  \draw[->, very thick, okverm, dashed] (i1.east) -- (d1.west);
+  \draw[->, very thick, okgreen] (i1.east) -- (d2.west);
+  \node[font=\footnotesize, text=okverm, anchor=south east] at (-4.7,-1.42) {master: \texttt{data[i]}};
+  \node[font=\footnotesize, text=okgreen, anchor=north] at (-3.75,-1.95) {fix: \texttt{data[in[i]->flow\_index]}};
+  \node[font=\footnotesize, align=left, anchor=west] at (2.0,0) {not in \texttt{in[]}:\\ no input dependency};
+\end{tikzpicture}
+\caption{The flows of task class \texttt{USE} of the new test. X is only written, so it is numbered first and has no entry in \texttt{in[]}. For \texttt{i}~=~1 the loop finds a read-only flow in \texttt{in[1]} (A). On master it then works on \texttt{data[1]}, which belongs to B, the flow the task writes (red, dashed). With the fix it works on \texttt{data[2]}, A's own (green).}
+\label{fig:mapping}
+\end{figure}
+
+\subsection{Which flow the loop can touch in PTG}
+\label{sec:dataout}
+The loop skips a flow that already has an output copy, and in PTG most flows do. When the last dependency of a task is satisfied, \texttt{parsec\_release\_local\_OUT\_dependencies()} sets the input of that one flow only (\texttt{parsec.c}, lines 1937--1939). Preparing the task then looks up every other input from the repository of its predecessor or from the collection, and the generated code stores what it finds as both the input and the output of the flow. Only the flow whose dependency made the task ready reaches the loop with \texttt{data\_out} still \texttt{NULL}. The test was built around this (Section~\ref{sec:testdesign}): a first version, in which the read-only flow was not that flow, did not separate master from the fix.
+
+\subsection{What goes wrong}
+With an output-only flow in front, for every read-only flow at position \texttt{i} of \texttt{in[]}:
+\begin{enumerate}
+\item the flow itself, at \texttt{data[in[i]->flow\_index]}, is never considered, so it keeps the copy it was given;
+\item \texttt{data[i]}, which belongs to an earlier flow, is considered in its place. If that flow passes the remaining checks (its input set, no output yet), its input is swapped for the closest copy, whatever its access mode. That flow can be a flow the task writes (B in Figure~\ref{fig:mapping}), which the loop is meant never to touch;
+\item the aliasing check compares the wrong pairs of data, for the same reason.
+\end{enumerate}
+The two loops that follow in \texttt{\_\_parsec\_execute()}, for write-back requests and for the copies of a host body, had the same mismatch. Fork PR \#59 fixes them and is bundled in \fpr{63}. This PR is independent of it: it is based on master and merges cleanly with the \fpr{63} branch (checked with \texttt{git merge-tree}).
+
+\section{Design and implementation}
+
+\subsection{The change}
+One loop in \texttt{\_\_parsec\_execute()}, \texttt{parsec/scheduling.c}:
+\begin{lstlisting}[language=diff,columns=fixed,keepspaces=true,basicstyle=\ttfamily\scriptsize]
+@@ -157,17 +157,23 @@ int __parsec_execute( parsec_execution_stream_t* es,
+         int aliased = 0;
+         if( NULL == task->task_class->in[i] ) continue;
+         if( PARSEC_FLOW_ACCESS_READ != (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) ) continue;
+-        if( (NULL == task->data[i].data_in) || (NULL != task->data[i].data_out) ) continue;
++        /* in[] lists the flows that have an input one after the other, while
++         * the data of a task are indexed by flow: a task class with an
++         * output-only flow has them at different positions. */
++        const int f = task->task_class->in[i]->flow_index;
++        if( (NULL == task->data[f].data_in) || (NULL != task->data[f].data_out) ) continue;
+         for( int j = i + 1; j < task->task_class->nb_flows; j++ ) {
+-            aliased |= (NULL != task->task_class->in[j]) && (NULL != task->data[j].data_in) &&
++            if( NULL == task->task_class->in[j] ) continue;
++            const int g = task->task_class->in[j]->flow_index;
++            aliased |= (NULL != task->data[g].data_in) &&
+                        (PARSEC_FLOW_ACCESS_WRITE & task->task_class->in[j]->flow_flags) &&
+-                       (task->data[j].data_in->original == task->data[i].data_in->original);
++                       (task->data[g].data_in->original == task->data[f].data_in->original);
+         }
+         if( aliased ) continue;
+-        closest = parsec_device_closest_copy(task->selected_device, task->data[i].data_in);
++        closest = parsec_device_closest_copy(task->selected_device, task->data[f].data_in);
+         if( NULL != closest ) {
+-            PARSEC_DATA_COPY_RELEASE(task->data[i].data_in);
+-            task->data[i].data_in = closest;
++            PARSEC_DATA_COPY_RELEASE(task->data[f].data_in);
++            task->data[f].data_in = closest;
+         }
+     }
+\end{lstlisting}
+The access mode still comes from \texttt{in[i]}, and every access to the copies goes through the flow index of that same entry. The new \texttt{continue} on a \texttt{NULL} entry replaces the first operand of the former \texttt{\&\&} chain and skips exactly the same entries. The reference counting is unchanged: the copy released and the copy stored are in the same slot, as before.
+
+\subsection{Alternatives}
+\begin{itemize}
+\item \emph{Loop over flow indices and look each flow up.} \texttt{in[]} and \texttt{out[]} give the flow of an index only through a search. Mapping through \texttt{in[i]->flow\_index} is what fork PR \#59 does in the two loops that follow, and it keeps the three loops alike.
+\item \emph{Fix the aliasing range at the same time.} The check only looks at \texttt{j > i}; see Section~\ref{sec:limits}. It is a separate question, so it is left unchanged here.
+\end{itemize}
+
+\section{Correctness}
+
+\subsection{Invariants}
+\begin{itemize}
+\item Only flows the task reads and does not write have their input replaced.
+\item A replaced input is a copy of the same data and the same version, with memory, not invalid and not being transferred into (\texttt{parsec\_device\_copy\_distance()}). This is unchanged.
+\item Each flow keeps one reference on its input copy.
+\end{itemize}
+On master, the first invariant does not hold for task classes with an output-only flow in front. The new test checks it directly.
+
+\subsection{The new test}
+\label{sec:testdesign}
+\texttt{tests/runtime/cuda/closest\_copy\_flow.jdf}, registered as \texttt{runtime/cuda/closest\_copy\_flow:gpu}. It requires the \texttt{parsec\_cuda\_kernels\_run} fixture, like the other CUDA tests, and reports a skip without a CUDA device. Figure~\ref{fig:dag} shows its tasks.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  host/.style={draw, rounded corners=2pt, fill=okgrey!15, minimum width=2.1cm, minimum height=0.8cm, font=\small, align=center},
+  gpu/.style={draw, rounded corners=2pt, fill=okgreen!18, minimum width=2.1cm, minimum height=0.8cm, font=\small, align=center},
+  >={Stealth[length=2mm]}, every node/.style={font=\small}]
+  \node[host] (prod) at (0,0) {\texttt{PROD(k)}\\ host};
+  \node[gpu] (warm) at (3.6,0) {\texttt{WARM(k)}\\ GPU};
+  \node[host] (relay) at (7.2,0) {\texttt{RELAY(k)}\\ host};
+  \node[gpu] (use) at (12.0,0) {\texttt{USE(k)}\\ GPU};
+  \draw[->] (prod) -- node[above, font=\footnotesize] {A, B} (warm);
+  \draw[->, dashed] (warm) -- node[above, font=\footnotesize] {control} (relay);
+  \draw[->] (prod.south) to[out=-25, in=-155] node[below, font=\footnotesize] {A, B} (relay.south);
+  \draw[->, very thick, okblue] (relay) -- node[above, font=\footnotesize, align=center, text=okblue] {mode 0: A\\ mode 1: B} (use);
+  \draw[->, okgrey] (prod.north) to[out=30, in=150] node[above, font=\footnotesize] {mode 0: B;\quad mode 1: A} (use.north);
+\end{tikzpicture}
+\caption{Tasks of the new test, for each \texttt{k}. PROD writes A and B on the host. WARM reads both on the GPU, which leaves a GPU copy of each with the version of the host copy. RELAY runs on the host after WARM and hands one of A and B on to USE (thick edge). That dependency is the last one USE receives, so it is the flow the closest-copy loop considers (Section~\ref{sec:dataout}). USE runs on the GPU and has the flows of Figure~\ref{fig:mapping}.}
+\label{fig:dag}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Mode 0}: A, the read-only flow, makes USE ready. The body of USE checks that A's input is the copy of the GPU it runs on.
+\item \textbf{Mode 1}: B, the read-write flow, makes USE ready. The body checks that B's input is still the host copy.
+\item In both modes the body also checks that the GPU holds a copy of A and of B, which shows the setup worked. It then writes X and B on the GPU. After the taskpool, the host releases device memory and checks every byte of X and B.
+\end{itemize}
+One run executes mode 0, then mode 1, each with \NUSE{} \texttt{USE} tasks, and returns failure if any check fails in either.
+
+\subsection{Results of the new test}
+\label{sec:newtest}
+\begin{table}[h]
+\centering\small
+\input{res_new_table.tex}
+\caption{The new test, run directly (\texttt{closest\_copy\_flow -v}), \RUNS{} times per build. ``Read flow not handed GPU copy'' and ``written flow moved'' count the runs in which the check failed, and the tasks per run in parentheses. ``Wrong values'' counts runs in which a byte of X or B was wrong on the host. Before = master \sha{\BASESHA} with the test added; after = this branch. Debug builds have \texttt{PARSEC\_DEBUG\_PARANOID} and \texttt{PARSEC\_DEBUG\_NOISIER}.}
+\label{tab:new}
+\end{table}
+Table~\ref{tab:new} gives the results. The test was also run once through \texttt{ctest} on each build: \CtestNewSummary.
+
+\subsection{Full test suite}
+\label{sec:full}
+\begin{table}[h]
+\centering\small
+\input{res_full_table.tex}
+\caption{\texttt{ctest --timeout 300 -j1} on the four builds. The entries that did not pass are listed in Table~\ref{tab:nonpass}.}
+\label{tab:full}
+\end{table}
+\begin{table}[h]
+\centering\small
+\input{res_nonpass_table.tex}
+\caption{Entries that did not pass, per build.}
+\label{tab:nonpass}
+\end{table}
+In both builds, no entry passes before and fails after. The new test is the only entry that fails before and passes after, apart from one entry in Debug, discussed next.
+
+\texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} failed once, on master in Debug. It is a DTD test, which this change cannot affect, and it is timing dependent: it fails when a version never arrives while a slow reader holds the matrix, which its own message reports. Rerun 30 times per Debug build, the two builds alternating, it failed 5 times on master and 5 times on the branch, every time with that message (\texttt{results/followup/}). In 10 consecutive runs per build before that, it failed 1 time on master and 5 on the branch; the alternating runs show no difference between the builds. The other entries that did not pass behave the same on all four builds: \texttt{broadcast:mp:chain:list} needs 70 ranks on this 36-core node, and the two skips need two GPUs.
+
+\subsection{DTD and distributed runs}
+The change cannot affect DTD: every DTD flow is at \texttt{in[flow\_index]}, so \texttt{f} = \texttt{i} and \texttt{g} = \texttt{j}, and the loop does exactly what it did. The loop runs on the rank that executes the task, after the task's inputs have arrived, and does not communicate. The DTD and multi-rank entries of the full suite (Table~\ref{tab:full}) cover both.
+
+\section{Impact and performance}
+\label{sec:impact}
+\paragraph{Cost of the loop.} The loop runs the same iterations as before. It reads \texttt{flow\_index} from a flow it already dereferences, once per flow and once per pair in the aliasing check. No measurable change is expected and none was measured.
+
+\paragraph{What the wrong selection costs.} The loop only changes which copy a flow starts from. The GPU stage-in does its own search for a source: it tries the copy it was handed, then the peers it can read, then the host, and it transfers nothing when its own copy already holds the version it needs. On a node with one GPU, a read-only flow handed the host copy instead of the GPU copy still finds the GPU copy up to date. So the transfers should not change, and in this test the values were right in every run of both builds. Table~\ref{tab:stats} gives the device statistics of the test with 64 \texttt{USE} tasks per mode, five runs per Release build. They are the same in every run of both builds, at the resolution the runtime prints (0.01\,MiB): the wrong selection did not cost a transfer on this node.
+
+\begin{table}[h]
+\centering\small
+\input{res_stats_table.tex}
+\caption{CUDA device statistics (\texttt{--mca device\_show\_statistics 1}) of \texttt{closest\_copy\_flow -n=64}, both modes in one run, so 256 GPU tasks (\texttt{WARM} and \texttt{USE}, 64 each per mode). Every one of the 5 runs per build gave the values shown. The runs on master fail the test's checks, as in Table~\ref{tab:new}.}
+\label{tab:stats}
+\end{table}
+
+
+Where the selection can matter is a node with several GPUs that read each other's memory, where the copy handed over decides whether the stage-in starts from a peer or from the host. That was not measured (Section~\ref{sec:limits}).
+
+\paragraph{Profiling.} Not applicable: the change does not alter the work done, only which flow's slot it is done on. No profile was taken.
+
+\section{Reproducibility}
+\subsection{System}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Node & methane (ICL), shared login node \\
+CPU & 2$\times$ Intel Xeon Gold 6140 (36 cores, 72 hardware threads) \\
+GPU & 1$\times$ NVIDIA A100-PCIE-40GB, driver 580.65.06 \\
+OS & Rocky Linux 9.9, kernel 6.1 \\
+Compiler & GCC 11.5.0; CUDA 12.6.77 \\
+MPI & Open MPI 5.0.5 (UCX 1.15, TCP and shared memory) \\
+Build & CMake 3.30.5, Ninja 1.12.1 \\
+\bottomrule
+\end{tabular}
+
+\subsection{Sources and builds}
+\begin{itemize}
+\item \textbf{after}: branch \texttt{fix/closest-copy-flow-index}, commit \sha{\HEADSHA}.
+\item \textbf{before}: master \sha{\BASESHA} with the three test files of the branch copied in (\texttt{closest\_copy\_flow.jdf}, and the \texttt{CMakeLists.txt} and \texttt{Testings.cmake} of \texttt{tests/runtime/cuda}); identical to the branch's, checked with \texttt{cmp}.
+\item Configuration (\texttt{build.sh}):
+\begin{lstlisting}
+cmake -S <src> -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release|Debug \
+      -DPARSEC_DIST_WITH_MPI=ON -DPARSEC_GPU_WITH_CUDA=ON -DPARSEC_GPU_WITH_HIP=OFF -DBUILD_TESTING=ON
+      # Debug builds add: -DPARSEC_DEBUG_PARANOID=ON -DPARSEC_DEBUG_NOISIER=ON
+ninja -C <build>
+\end{lstlisting}
+\end{itemize}
+
+\subsection{Experiments}
+Scripts and raw logs are in \texttt{\textasciitilde/pr\_closest\_copy/} on the ICL cluster and in the \texttt{tech-reports} branch of the fork, under \texttt{pr-\PRNUM/}. Each script ran alone, under \texttt{flock}.
+\begin{itemize}
+\item \texttt{run\_exp.sh}: the new test \RUNS{} times per build (\texttt{closest\_copy\_flow -v}, 120\,s limit), once through \texttt{ctest -R closest\_copy\_flow}, then \texttt{ctest --timeout 300 -j1} on each build. Logs: \texttt{results/new-<build>/}, \texttt{results/ctest-new-<build>.log}, \texttt{results/ctest-full-<build>.log}.
+\item \texttt{run\_stats.sh}: \texttt{closest\_copy\_flow -n=64 -- --mca device\_show\_statistics 1}, 5 times on each Release build. Logs: \texttt{results/stats/}.
+\item Reruns of \texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} on the Debug builds, \texttt{ctest -R} with \texttt{--timeout 120 --output-on-failure}: 10 consecutive runs per build, then 30 per build alternating. Logs and summary: \texttt{results/followup/}.
+\item Tables: \texttt{report/make\_results.py}. The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+\section{Limitations and conclusions}
+\label{sec:limits}
+\begin{itemize}
+\item \textbf{One GPU, CUDA only.} The test needs a CUDA device. HIP and Level Zero builds were not made; the loop is the same for them. Peer GPUs were not available, so the case where the copy handed over decides the source of a transfer was not exercised.
+\item \textbf{No wrong values observed.} On master the written flow was handed a different copy, of the same version, and the result was still right. This report does not claim that the mismatch produced wrong results anywhere; it shows that the loop acted on the wrong flows.
+\item \textbf{The aliasing check looks forward only (unchanged).} For a read-only flow at \texttt{in[i]}, the check looks for a flow that writes the same data among \texttt{in[j]}, \texttt{j > i}. PTG numbers the flows a task writes before the ones it only reads, so a PTG flow that writes the same data always comes earlier and is never found. A DTD task that lists a data as read-write before listing it as read-only would not be caught either. This was found by reading the code; no test was written for it and it is not changed here.
+\item \textbf{The two loops that follow} have the same index mismatch on master. They are fixed by fork PR \#59, bundled in \fpr{63}, and are not touched here.
+\end{itemize}
+
+\paragraph{Conclusion.} On master, in a PTG task class with an output-only flow in front, the closest-copy loop of \texttt{\_\_parsec\_execute()} can skip a read-only flow and swap the copy of another flow, possibly one the task writes. The new test shows both in every task of every run, in Release and Debug, and passes with the fix. In this test the values were never wrong, before or after; the evidence is about which copy each flow is handed.

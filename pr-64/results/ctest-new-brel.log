@@ -1,0 +1,15 @@
+Test project /home/qcao3/pr_closest_copy/build-brel
+    Start  87: runtime/cuda/arch_probe:gpu
+1/2 Test  #87: runtime/cuda/arch_probe:gpu ..........   Passed    0.36 sec
+    Start 107: runtime/cuda/closest_copy_flow:gpu
+2/2 Test #107: runtime/cuda/closest_copy_flow:gpu ...***Failed    0.67 sec
+
+50% tests passed, 1 tests failed out of 2
+
+Total Test time (real) =   1.05 sec
+
+The following tests FAILED:
+	107 - runtime/cuda/closest_copy_flow:gpu (Failed)
+Errors while running CTest
+Output from these tests are in: /home/qcao3/pr_closest_copy/build-brel/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

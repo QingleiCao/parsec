@@ -1,0 +1,11 @@
+\begin{tabular}{@{}p{7.2cm}llll@{}}
+\toprule
+Entry & Rel.\ before & Rel.\ after & Dbg.\ before & Dbg.\ after \\
+\midrule
+\texttt{dsl/dtd/broadcast:mp:chain:list} & fail & fail & fail & fail \\
+\texttt{dsl/dtd/gpu\_memory\_pressure:gpu} & skip & skip & skip & skip \\
+\texttt{dsl/dtd/recv\_inplace:mp:3:mode2:fetch:even} & pass & pass & fail & pass \\
+\texttt{runtime/cuda/closest\_copy\_flow:gpu} & fail & pass & fail & pass \\
+\texttt{runtime/cuda/dtd\_multigpu\_read:gpu} & skip & skip & skip & skip \\
+\bottomrule
+\end{tabular}
