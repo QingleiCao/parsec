@@ -1,0 +1,8 @@
+\begin{table}[htbp]\centering\small
+\caption{Full \texttt{ctest} suite, serial, 300\,s limit per test. In the ``before'' builds the 39 new or changed entries of Table~\ref{tab:tests} are excluded (\texttt{ctest -E}), so those columns cover the tests that exist on master. Skipped entries are tests that report themselves skipped (exit code 10), mostly MPI tests that need more threads than ctest\textquotesingle s one-core-per-rank binding gives.}\label{tab:full}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule Build & entries & pass & fail & crash & timeout & skip \\\midrule
+before Rel & 521 & 517 & 2 & 0 & 0 & 2 \\
+after Rel & 560 & 554 & 1 & 0 & 0 & 5 \\
+before Dbg & 523 & 518 & 2 & 1 & 0 & 2 \\
+after Dbg & 562 & 556 & 1 & 0 & 0 & 5 \\
+\bottomrule\end{tabular}\end{table}

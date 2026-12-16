@@ -1,0 +1,182 @@
+%======================================================================
+\section{Executive summary}
+%======================================================================
+
+This pull request puts eleven open pull requests of the fork into one branch on top of upstream master \sha{\BASESHA}. Each of the eleven fixes a defect that is still present on that master. Each is small, and none needs a design decision from the maintainers. They were triaged on 2026-12-16 out of the 37 open pull requests of the fork; the others were left out because they are larger, change an interface, or conflict with master.
+
+The branch is the eleven pull requests' 20 commits, cherry-picked in the order of Table~\ref{tab:prs} with \texttt{git cherry-pick -x}. Each commit keeps its message and records the commit it was taken from. No commit was changed, no conflict had to be resolved, and nothing else was added. The diff against master is 26 files: 6 source and build files (+288/$-$79 lines) and 20 test files (+2271/$-$7).
+
+\begin{itemize}
+\item \textbf{Runtime (4):} the list of device components (\fpr{11}); where tasks go when no task is kept (\fpr{7}); the list links of a rescheduled task (\fpr{47}); flow indexes in \texttt{\_\_parsec\_execute()} (\fpr{59}).
+\item \textbf{DTD (2):} counting a local reader (\fpr{28}) and a remote reader (\fpr{30}) before the tile can release a writer.
+\item \textbf{PTG compiler (3):} control inputs in the datatype lookup (\fpr{17}), named ranges declared twice (\fpr{20}), the \texttt{device} property of a body (\fpr{26}).
+\item \textbf{Build (1):} CMake target names in \texttt{parsec.pc} (\fpr{45}).
+\item \textbf{Test (1):} an unbounded AGAIN loop in a DTD GPU test (\fpr{24}).
+\end{itemize}
+
+\paragraph{Findings.} \input{res_summary.tex}
+
+\paragraph{Limitations.} The defect of \fpr{11} needs two device components that both return modules; this build has only CUDA, so that fix was checked by reading only. HIP was not built. All runs were on one node (methane, one A100); the MPI tests ran 2 and 4 ranks on that node. Section~\ref{sec:limits} lists the rest, including a pre-existing defect next to the code of \fpr{59} that this pull request leaves as it is.
+
+%======================================================================
+\section{Background and motivation}
+%======================================================================
+
+Each of the eleven pull requests was opened against an earlier master with its own description, reproducer and measurements. Since then upstream master moved by 26 to 35 commits, mostly DTD, GPU and PTG-compiler changes (\upr{892}, \upr{895}, \upr{909}, \upr{914}, \upr{928}--\upr{932}). The triage of 2026-12-16 checked each pull request against master \sha{\BASESHA}:
+\begin{itemize}
+\item none of them is already in master, by patch identity (\texttt{git cherry}) or by content (the diff does not apply in reverse);
+\item for each, master's code still has the defect (Table~\ref{tab:prs} cites the place);
+\item each merges into master without a conflict (\texttt{git merge-tree}).
+\end{itemize}
+Reviewing eleven pull requests of one to five commits each costs more than reviewing them together, and their test files touch the same CMake lists, so landing them one by one would need ten trivial rebases. This pull request combines them so that they can be reviewed, tested and merged once.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The eleven combined pull requests, in the order their commits were applied. ``Source'' and ``tests'' are lines added/removed relative to the pull request's own base. The last column gives the place on master \sha{\BASESHA} where the defect is still present.}\label{tab:prs}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+PR & Defect & Source & Tests & On master \\
+\midrule
+\#11 & A device component already in its slot is not counted; with two components the first one is lost and its name read after it is cleared & +5/$-$3 & -- & \texttt{device.c:575\textendash{}583} \\
+\#7 & With \texttt{runtime\_keep\_highest\_priority\_task=0}, every stream pushes its ready tasks to stream~0 of its VP; cost per task grows with threads & +21/$-$4 & +6 & \texttt{scheduling.c:525} \\
+\#47 & \texttt{\_\_parsec\_reschedule()} passes a task with stale list links; crash or hang when a GPU body declines & +13/$-$2 & +185 & \texttt{scheduling.c:608\textendash{}630} \\
+\#24 & \texttt{cuda\_task\_again()} returns AGAIN without bound; the 1-stream test can livelock & -- & +60/$-$7 & \texttt{dtd\_test\_cuda\_again\_async.c:242} \\
+\#28 & A local reader is counted after the tile is told it has no live user; a writer can run before or during the read & +16/$-$7 & +472 & \texttt{overlap\_strategies.c:357\textendash{}372} \\
+\#30 & Same, for a reader on another rank, counted only when the message is activated & +22 & +547 & \texttt{overlap\_strategies.c} (walk) \\
+\#59 & \texttt{\_\_parsec\_execute()} pairs \texttt{in[i]} with \texttt{data[i]}; \texttt{data[]} is indexed by flow & +19/$-$13 & +446 & \texttt{scheduling.c:183\textendash{}255} \\
+\#17 & The datatype lookup of a class without data input answers a control-input query with an output datatype & +11/$-$11 & +145 & \texttt{jdf2c.c:6466\textendash{}6481} \\
+\#20 & Two dependencies of one flow with the same named-range index: generated C redeclares it & +29/$-$1 & +200 & \texttt{jdf2c.c} (successor iterators) \\
+\#26 & The \texttt{device=} property of a body has no effect (shadowed \texttt{dev\_index}); CPU selection function missing & +79/$-$38 & +210 & \texttt{jdf2c.c:6889} \\
+\#45 & \texttt{parsec.pc} contains CMake target names (\texttt{-lCUDA::cudart\_static\_deps}) & +73 & -- & top-level \texttt{CMakeLists.txt} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Design and implementation}
+%======================================================================
+
+Each fix is described in its own pull request, which stays available after it is closed. This section summarises each one and then covers what is new here: how the fixes interact once combined.
+
+\subsection{Runtime}
+
+\paragraph{\fpr{11}: device component list (\texttt{parsec/mca/device/device.c}).}
+\texttt{parsec\_mca\_device\_init()} compacts \texttt{device\_components[]} while it queries the components. The count of kept components, \texttt{j}, advanced only inside \texttt{if(i != j)}, so a component that was already in its slot was not counted. The next component that returned modules then overwrote it. With two such components (CUDA and HIP, or CUDA and Level Zero), the first one disappears from the list that \texttt{parsec\_mca\_device\_attach()} walks. Its devices are never attached, but they are still closed at finalization. Under \texttt{PARSEC\_PROF\_TRACE} the code also read the component's name from slot \texttt{i} after setting it to NULL. The fix moves \texttt{j++} after the name is read from slot \texttt{j}.
+
+\paragraph{\fpr{7}: tasks of the local VP when no task is kept (\texttt{parsec/scheduling.c}).}
+\texttt{\_\_parsec\_schedule\_vp()} has two paths. The path that keeps one task for the submitting stream schedules the rest of its VP's ring on that stream. The other path hands every ring to stream~0 of its VP. The second path is taken with \texttt{runtime\_keep\_highest\_priority\_task=0}, so every stream pushes the tasks it releases into stream~0's queue and takes its next task from there. Its cost per task grows with the thread count (Section~\ref{sec:perf}). With the fix, a computing stream schedules the tasks of its own VP on itself. Tasks of other VPs, and tasks submitted with no stream or from the communication thread, still go to stream~0. The paranoid assertion checks that only the owning thread schedules on the submitting stream, because llp relies on a single writer for streams other than~0. With the default option (1) and distance~0 the executed code is unchanged.
+
+\paragraph{\fpr{47}: list links of a rescheduled task (\texttt{parsec/scheduling.c}).}
+A task whose CUDA body returns \texttt{PARSEC\_HOOK\_RETURN\_DISABLE} goes back to the scheduler through \texttt{\_\_parsec\_reschedule()}. \texttt{\_\_parsec\_schedule()} treats its argument as a ring and follows the task's list links. Those links are whatever the scheduler's queue left: llp and ll pop from a LIFO, which keeps \texttt{list\_prev} pointing at a task that may still be queued, and paranoid builds set both links to \texttt{0xdeadbeef}. The fix is one statement, \texttt{PARSEC\_LIST\_ITEM\_SINGLETON(task)}, at the entry of \texttt{\_\_parsec\_reschedule()}. The AGAIN path of \texttt{\_\_parsec\_task\_progress()} already does the same. Placing it in the callee covers all four callers in \texttt{device\_gpu.c}, including two that upstream added after the pull request was written.
+
+\paragraph{\fpr{59}: flow index in \texttt{\_\_parsec\_execute()} (\texttt{parsec/scheduling.c}).}
+\texttt{task->task\_class->in[]} lists only the flows that have an input. \texttt{task->data[]} is indexed by flow, and the PTG compiler numbers first the flows a task writes. For a class with an output-only flow, \texttt{in[i]} and \texttt{data[i]} therefore refer to different flows. Two loops paired them: the write-back request before a host read (added by \upr{895}) and the loop that pins host inputs. With the mismatch, a host task whose GPU body declined read device memory or a stale host copy. The fix indexes \texttt{data[]} by \texttt{in[i]->flow\_index}, in both loops and in the debug print. \texttt{pinned\_input\_mask} is now set by flow index. Its only consumer, \texttt{parsec\_task\_unpin\_inputs()}, also reads \texttt{data[bit]}, so setting and clearing stay consistent.
+
+\subsection{DTD: counting readers before the tile can release a writer (\fpr{28}, \fpr{30})}
+
+A writer inserted behind readers of a tile waits for them through the tile's reader count: \texttt{data\_lookup\_of\_dtd\_task()} returns AGAIN while the count is non-zero. When a task completes, \texttt{parsec\_dtd\_ordering\_correctly()} walks its successors. For a reader that is the last task on the tile so far, master first calls \texttt{made\_sure\_nextinline\_is\_null()}, which marks the tile's last user as not alive and unlocks the tile, and only then counts the reader. A writer inserted between the two steps sees no live user and a count of zero, so it is released by its own insertion and can run before or during the read (Figure~\ref{fig:race}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=0.9cm,font=\footnotesize,
+  ev/.style={draw,rounded corners=1pt,inner sep=2pt,align=center,fill=white},
+  bad/.style={ev,draw=okverm,text=okverm,thick},
+  good/.style={ev,draw=okgreen,thick}]
+\begin{scope}
+\node[font=\small\bfseries] at (3.4,3.6) {master \sha{\BASESHA}};
+\draw[->,okgrey] (0,0) -- (7.2,0) node[right,black]{time};
+\node[anchor=east] at (-0.1,2.4) {walk (T1)};
+\node[anchor=east] at (-0.1,1.2) {insert (T2)};
+\draw[thick] (0,2.4) -- (7,2.4); \draw[thick] (0,1.2) -- (7,1.2);
+\node[ev] at (1.3,2.4) {nextinline\\=NULL?};
+\node[bad] at (3.0,2.4) {tile: no live\\user, unlock};
+\node[ev] at (6.0,2.4) {count\\reader};
+\node[bad] at (4.5,1.2) {insert W:\\released,\\count $=0$};
+\node[bad,anchor=north] at (4.5,0.55) {W runs before R reads};
+\end{scope}
+\begin{scope}[xshift=8.6cm]
+\node[font=\small\bfseries] at (3.4,3.6) {this pull request};
+\draw[->,okgrey] (0,0) -- (7.2,0) node[right,black]{time};
+\draw[thick] (0,2.4) -- (7,2.4); \draw[thick] (0,1.2) -- (7,1.2);
+\node[good] at (1.2,2.4) {count\\reader};
+\node[ev] at (2.9,2.4) {nextinline\\=NULL?};
+\node[ev] at (4.6,2.4) {tile: no live\\user, unlock};
+\node[good] at (5.6,1.2) {insert W:\\count $>0$,\\AGAIN};
+\node[good,anchor=north] at (5.6,0.55) {W waits for R};
+\end{scope}
+\end{tikzpicture}}
+\caption{The race fixed by \fpr{28} (schematic, not to scale). T1 walks the successors of a completed task and reaches reader R, the last task on the tile. T2 inserts writer W on the same tile. On master, the reader is counted after the tile is marked as having no live user. A writer inserted in that window is released by its own insertion and sees a reader count of zero. \fpr{30} closes the same window for a reader on another rank by counting one reader on the tile for the message until the message counts itself.}\label{fig:race}
+\end{figure}
+
+\fpr{28} counts a local reader as soon as the walk reaches it, before it looks for what follows. Two cases need care:
+\begin{itemize}
+\item the walk loops back to \texttt{look\_for\_next}: the reader is already counted and is not counted again;
+\item the same task uses the tile in a later flow (\texttt{nextinline == current\_desc}): the count is given back at once, so the task is counted only for its last such flow, as before.
+\end{itemize}
+
+\fpr{30} handles a reader on another rank. The message that carries the data to that rank counts itself only when it is activated, after the walk. So the walk counts one reader on the tile for the message (\texttt{message\_reader}) and gives it back after the remote activation, or at once when no message was needed. The count goes on the tile rather than on the producer's copy: since \upr{909} and \upr{914}, a later writer may be handed a different copy of the same version, but every writer checks the tile first.
+
+\paragraph{Interaction.} The two pull requests were written on different bases (\fpr{28} is 26 commits behind master, \fpr{30} is on \sha{\BASESHA}). They touch different branches of the same loop:
+\begin{itemize}
+\item \texttt{count\_reader} applies only to a \emph{local} successor;
+\item \texttt{message\_reader} applies only to a \emph{remote} successor of a local task.
+\end{itemize}
+Each retain has exactly one release on every path out of the loop body. The cherry-pick applied without a conflict. The combined function was re-read and both tests were run on the combined build (Section~\ref{sec:correct}).
+
+\subsection{PTG compiler (\texttt{parsec/interfaces/ptg/ptg-compiler/jdf2c.c})}
+
+\paragraph{\fpr{17}: control inputs in the datatype lookup.} The generated \texttt{datatype\_lookup\_of\_<class>()} answers two kinds of query. An input query has \texttt{0x80000000} set and carries a flow index; an output query carries a mask of dependency indexes. For a class without data input, the guard that sends an input query to \texttt{no\_mask\_match} was not generated. A control-input query then fell through to the output section and could return an output's datatype. The receiver took the control for data and sent a GET for a dependency the sender had already released, which aborts in \texttt{remote\_dep\_comm\_save\_put\_cb} or hangs. The fix always generates the guard and the label. For the 144 of 170 lookup functions in the tree whose class has a data input, the generated code is byte-identical.
+
+\paragraph{\fpr{20}: a named range declared twice.} Two dependencies of one flow can name their range index the same, for example \texttt{-> [k = 0..NB-1] A LOW(k)} and \texttt{-> [k = NB..2*NB-1] A HIGH(k)}. The generated successor iterator then declared \texttt{k} twice and did not compile. The fix declares it once per flow and direction, and every dependency assigns it before reading it. Code generated for JDFs that compiled before is unchanged.
+
+\paragraph{\fpr{26}: the \texttt{device} property of a body.} \texttt{BODY [type=CUDA device=k]} is turned into an \texttt{evaluate} function that sets \texttt{selected\_device}. Its search loop declared a second \texttt{dev\_index}, which shadowed the outer one, so the property had no effect. The CPU variant of the function was not generated at all, so a JDF using the property on a CPU body did not compile (``\texttt{'k' undeclared}''). The fix adds one generator, \texttt{jdf\_generate\_code\_select\_device()}. The generated function picks, among the enabled devices of the body's type, the one of rank $k \bmod n$. A negative value leaves the choice to the runtime, and \texttt{NEXT} is returned when the taskpool has no device of that type. Code generated for the tree's JDFs is unchanged (136 files in a CUDA build).
+
+\subsection{Build and tests}
+
+\paragraph{\fpr{45}: \texttt{parsec.pc}.} \texttt{EXTRA\_LIBS} received the \texttt{INTERFACE\_LINK\_LIBRARIES} of \texttt{CUDA::cudart} and \texttt{hip::host}, which hold CMake target names, and the pkg-config expansion turned them into \texttt{-lCUDA::cudart\_static\_deps} and \texttt{-lhip::amdhip64}. A new function, \texttt{parsec\_pkgconfig\_expand\_targets()}, replaces each target by the file of the imported library and the targets that library links in turn. It keeps every non-target item, leaves out generator expressions with a status message, and warns when an imported target has no file.
+
+\paragraph{\fpr{24}: bounded AGAIN in \texttt{dtd\_test\_cuda\_again\_async}.} \texttt{cuda\_task\_again()} now returns AGAIN at most \texttt{CUDA\_BATCH\_MAX\_RETRIES} (500) times, then parks the task with \texttt{PARSEC\_HOOK\_RETURN\_ASYNC}. The ASYNC hook that publishes the matching context reschedules it. This is a test-only change. It bounds the loop that \fpr{24} reports livelocking in the single-stream variants under rnd, ll and ip; that livelock did not reproduce on the node used here (Section~\ref{sec:again}).
+
+\subsection{New and changed tests}
+The pull request adds or changes 39 ctest entries (Table~\ref{tab:tests}): eleven \texttt{runtime/scheduling:nokeep:<sched>}, eleven \texttt{runtime/cuda/gpu\_decline:gpu:<sched>}, \texttt{runtime/cuda/host\_read\_writeback:gpu}, \texttt{runtime/host\_inputs}(\texttt{:gpu}), \texttt{dsl/ptg/ptgpp/device\_property}(\texttt{:mp}, \texttt{:gpu}), \texttt{dsl/ptg/ptgpp/named\_ranges}(\texttt{:mp}), \texttt{dsl/ptg/ctl\_into\_write\_only}(\texttt{:mp}), \texttt{dsl/dtd/war\_last\_reader}, \texttt{dsl/dtd/war\_remote\_reader:mp:\{2,4,2:gpu\}} and the three existing \texttt{dsl/dtd/cuda\_batch\_status} entries whose test source \fpr{24} changes.
+
+%======================================================================
+\section{Correctness}\label{sec:correct}
+%======================================================================
+
+\subsection{Method}
+Four builds were compared, all with MPI and CUDA, from the same configuration script:
+\begin{itemize}
+\item \textbf{after}: this branch, Release and Debug with \texttt{PARSEC\_DEBUG\_PARANOID} and \texttt{PARSEC\_DEBUG\_NOISIER};
+\item \textbf{before}: master \sha{\BASESHA} with only the test files of this branch (\texttt{tests/}, 20 files) copied in, Release and Debug-paranoid.
+\end{itemize}
+The ``before'' builds run the same tests against master's runtime and compiler, so a test that fails there and passes ``after'' shows the fix. Two tests do not compile on master (Section~\ref{sec:compile}).
+
+\input{res_correct.tex}
+
+%======================================================================
+\section{Performance evaluation}\label{sec:perf}
+%======================================================================
+
+Only \fpr{7} is meant to change performance. \fpr{30} adds one atomic increment and one decrement per walk and flow that reaches a remote reader, and \fpr{28} moves an existing increment; the other changes are off the task path or in generated code that is unchanged for the existing JDFs. The \texttt{schedmicro} benchmark measures the per-task cost of scheduling empty tasks, which is where \fpr{7}, \fpr{47} and \fpr{59} act.
+
+\input{res_perf.tex}
+
+%======================================================================
+\section{Profiling and bottleneck analysis}
+%======================================================================
+
+No new profile was taken for this pull request. \fpr{7}'s description reports a profile of master with the option at 0 on 36 threads (\texttt{lfq}): 95\% of the CPU samples were in \texttt{parsec\_hbbuffer\_pop\_best}, because streams other than 0 found 95\% of their tasks in stream~0's queue. Each task cost them about 20 bounded-buffer scans and 5 to 14 lost compare-and-swaps. The fix removes that contention by construction: each stream schedules into and selects from its own queue first. The measurements in Section~\ref{sec:perf} are consistent with this explanation. They are not a profile of this branch, which was not taken; the command to take one is in Section~\ref{sec:repro}.
+
+%======================================================================
+\section{Reproducibility}\label{sec:repro}
+%======================================================================
+
+\input{res_repro.tex}
+
+%======================================================================
+\section{Limitations and conclusions}\label{sec:limits}
+%======================================================================
+
+\input{res_limits.tex}

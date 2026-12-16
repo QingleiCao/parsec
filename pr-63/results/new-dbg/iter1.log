@@ -1,0 +1,90 @@
+Test project /home/qcao3/pr_easy_fixes/build-dbg
+      Start  74: runtime/scheduling:nokeep:ap
+ 1/40 Test  #74: runtime/scheduling:nokeep:ap ...................   Passed    2.60 sec
+      Start  75: runtime/scheduling:nokeep:gd
+ 2/40 Test  #75: runtime/scheduling:nokeep:gd ...................   Passed    2.47 sec
+      Start  76: runtime/scheduling:nokeep:ip
+ 3/40 Test  #76: runtime/scheduling:nokeep:ip ...................   Passed    2.62 sec
+      Start  77: runtime/scheduling:nokeep:lfq
+ 4/40 Test  #77: runtime/scheduling:nokeep:lfq ..................   Passed    2.60 sec
+      Start  78: runtime/scheduling:nokeep:lhq
+ 5/40 Test  #78: runtime/scheduling:nokeep:lhq ..................   Passed    2.83 sec
+      Start  79: runtime/scheduling:nokeep:ll
+ 6/40 Test  #79: runtime/scheduling:nokeep:ll ...................   Passed    2.49 sec
+      Start  80: runtime/scheduling:nokeep:llp
+ 7/40 Test  #80: runtime/scheduling:nokeep:llp ..................   Passed    2.48 sec
+      Start  81: runtime/scheduling:nokeep:ltq
+ 8/40 Test  #81: runtime/scheduling:nokeep:ltq ..................   Passed    2.99 sec
+      Start  82: runtime/scheduling:nokeep:pbq
+ 9/40 Test  #82: runtime/scheduling:nokeep:pbq ..................   Passed    2.73 sec
+      Start  83: runtime/scheduling:nokeep:rnd
+10/40 Test  #83: runtime/scheduling:nokeep:rnd ..................   Passed    2.76 sec
+      Start  84: runtime/scheduling:nokeep:spq
+11/40 Test  #84: runtime/scheduling:nokeep:spq ..................   Passed    2.49 sec
+      Start  98: runtime/cuda/arch_probe:gpu
+12/40 Test  #98: runtime/cuda/arch_probe:gpu ....................   Passed    0.37 sec
+      Start 107: runtime/cuda/gpu_decline:gpu:ap
+13/40 Test #107: runtime/cuda/gpu_decline:gpu:ap ................   Passed    0.51 sec
+      Start 108: runtime/cuda/gpu_decline:gpu:gd
+14/40 Test #108: runtime/cuda/gpu_decline:gpu:gd ................   Passed    0.46 sec
+      Start 109: runtime/cuda/gpu_decline:gpu:ip
+15/40 Test #109: runtime/cuda/gpu_decline:gpu:ip ................   Passed    0.45 sec
+      Start 110: runtime/cuda/gpu_decline:gpu:lfq
+16/40 Test #110: runtime/cuda/gpu_decline:gpu:lfq ...............   Passed    0.45 sec
+      Start 111: runtime/cuda/gpu_decline:gpu:lhq
+17/40 Test #111: runtime/cuda/gpu_decline:gpu:lhq ...............   Passed    0.45 sec
+      Start 112: runtime/cuda/gpu_decline:gpu:ll
+18/40 Test #112: runtime/cuda/gpu_decline:gpu:ll ................   Passed    0.45 sec
+      Start 113: runtime/cuda/gpu_decline:gpu:llp
+19/40 Test #113: runtime/cuda/gpu_decline:gpu:llp ...............   Passed    0.45 sec
+      Start 114: runtime/cuda/gpu_decline:gpu:ltq
+20/40 Test #114: runtime/cuda/gpu_decline:gpu:ltq ...............   Passed    0.45 sec
+      Start 115: runtime/cuda/gpu_decline:gpu:pbq
+21/40 Test #115: runtime/cuda/gpu_decline:gpu:pbq ...............   Passed    0.45 sec
+      Start 116: runtime/cuda/gpu_decline:gpu:rnd
+22/40 Test #116: runtime/cuda/gpu_decline:gpu:rnd ...............   Passed    0.46 sec
+      Start 117: runtime/cuda/gpu_decline:gpu:spq
+23/40 Test #117: runtime/cuda/gpu_decline:gpu:spq ...............   Passed    0.46 sec
+      Start 149: runtime/cuda/host_read_writeback:gpu
+24/40 Test #149: runtime/cuda/host_read_writeback:gpu ...........   Passed    0.42 sec
+      Start 164: runtime/host_inputs
+25/40 Test #164: runtime/host_inputs ............................   Passed    0.23 sec
+      Start 165: runtime/host_inputs:gpu
+26/40 Test #165: runtime/host_inputs:gpu ........................   Passed    0.42 sec
+      Start 294: dsl/ptg/ptgpp/device_property
+27/40 Test #294: dsl/ptg/ptgpp/device_property ..................   Passed    0.23 sec
+      Start 295: dsl/ptg/ptgpp/device_property:mp
+28/40 Test #295: dsl/ptg/ptgpp/device_property:mp ...............   Passed    0.30 sec
+      Start 296: dsl/ptg/ptgpp/device_property:gpu
+29/40 Test #296: dsl/ptg/ptgpp/device_property:gpu ..............   Passed    0.42 sec
+      Start 300: dsl/ptg/ptgpp/named_ranges
+30/40 Test #300: dsl/ptg/ptgpp/named_ranges .....................   Passed    0.23 sec
+      Start 305: dsl/ptg/ptgpp/named_ranges:mp
+31/40 Test #305: dsl/ptg/ptgpp/named_ranges:mp ..................   Passed    0.33 sec
+      Start 329: dsl/ptg/ctl_into_write_only
+32/40 Test #329: dsl/ptg/ctl_into_write_only ....................   Passed    0.23 sec
+      Start 330: dsl/ptg/ctl_into_write_only:mp
+33/40 Test #330: dsl/ptg/ctl_into_write_only:mp .................   Passed    0.30 sec
+      Start 425: dsl/dtd/war_last_reader
+34/40 Test #425: dsl/dtd/war_last_reader ........................   Passed    3.63 sec
+      Start 462: dsl/dtd/cuda_batch_status:gpu
+35/40 Test #462: dsl/dtd/cuda_batch_status:gpu ..................   Passed    0.54 sec
+      Start 464: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+36/40 Test #464: dsl/dtd/cuda_batch_status:1stream:delay0:gpu ...   Passed    0.44 sec
+      Start 465: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+37/40 Test #465: dsl/dtd/cuda_batch_status:1stream:delay1:gpu ...   Passed    0.42 sec
+      Start 478: dsl/dtd/war_remote_reader:mp:2
+38/40 Test #478: dsl/dtd/war_remote_reader:mp:2 .................***Skipped   0.79 sec
+      Start 479: dsl/dtd/war_remote_reader:mp:4
+39/40 Test #479: dsl/dtd/war_remote_reader:mp:4 .................***Skipped   0.54 sec
+      Start 480: dsl/dtd/war_remote_reader:mp:2:gpu
+40/40 Test #480: dsl/dtd/war_remote_reader:mp:2:gpu .............***Skipped   1.42 sec
+
+100% tests passed, 0 tests failed out of 40
+
+Total Test time (real) =  45.45 sec
+
+The following tests did not run:
+	478 - dsl/dtd/war_remote_reader:mp:2 (Skipped)
+	479 - dsl/dtd/war_remote_reader:mp:4 (Skipped)
+	480 - dsl/dtd/war_remote_reader:mp:2:gpu (Skipped)

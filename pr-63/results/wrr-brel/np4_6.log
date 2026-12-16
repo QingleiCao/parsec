@@ -1,0 +1,43 @@
+[1797433852.540059] [methane:2992043:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797433852.543931] [methane:2992041:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797433852.548646] [methane:2992040:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797433852.550786] [methane:2992042:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1;37;43mW@00002[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00003[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /home/qcao3/pr_easy_fixes/src-before/parsec/mca/device/cuda/device_cuda_module.c:487 cudaSetDevice out of memory
+rank 3 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 3 of 4, behind: 1536 of 1536 readers ran here, 68 saw the tile after the second writer changed it, 0 before the first writer: FAILED
+rank 3 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 0 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 0 of 4, behind: 1536 of 1536 readers ran here, 67 saw the tile after the second writer changed it, 0 before the first writer: FAILED
+rank 0 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 1 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 1 of 4, behind: 1536 of 1536 readers ran here, 67 saw the tile after the second writer changed it, 0 before the first writer: FAILED
+rank 1 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+rank 2 of 4, ahead: 192 of 192 readers ran here, 0 saw the tile after the second writer changed it, 0 before the first writer: passed
+rank 2 of 4, behind: 1536 of 1536 readers ran here, 74 saw the tile after the second writer changed it, 0 before the first writer: FAILED
+rank 2 of 4: 36 threads, first writers on the CPU, 512 hold-ups of 512 behind sequences owned here
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-methane-2992033@1,0] Exit code:    1
+--------------------------------------------------------------------------

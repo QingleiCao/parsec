@@ -1,0 +1,51 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\usepackage{graphicx,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{okblue}{HTML}{0072B2}
+\definecolor{okorange}{HTML}{E69F00}
+\definecolor{okverm}{HTML}{D55E00}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okgrey}{HTML}{999999}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,framerule=0.3pt}
+\sloppy\emergencystretch=3em
+% allow line breaks after underscores, slashes and colons in identifiers
+\let\origunderscore\_\renewcommand{\_}{\origunderscore\allowbreak}
+\usepackage{xurl}
+\newcommand{\sha}[1]{\texttt{#1}}
+\newcommand{\fpr}[1]{QingleiCao/parsec\##1}
+\newcommand{\upr}[1]{ICLDisco/parsec\##1}
+\input{meta.tex}
+\input{res_sched_extra.tex}
+\input{res_full_reg.tex}
+
+\title{Eleven small runtime, compiler and build fixes for PaRSEC,\\ combined in one pull request\\[0.4em]
+\large Technical report for \fpr{\PRNUM}}
+\author{PaRSEC fork QingleiCao/parsec}
+\date{Revision \REVDATE}
+
+\begin{document}
+\maketitle
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Pull request & \fpr{\PRNUM} (branch \texttt{fix/easy-fixes-bundle}) \\
+Evaluated commit (head) & \sha{\HEADSHA} \\
+Baseline commit & \sha{\BASESHA} (upstream \texttt{ICLDisco/parsec} master, 2026-12-15) \\
+Report revision & \REVDATE \\
+Supersedes & QingleiCao/parsec \#11, \#7, \#47, \#24, \#28, \#30, \#59, \#17, \#20, \#26, \#45 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\input{body.tex}
+
+\end{document}

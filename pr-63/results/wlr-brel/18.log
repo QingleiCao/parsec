@@ -1,0 +1,4 @@
+FAILED: 210 of 204800 readers saw the value of the writer inserted after them
+FAILED: 215 of 204800 writers started before the reader inserted before them had finished
+DTD last reader: 2 checks FAILED
+[1797434301.085835] [methane:3009743:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)

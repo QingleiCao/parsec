@@ -1,0 +1,26 @@
+\subsection{Limitations}
+\begin{itemize}
+\item \textbf{\fpr{11} is not tested at run time.} Its defect needs two device components that return modules. This build has CUDA only, and no test in the tree builds two. The fix was checked by reading.
+\item \textbf{HIP was not built.} The HIP parts of \fpr{45} (\texttt{hip::host} in \texttt{parsec.pc}) and of the device tests were not exercised.
+\item \textbf{One node.} Every MPI test ran 2 or 4 ranks on one node, over shared memory and TCP. The remote-reader path of \fpr{30} and the control path of \fpr{17} were therefore tested without a network between the ranks.
+\item \textbf{\fpr{24}'s livelock did not reproduce} on master on this node (Section~\ref{sec:again}). The bound it adds is kept without measured evidence of a failure here.
+\item \textbf{Performance of the default option.} The \texttt{schedmicro} cell with the default option at 36 threads is bimodal on both builds. It took 20 runs per build to show that the two builds do not differ; the cause of the two modes was not investigated. Only \texttt{lfq} and \texttt{ltq} were measured with option 0, and no application benchmark (e.g.\ DPLASMA) was run.
+\item \textbf{No profile of this branch} (Section~\ref{sec:repro} gives the command).
+\item \textbf{Pre-existing defects left unchanged.}
+  \begin{itemize}
+  \item In \texttt{\_\_parsec\_execute()}, the loop that picks the closest copy of each input (\texttt{scheduling.c:154\textendash{}171} on master, from commit \sha{1b12f90f7}) still pairs \texttt{in[i]} with \texttt{data[i]}. This is the same index mismatch that \fpr{59} fixes in the two loops below it. \fpr{59} did not include this loop, and this pull request combines the existing pull requests without changing them. It should be fixed in a follow-up.
+  \item The Debug assertion \texttt{copy->version == copy->original->device\_copies[0]->version} in \texttt{\_\_parsec\_execute()} (\texttt{scheduling.c:234}) aborted one run of \texttt{war\_remote\_reader} with GPU writers on master (Table~\ref{tab:dtd}). In the clean run it did not fire with the branch. In the discarded overlapped run, it fired once with the branch's Debug build as well. Its cause is therefore independent of this pull request, and this report does not claim it is fixed.
+  \item \texttt{dsl/dtd/broadcast:mp:chain:list} needs 70 ranks and cannot start on a 36-core node. This is unrelated to this pull request.
+  \end{itemize}
+\item \textbf{The war\_remote\_reader ctest entries skip under ctest's default launcher.} They exercise the fix only with the launcher of the upstream CI (\texttt{--bind-to none --oversubscribe}) or on a launcher that gives three cores per rank. This is how \fpr{30} added them; it is not changed here.
+\end{itemize}
+
+\subsection{Conclusions}
+Combining the eleven pull requests produced no conflict. The combined branch keeps each pull request's measured effect on this node:
+\begin{itemize}
+\item tests that fail, crash, hang or do not compile on master pass on the branch in every run;
+\item an existing Debug test that segfaults on every run of master passes;
+\item with the keep option at 0, the per-task scheduling cost at 36 threads drops from about 3\,\textmu s to about 0.1\,\textmu s;
+\item with the default option, scheduling cost is unchanged, and no existing test regresses.
+\end{itemize}
+The evidence is missing in three places: \fpr{11} needs two device components, \fpr{24}'s failure did not reproduce here, and HIP and multi-node runs were not available. The pull request is ready for review.

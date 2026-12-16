@@ -1,0 +1,10 @@
+\begin{table}[htbp]\centering\small
+\caption{\texttt{schedmicro}: nanoseconds per task for 64 levels of 4096 empty tasks (\texttt{-t 3 -l 64 -n 4096}). Each process reports the mean of 3 tries of the whole taskpool; the table gives the median over 5 processes and, in brackets, the minimum and maximum. The two builds ran alternately within each repetition. ``option'' is \texttt{runtime\_keep\_highest\_priority\_task}; 1 is the default. The \texttt{lfq} option-1 row is bimodal on both builds, so its 5-run median is not a stable estimate; Section~\ref{sec:perf} gives 20 runs per build, which show no difference.}\label{tab:sched}
+\begin{tabular}{@{}lrrrrr@{}}\toprule Scheduler & option & threads & before (master) & after (this PR) & after/before \\\midrule
+\texttt{lfq} & 0 & 1 & 349 [346--362] & 346 [344--360] & 0.99 \\
+\texttt{lfq} & 0 & 4 & 621 [596--654] & 215 [200--235] & 0.35 \\
+\texttt{lfq} & 0 & 18 & 1363 [1267--1543] & 157 [101--175] & 0.12 \\
+\texttt{lfq} & 0 & 36 & 3105 [2660--3213] & 100 [88--135] & 0.03 \\
+\texttt{lfq} & 1 & 36 & 79 [70--140] & 137 [75--142] & 1.72 \\
+\texttt{ltq} & 0 & 36 & 2505 [2256--4122] & 122 [105--139] & 0.05 \\
+\bottomrule\end{tabular}\end{table}

@@ -1,0 +1,2 @@
+DTD last reader: all checks passed (204800 sequences, 4 threads, 145284 hold-ups)
+[1797434240.744582] [methane:3008120:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)

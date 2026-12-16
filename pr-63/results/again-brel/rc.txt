@@ -1,0 +1,15 @@
+rnd 1 rc=0
+rnd 2 rc=0
+rnd 3 rc=0
+rnd 4 rc=0
+rnd 5 rc=0
+ll 1 rc=0
+ll 2 rc=0
+ll 3 rc=0
+ll 4 rc=0
+ll 5 rc=0
+ip 1 rc=0
+ip 2 rc=0
+ip 3 rc=0
+ip 4 rc=0
+ip 5 rc=0

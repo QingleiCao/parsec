@@ -1,0 +1,27 @@
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\caption{New and changed ctest entries, run through \texttt{ctest} serially on methane. Each cell gives outcomes over the runs of that build (after: 5 runs, 300\,s limit; before: 3 runs, 60\,s limit). ``before'' = master \sha{\BASESHA} with this branch\textquotesingle s tests; ``after'' = this branch. For the per-scheduler families, the cell sums over the 11 schedulers and the schedulers that did not pass are named.}\label{tab:tests}\\
+\toprule
+ctest entry & before Rel & after Rel & before Dbg & after Dbg \\
+\midrule\endfirsthead
+\toprule ctest entry & before Rel & after Rel & before Dbg & after Dbg \\ \midrule\endhead
+\bottomrule\endfoot
+\texttt{runtime/\allowbreak{}scheduling:\allowbreak{}nokeep:\allowbreak{}<sched>} & 33/33 pass & 55/55 pass & 33/33 pass & 55/55 pass \\
+\texttt{runtime/\allowbreak{}cuda/\allowbreak{}gpu\_decline:\allowbreak{}gpu:\allowbreak{}<sched>} & 9/33 pass, 6/33 crash, 18/33 timeout; not passing: ap (timeout), gd (crash), ip (timeout), lfq (crash), ll (timeout), llp (timeout), rnd (timeout), spq (timeout) & 55/55 pass & 12/33 pass, 21/33 crash; not passing: ap (crash), gd (crash), ip (crash), ll (crash), llp (crash), rnd (crash), spq (crash) & 55/55 pass \\
+\texttt{runtime/\allowbreak{}cuda/\allowbreak{}host\_read\_writeback:\allowbreak{}gpu} & 3/3 crash & 5/5 pass & 3/3 crash & 5/5 pass \\
+\texttt{runtime/\allowbreak{}host\_inputs} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{runtime/\allowbreak{}host\_inputs:\allowbreak{}gpu} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ptgpp/\allowbreak{}device\_property} & not built & 5/5 pass & not built & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ptgpp/\allowbreak{}device\_property:\allowbreak{}mp} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ptgpp/\allowbreak{}device\_property:\allowbreak{}gpu} & not built & 5/5 pass & not built & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ptgpp/\allowbreak{}named\_ranges} & not built & 5/5 pass & not built & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ptgpp/\allowbreak{}named\_ranges:\allowbreak{}mp} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ctl\_into\_write\_only} & 3/3 pass & 5/5 pass & 3/3 pass & 5/5 pass \\
+\texttt{dsl/\allowbreak{}ptg/\allowbreak{}ctl\_into\_write\_only:\allowbreak{}mp} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_last\_reader} & 3/3 fail & 5/5 pass & 3/3 fail & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}cuda\_batch\_status:\allowbreak{}gpu} & 3/3 pass & 5/5 pass & 3/3 pass & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}cuda\_batch\_status:\allowbreak{}1stream:\allowbreak{}delay0:\allowbreak{}gpu} & 3/3 pass & 5/5 pass & 3/3 pass & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}cuda\_batch\_status:\allowbreak{}1stream:\allowbreak{}delay1:\allowbreak{}gpu} & 3/3 pass & 5/5 pass & 3/3 pass & 5/5 pass \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}2} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}4} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\texttt{dsl/\allowbreak{}dtd/\allowbreak{}war\_remote\_reader:\allowbreak{}mp:\allowbreak{}2:\allowbreak{}gpu} & 3/3 skip & 5/5 skip & 3/3 skip & 5/5 skip \\
+\end{longtable}

@@ -1,0 +1,60 @@
+\subsection{System}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Node & methane (ICL), shared login node \\
+CPU & 2$\times$ Intel Xeon Gold 6140 (18 cores each, 36 cores, 72 hardware threads), 2.3\,GHz \\
+GPU & 1$\times$ NVIDIA A100-PCIE-40GB, driver 580.65.06 \\
+OS & Rocky Linux 9.9, kernel 6.1 \\
+Compiler & GCC 11.5.0 (\texttt{/usr/bin/cc}); CUDA 12.6.77 (\texttt{nvcc}) \\
+MPI & Open MPI 5.0.5 (UCX 1.15; no InfiniBand device in use, TCP/shared memory) \\
+Build & CMake 3.30.5, Ninja 1.12.1 \\
+\bottomrule
+\end{tabular}
+
+\subsection{Sources and builds}
+\begin{itemize}
+\item \textbf{after}: branch \texttt{fix/easy-fixes-bundle}, commit \sha{\HEADSHA}.
+\item \textbf{before}: master \sha{\BASESHA}, with the 20 test files of the branch copied in and nothing else:
+\begin{lstlisting}
+git worktree add --detach src-before 5bc39764e
+git -C src diff --name-only origin/master -- tests > before_test_files.txt   # 20 files
+git -C src-before checkout fix/easy-fixes-bundle -- $(cat before_test_files.txt)
+\end{lstlisting}
+\item Configuration, identical for the four builds (\texttt{build.sh}, \texttt{build\_before.sh}):
+\begin{lstlisting}
+cmake -S <src> -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release|Debug \
+      -DPARSEC_DIST_WITH_MPI=ON -DPARSEC_GPU_WITH_CUDA=ON -DPARSEC_GPU_WITH_HIP=OFF -DBUILD_TESTING=ON
+      # Debug builds add: -DPARSEC_DEBUG_PARANOID=ON -DPARSEC_DEBUG_NOISIER=ON
+ninja -C <build>            # before builds: ninja -k 0 (two tests do not compile on master)
+\end{lstlisting}
+Release flags: \texttt{-O3 -DNDEBUG}.
+\end{itemize}
+
+\subsection{Experiments}
+All scripts and raw logs are kept in \texttt{\textasciitilde/pr\_easy\_fixes/} on the ICL cluster. Nothing was run concurrently with them except other users' work on the shared node.
+\begin{itemize}
+\item \texttt{run\_new.sh <build> <N> <timeout>}: the 39 entries of \texttt{new\_tests.txt}, \texttt{ctest --output-on-failure -j1}. Run as 5$\times$300\,s for the after builds and 3$\times$60\,s for the before builds, where hung tests would otherwise take 300\,s each. Logs: \texttt{results/new-<build>/}.
+\item \texttt{run\_exp.sh}: \texttt{war\_remote\_reader}, 10 runs per configuration and build, 120\,s limit:
+\begin{lstlisting}
+mpiexec --bind-to none --oversubscribe -n 2|4 tests/dsl/dtd/dtd_test_war_remote_reader [0 256 16384 8 1 gpu]
+\end{lstlisting}
+and \texttt{dtd\_test\_war\_last\_reader 4}, 20 runs. Logs: \texttt{results/wrr-<build>/}, \texttt{results/wlr-<build>/}.
+\item \texttt{run\_exp2.sh}: \fpr{24}'s test, 5 runs per scheduler and build. Its options are those of the \texttt{cuda\_batch\_status:1stream:delay0:gpu} ctest entry plus \texttt{--mca mca\_sched rnd|ll|ip}. Logs: \texttt{results/again-<build>/}. It also runs \texttt{schedmicro}:
+\begin{lstlisting}
+tests/runtime/scheduling/schedmicro -t 3 -l 64 -n 4096 -c <threads> -- \
+    --mca runtime_keep_highest_priority_task <0|1> --mca mca_sched <lfq|ltq>
+\end{lstlisting}
+5 repetitions, the two builds alternating, logs in \texttt{results/schedmicro/}. The 15 extra runs of \texttt{lfq}, option 1, 36 threads are in \texttt{results/schedmicro\_extra\_lfq\_keep1\_c36/}. Finally the script runs the full suite: \texttt{ctest --timeout 300 -j1}, with \texttt{-E} for the 39 entries on the before builds. Logs: \texttt{results/ctest-full-<build>.log}.
+\item Follow-ups: \texttt{ctest -R '\^{}runtime/cuda/stress:gpu:capped:disable:llp\$' --output-on-failure}, 10 runs per Debug build, and the broadcast check. Logs: \texttt{results/followup/}.
+\item \fpr{45}: \texttt{results/pkgconfig/} (\texttt{hello.c}, link and run logs, the \texttt{Libs:} line of both installs).
+\item Tables and figure: \texttt{report/make\_results.py} (tables, CSV/JSON of all \texttt{schedmicro} values) and \texttt{report/fig\_sched.py} (Figure~\ref{fig:sched}, matplotlib 3.9). The report is built with Tectonic (XeLaTeX).
+\end{itemize}
+
+\paragraph{A discarded run.} A first execution of the experiment scripts was invalid. Two instances ran concurrently for about an hour, because an instance meant to be stopped kept running, so they loaded the node and wrote to the same logs. All of its results were moved to \texttt{discarded\_overlap\_run/} and none are used in this report. The experiments were then rerun from the start, as a single instance held by \texttt{flock}. The after-Release run of the new tests (\texttt{results/new-rel/}) was made alone before the overlap began and is kept.
+
+\paragraph{Profile not taken.} To profile option 0 on this branch, as \fpr{7} did on master:
+\begin{lstlisting}
+perf record -g tests/runtime/scheduling/schedmicro -t 3 -l 64 -n 4096 -c 36 -- \
+    --mca runtime_keep_highest_priority_task 0 --mca mca_sched lfq
+perf report --no-children | head -40   # expect parsec_hbbuffer_pop_best no longer dominant
+\end{lstlisting}

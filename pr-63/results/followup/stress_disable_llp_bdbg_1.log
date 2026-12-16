@@ -1,0 +1,35 @@
+Test project /home/qcao3/pr_easy_fixes/build-bdbg
+    Start 106: runtime/cuda/stress:gpu:capped:disable:llp
+1/1 Test #106: runtime/cuda/stress:gpu:capped:disable:llp ...***Exception: SegFault  1.29 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: GEMM(6, 0, 0)[6, 0, 0]<0> keys = {6, f000000000000000, 6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797436476.166453] [methane:3169490:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:3169490:1:3169523] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:3169523) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f19f43a97e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f19f43a999c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f19f43a9c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f1a161eeb30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f1a1c6e8ebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f1a1c6fe4bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f1a1c6feae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f1a1c74d9fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f1a1c74f149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/stress() [0x40b945]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f1a1c6fdfd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f1a1c6fef03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f1a1c6ff1df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f1a1c6ffb99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f1a1c6e454c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f1a1623a529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f1a162bfa30]
+=================================
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   1.31 sec
+
+The following tests FAILED:
+	106 - runtime/cuda/stress:gpu:capped:disable:llp (SEGFAULT)
+Errors while running CTest

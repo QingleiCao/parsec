@@ -1,0 +1,61 @@
+{
+ "rel|np2": {
+  "after": 0,
+  "before": 0
+ },
+ "rel|np4": {
+  "after": 0,
+  "before": 0
+ },
+ "rel|np2gpu": {
+  "after": 0,
+  "before": 0
+ },
+ "rel|wlr": {},
+ "brel|np2": {
+  "after": 3268,
+  "before": 0
+ },
+ "brel|np4": {
+  "after": 2703,
+  "before": 0
+ },
+ "brel|np2gpu": {
+  "after": 0,
+  "before": 0
+ },
+ "brel|wlr": {
+  "wlr_readers": 4221,
+  "wlr_writers": 4341
+ },
+ "dbg|np2": {
+  "after": 0,
+  "before": 0
+ },
+ "dbg|np4": {
+  "after": 0,
+  "before": 0
+ },
+ "dbg|np2gpu": {
+  "after": 0,
+  "before": 0
+ },
+ "dbg|wlr": {},
+ "bdbg|np2": {
+  "after": 6007,
+  "before": 0
+ },
+ "bdbg|np4": {
+  "after": 13704,
+  "before": 0
+ },
+ "bdbg|np2gpu": {
+  "after": 0,
+  "before": 0,
+  "assert_runs": 1
+ },
+ "bdbg|wlr": {
+  "wlr_readers": 3848,
+  "wlr_writers": 3897
+ }
+}

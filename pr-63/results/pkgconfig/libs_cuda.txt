@@ -1,0 +1,5 @@
+== /home/qcao3/issue_triage_2026-12-07/install-mrel
+-lCUDA::cudart_static_deps
+== /home/qcao3/pr_easy_fixes/install-rel
+/apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cuda-12.6.2-bgp6v4qsxic23yb6tryztyjtblds2x6r/lib64/libcudart.so
+/apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cuda-12.6.2-bgp6v4qsxic23yb6tryztyjtblds2x6r/targets/x86_64-linux/lib/stubs/libcuda.so

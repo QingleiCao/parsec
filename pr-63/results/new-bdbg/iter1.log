@@ -1,0 +1,471 @@
+Test project /home/qcao3/pr_easy_fixes/build-bdbg
+      Start  74: runtime/scheduling:nokeep:ap
+ 1/40 Test  #74: runtime/scheduling:nokeep:ap ...................   Passed    2.70 sec
+      Start  75: runtime/scheduling:nokeep:gd
+ 2/40 Test  #75: runtime/scheduling:nokeep:gd ...................   Passed    2.51 sec
+      Start  76: runtime/scheduling:nokeep:ip
+ 3/40 Test  #76: runtime/scheduling:nokeep:ip ...................   Passed    2.69 sec
+      Start  77: runtime/scheduling:nokeep:lfq
+ 4/40 Test  #77: runtime/scheduling:nokeep:lfq ..................   Passed    2.63 sec
+      Start  78: runtime/scheduling:nokeep:lhq
+ 5/40 Test  #78: runtime/scheduling:nokeep:lhq ..................   Passed    2.85 sec
+      Start  79: runtime/scheduling:nokeep:ll
+ 6/40 Test  #79: runtime/scheduling:nokeep:ll ...................   Passed    2.52 sec
+      Start  80: runtime/scheduling:nokeep:llp
+ 7/40 Test  #80: runtime/scheduling:nokeep:llp ..................   Passed    2.46 sec
+      Start  81: runtime/scheduling:nokeep:ltq
+ 8/40 Test  #81: runtime/scheduling:nokeep:ltq ..................   Passed    3.02 sec
+      Start  82: runtime/scheduling:nokeep:pbq
+ 9/40 Test  #82: runtime/scheduling:nokeep:pbq ..................   Passed    2.81 sec
+      Start  83: runtime/scheduling:nokeep:rnd
+10/40 Test  #83: runtime/scheduling:nokeep:rnd ..................   Passed    2.98 sec
+      Start  84: runtime/scheduling:nokeep:spq
+11/40 Test  #84: runtime/scheduling:nokeep:spq ..................   Passed    2.96 sec
+      Start  98: runtime/cuda/arch_probe:gpu
+12/40 Test  #98: runtime/cuda/arch_probe:gpu ....................   Passed    0.38 sec
+      Start 107: runtime/cuda/gpu_decline:gpu:ap
+13/40 Test #107: runtime/cuda/gpu_decline:gpu:ap ................***Exception: SegFault  2.07 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433638.847636] [methane:2980096:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2980096:1:2980160] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2980160) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f1ca3c317e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f1ca3c3199c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f1ca3c31c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f1ca424bb30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f1caa747ebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f1caa75d4bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f1caa75dae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f1caa7ac9fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f1caa7ae149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f1caa75cfd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f1caa75df03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f1caa75e1df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f1caa75eb99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f1caa74354c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f1ca4297529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f1ca431ca30]
+=================================
+
+      Start 108: runtime/cuda/gpu_decline:gpu:gd
+14/40 Test #108: runtime/cuda/gpu_decline:gpu:gd ................***Exception: SegFault  0.66 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433640.963883] [methane:2980297:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2980297:1:2980654] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2980654) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7fdbb7f667e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7fdbb7f6699c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7fdbb7f66c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7fdbb8580b30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7fdbbea7cebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7fdbbea924bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7fdbbea92ae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7fdbbeae19fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7fdbbeae3149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7fdbbea91fd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7fdbbea92f03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7fdbbea931df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7fdbbea93b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7fdbbea7854c]
+15  /lib64/libc.so.6(+0x8b529) [0x7fdbb85cc529]
+16  /lib64/libc.so.6(+0x110a30) [0x7fdbb8651a30]
+=================================
+
+      Start 109: runtime/cuda/gpu_decline:gpu:ip
+15/40 Test #109: runtime/cuda/gpu_decline:gpu:ip ................***Exception: SegFault  0.68 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433641.640240] [methane:2980780:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2980780:1:2981007] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2981007) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f254c6057e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f254c60599c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f254c605c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f254cc1fb30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f255311bebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f25531314bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f2553131ae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f25531809fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f2553182149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f2553130fd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f2553131f03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f25531321df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f2553132b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f255311754c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f254cc6b529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f254ccf0a30]
+=================================
+
+      Start 110: runtime/cuda/gpu_decline:gpu:lfq
+16/40 Test #110: runtime/cuda/gpu_decline:gpu:lfq ...............   Passed    0.67 sec
+      Start 111: runtime/cuda/gpu_decline:gpu:lhq
+17/40 Test #111: runtime/cuda/gpu_decline:gpu:lhq ...............   Passed    0.57 sec
+      Start 112: runtime/cuda/gpu_decline:gpu:ll
+18/40 Test #112: runtime/cuda/gpu_decline:gpu:ll ................***Exception: SegFault  0.52 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433643.524017] [methane:2982163:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2982163:1:2982213] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2982213) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f523428b7e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f523428b99c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f523428bc66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f52348a5b30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f523ada1ebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f523adb74bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f523adb7ae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f523ae069fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f523ae08149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f523adb6fd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f523adb7f03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f523adb81df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f523adb8b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f523ad9d54c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f52348f1529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f5234976a30]
+=================================
+
+      Start 113: runtime/cuda/gpu_decline:gpu:llp
+19/40 Test #113: runtime/cuda/gpu_decline:gpu:llp ...............***Exception: SegFault  0.51 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(8)[8]<0> keys = {8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433644.046951] [methane:2982273:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2982273:1:2982335] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2982335) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f918e5037e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f918e50399c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f918e503c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f918eb1db30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f9195019ebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f919502f4bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f919502fae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f919507e9fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f9195080149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f919502efd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f919502ff03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f91950301df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f9195030b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f919501554c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f918eb69529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f918ebeea30]
+=================================
+
+      Start 114: runtime/cuda/gpu_decline:gpu:ltq
+20/40 Test #114: runtime/cuda/gpu_decline:gpu:ltq ...............   Passed    0.45 sec
+      Start 115: runtime/cuda/gpu_decline:gpu:pbq
+21/40 Test #115: runtime/cuda/gpu_decline:gpu:pbq ...............   Passed    0.53 sec
+      Start 116: runtime/cuda/gpu_decline:gpu:rnd
+22/40 Test #116: runtime/cuda/gpu_decline:gpu:rnd ...............***Exception: SegFault  0.63 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<1804289383> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433645.536219] [methane:2982480:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2982480:1:2982550] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2982550) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f90db2867e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f90db28699c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f90db286c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f90db8a0b30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f90e1d9cebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f90e1db24bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f90e1db2ae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f90e1e019fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f90e1e03149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f90e1db1fd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f90e1db2f03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f90e1db31df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f90e1db3b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f90e1d9854c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f90db8ec529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f90db971a30]
+=================================
+
+      Start 117: runtime/cuda/gpu_decline:gpu:spq
+23/40 Test #117: runtime/cuda/gpu_decline:gpu:spq ...............***Exception: SegFault  0.54 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(7)[7]<0> keys = {7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797433646.147391] [methane:2982574:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2982574:1:2982653] Caught signal 11 (Segmentation fault: address not mapped to object at address 0xdeadbf4f)
+==== backtrace (tid:2982653) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f3c957847e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f3c9578499c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f3c95784c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f3c95d9eb30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_task_snprintf+0x18) [0x7f3c9c29aebe]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_schedule+0x75) [0x7f3c9c2b04bc]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_reschedule+0xbb) [0x7f3c9c2b0ae3]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0xbb9fa) [0x7f3c9c2ff9fa]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x7aa) [0x7f3c9c301149]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/gpu_decline() [0x4053ec]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f3c9c2affd7]
+11  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f3c9c2b0f03]
+12  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f3c9c2b11df]
+13  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f3c9c2b1b99]
+14  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f3c9c29654c]
+15  /lib64/libc.so.6(+0x8b529) [0x7f3c95dea529]
+16  /lib64/libc.so.6(+0x110a30) [0x7f3c95e6fa30]
+=================================
+
+      Start 149: runtime/cuda/host_read_writeback:gpu
+24/40 Test #149: runtime/cuda/host_read_writeback:gpu ...........***Exception: SegFault  0.58 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1797433646.712087] [methane:2982738:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2982738:1:2982871] Caught signal 11 (Segmentation fault: invalid permissions for mapped object at address 0x7f63ec080000)
+==== backtrace (tid:2982871) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f651e1197e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f651e11999c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f651e119c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f651e733b30]
+ 4  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/host_read_writeback() [0x4042b2]
+ 5  /home/qcao3/pr_easy_fixes/build-bdbg/tests/runtime/cuda/host_read_writeback() [0x409b87]
+ 6  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_execute+0xc12) [0x7f6524c44fd7]
+ 7  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x6cf03) [0x7f6524c45f03]
+ 8  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_task_progress+0xb8) [0x7f6524c461df]
+ 9  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(__parsec_context_wait+0x2ee) [0x7f6524c46b99]
+10  /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x5254c) [0x7f6524c2b54c]
+11  /lib64/libc.so.6(+0x8b529) [0x7f651e77f529]
+12  /lib64/libc.so.6(+0x110a30) [0x7f651e804a30]
+=================================
+
+      Start 164: runtime/host_inputs
+25/40 Test #164: runtime/host_inputs ............................***Failed    0.25 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+USE(0, 3): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 2): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 4): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 8): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 6): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 0): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 13): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 15): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 12): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 14): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 7): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 9): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 5): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 11): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 1): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 10): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+[1797433647.276146] [methane:2982922:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+TEST FAILED: 16 errors
+
+      Start 165: runtime/host_inputs:gpu
+26/40 Test #165: runtime/host_inputs:gpu ........................***Failed    0.42 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+USE(0, 2): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 2): the input G is the copy of device 1, not of the host
+USE(0, 0): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 0): the input G is the copy of device 1, not of the host
+CHECK(0, 2): byte 0 is 0x02, expected 0x5c
+CHECK(0, 0): byte 0 is 0x00, expected 0x5a
+USE(0, 4): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 4): the input G is the copy of device 1, not of the host
+CHECK(0, 4): byte 0 is 0x04, expected 0x5e
+USE(0, 3): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 3): the input G is the copy of device 1, not of the host
+USE(0, 8): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 8): the input G is the copy of device 1, not of the host
+CHECK(0, 3): byte 0 is 0x03, expected 0x5d
+CHECK(0, 8): byte 0 is 0x08, expected 0x62
+USE(0, 9): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 9): the input G is the copy of device 1, not of the host
+CHECK(0, 9): byte 0 is 0x09, expected 0x63
+USE(0, 15): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 15): the input G is the copy of device 1, not of the host
+CHECK(0, 15): byte 0 is 0x0f, expected 0x69
+USE(0, 7): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 7): the input G is the copy of device 1, not of the host
+USE(0, 11): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 11): the input G is the copy of device 1, not of the host
+CHECK(0, 7): byte 0 is 0x07, expected 0x61
+CHECK(0, 11): byte 0 is 0x0b, expected 0x65
+USE(0, 1): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 1): the input G is the copy of device 1, not of the host
+USE(0, 12): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 12): the input G is the copy of device 1, not of the host
+CHECK(0, 1): byte 0 is 0x01, expected 0x5b
+CHECK(0, 12): byte 0 is 0x0c, expected 0x66
+USE(0, 5): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 5): the input G is the copy of device 1, not of the host
+USE(0, 13): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 13): the input G is the copy of device 1, not of the host
+CHECK(0, 13): byte 0 is 0x0d, expected 0x67
+CHECK(0, 5): byte 0 is 0x05, expected 0x5f
+USE(0, 6): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 6): the input G is the copy of device 1, not of the host
+USE(0, 14): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 14): the input G is the copy of device 1, not of the host
+USE(0, 10): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+CHECK(0, 6): byte 0 is 0x06, expected 0x60
+CHECK(0, 14): byte 0 is 0x0e, expected 0x68
+USE(0, 10): the input G is the copy of device 1, not of the host
+CHECK(0, 10): byte 0 is 0x0a, expected 0x64
+[1797433647.556888] [methane:2983003:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+TEST FAILED: 48 errors
+
+      Start 294: dsl/ptg/ptgpp/device_property
+Could not find executable dsl/ptg/ptgpp/device_property
+Looked in the following places:
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Development/device_property
+dsl/ptg/ptgpp/Development/device_property
+Unable to find executable: dsl/ptg/ptgpp/device_property
+27/40 Test #294: dsl/ptg/ptgpp/device_property ..................***Not Run   0.00 sec
+      Start 295: dsl/ptg/ptgpp/device_property:mp
+28/40 Test #295: dsl/ptg/ptgpp/device_property:mp ...............***Failed    0.14 sec
+--------------------------------------------------------------------------
+prterun was unable to launch the specified application as it lacked
+permissions to execute an executable:
+
+Executable: dsl/ptg/ptgpp/device_property Node: methane
+
+while attempting to start process rank 0.
+--------------------------------------------------------------------------
+
+      Start 296: dsl/ptg/ptgpp/device_property:gpu
+Could not find executable dsl/ptg/ptgpp/device_property
+Looked in the following places:
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Development/device_property
+dsl/ptg/ptgpp/Development/device_property
+Unable to find executable: dsl/ptg/ptgpp/device_property
+29/40 Test #296: dsl/ptg/ptgpp/device_property:gpu ..............***Not Run   0.00 sec
+      Start 300: dsl/ptg/ptgpp/named_ranges
+Could not find executable dsl/ptg/ptgpp/named_ranges
+Looked in the following places:
+dsl/ptg/ptgpp/named_ranges
+dsl/ptg/ptgpp/named_ranges
+dsl/ptg/ptgpp/Release/named_ranges
+dsl/ptg/ptgpp/Release/named_ranges
+dsl/ptg/ptgpp/Debug/named_ranges
+dsl/ptg/ptgpp/Debug/named_ranges
+dsl/ptg/ptgpp/MinSizeRel/named_ranges
+dsl/ptg/ptgpp/MinSizeRel/named_ranges
+dsl/ptg/ptgpp/RelWithDebInfo/named_ranges
+dsl/ptg/ptgpp/RelWithDebInfo/named_ranges
+dsl/ptg/ptgpp/Deployment/named_ranges
+dsl/ptg/ptgpp/Deployment/named_ranges
+dsl/ptg/ptgpp/Development/named_ranges
+dsl/ptg/ptgpp/Development/named_ranges
+Unable to find executable: dsl/ptg/ptgpp/named_ranges
+30/40 Test #300: dsl/ptg/ptgpp/named_ranges .....................***Not Run   0.00 sec
+      Start 305: dsl/ptg/ptgpp/named_ranges:mp
+31/40 Test #305: dsl/ptg/ptgpp/named_ranges:mp ..................***Failed    0.14 sec
+--------------------------------------------------------------------------
+prterun was unable to launch the specified application as it lacked
+permissions to execute an executable:
+
+Executable: dsl/ptg/ptgpp/named_ranges Node: methane
+
+while attempting to start process rank 0.
+--------------------------------------------------------------------------
+
+      Start 329: dsl/ptg/ctl_into_write_only
+32/40 Test #329: dsl/ptg/ctl_into_write_only ....................   Passed    0.23 sec
+      Start 330: dsl/ptg/ctl_into_write_only:mp
+33/40 Test #330: dsl/ptg/ctl_into_write_only:mp .................***Failed    0.54 sec
+[1797433648.522043] [methane:2983131:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797433648.522213] [methane:2983132:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+ctl_into_write_only: /home/qcao3/pr_easy_fixes/src-before/parsec/remote_dep_comm.c:2327: remote_dep_comm_save_put_cb: Assertion `0 != deps->pending_ack' failed.
+[methane:2983131] *** Process received signal ***
+[methane:2983131] Signal: Aborted (6)
+[methane:2983131] Signal code:  (-6)
+[methane:2983131] [ 0] /lib64/libc.so.6(+0x3fb30)[0x7fc9d585eb30]
+[methane:2983131] [ 1] /lib64/libc.so.6(+0x8d34c)[0x7fc9d58ac34c]
+[methane:2983131] [ 2] /lib64/libc.so.6(raise+0x16)[0x7fc9d585ea86]
+[methane:2983131] [ 3] /lib64/libc.so.6(abort+0xd3)[0x7fc9d5848873]
+[methane:2983131] [ 4] /lib64/libc.so.6(+0x2979b)[0x7fc9d584879b]
+[methane:2983131] [ 5] /lib64/libc.so.6(+0x387c6)[0x7fc9d58577c6]
+[methane:2983131] [ 6] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x7f2e9)[0x7fc9dbd832e9]
+[methane:2983131] [ 7] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(mpi_no_thread_serve_cb+0x74)[0x7fc9dbda4585]
+[methane:2983131] [ 8] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(mpi_no_thread_progress+0x158)[0x7fc9dbda4ca0]
+[methane:2983131] [ 9] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(+0x7f082)[0x7fc9dbd83082]
+[methane:2983131] [10] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(remote_dep_dequeue_nothread_progress+0x2e4)[0x7fc9dbd81242]
+[methane:2983131] [11] /home/qcao3/pr_easy_fixes/build-bdbg/parsec/libparsec.so.4(remote_dep_dequeue_main+0x23e)[0x7fc9dbd7d58c]
+[methane:2983131] [12] /lib64/libc.so.6(+0x8b529)[0x7fc9d58aa529]
+[methane:2983131] [13] /lib64/libc.so.6(+0x110a30)[0x7fc9d592fa30]
+[methane:2983131] *** End of error message ***
+--------------------------------------------------------------------------
+prterun noticed that process rank 0 with PID 2983131 on node methane exited on
+signal 6 (Aborted).
+--------------------------------------------------------------------------
+
+      Start 425: dsl/dtd/war_last_reader
+34/40 Test #425: dsl/dtd/war_last_reader ........................***Failed    3.50 sec
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+FAILED: 211 of 204800 readers saw the value of the writer inserted after them
+FAILED: 215 of 204800 writers started before the reader inserted before them had finished
+DTD last reader: 2 checks FAILED
+[1797433649.034348] [methane:2983146:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+
+      Start 462: dsl/dtd/cuda_batch_status:gpu
+35/40 Test #462: dsl/dtd/cuda_batch_status:gpu ..................   Passed    0.55 sec
+      Start 464: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+36/40 Test #464: dsl/dtd/cuda_batch_status:1stream:delay0:gpu ...   Passed    0.43 sec
+      Start 465: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+37/40 Test #465: dsl/dtd/cuda_batch_status:1stream:delay1:gpu ...   Passed    0.42 sec
+      Start 478: dsl/dtd/war_remote_reader:mp:2
+38/40 Test #478: dsl/dtd/war_remote_reader:mp:2 .................***Skipped   0.53 sec
+      Start 479: dsl/dtd/war_remote_reader:mp:4
+39/40 Test #479: dsl/dtd/war_remote_reader:mp:4 .................***Skipped   0.79 sec
+      Start 480: dsl/dtd/war_remote_reader:mp:2:gpu
+40/40 Test #480: dsl/dtd/war_remote_reader:mp:2:gpu .............***Skipped   1.43 sec
+
+58% tests passed, 17 tests failed out of 40
+
+Total Test time (real) =  48.33 sec
+
+The following tests did not run:
+	478 - dsl/dtd/war_remote_reader:mp:2 (Skipped)
+	479 - dsl/dtd/war_remote_reader:mp:4 (Skipped)
+	480 - dsl/dtd/war_remote_reader:mp:2:gpu (Skipped)
+
+The following tests FAILED:
+	107 - runtime/cuda/gpu_decline:gpu:ap (SEGFAULT)
+	108 - runtime/cuda/gpu_decline:gpu:gd (SEGFAULT)
+	109 - runtime/cuda/gpu_decline:gpu:ip (SEGFAULT)
+	112 - runtime/cuda/gpu_decline:gpu:ll (SEGFAULT)
+	113 - runtime/cuda/gpu_decline:gpu:llp (SEGFAULT)
+	116 - runtime/cuda/gpu_decline:gpu:rnd (SEGFAULT)
+	117 - runtime/cuda/gpu_decline:gpu:spq (SEGFAULT)
+	149 - runtime/cuda/host_read_writeback:gpu (SEGFAULT)
+	164 - runtime/host_inputs (Failed)
+	165 - runtime/host_inputs:gpu (Failed)
+	294 - dsl/ptg/ptgpp/device_property (Not Run)
+	295 - dsl/ptg/ptgpp/device_property:mp (Failed)
+	296 - dsl/ptg/ptgpp/device_property:gpu (Not Run)
+	300 - dsl/ptg/ptgpp/named_ranges (Not Run)
+	305 - dsl/ptg/ptgpp/named_ranges:mp (Failed)
+	330 - dsl/ptg/ctl_into_write_only:mp (Failed)
+	425 - dsl/dtd/war_last_reader (Failed)
+Errors while running CTest

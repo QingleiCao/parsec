@@ -1,0 +1,73 @@
+\paragraph{Invariants checked.} Each fix has a test that fails on master and is meant to pass with the fix:
+\begin{itemize}
+\item \fpr{7}: \texttt{runtime/scheduling:nokeep:<sched>}. All tasks still run with the option at 0, under each of the 11 schedulers. This is a functional check; its performance effect is measured in Section~\ref{sec:perf}.
+\item \fpr{47}: \texttt{gpu\_decline:gpu:<sched>}. Every CUDA body declines once; the task must run on the CPU, once, under each scheduler.
+\item \fpr{59}: \texttt{host\_inputs}(\texttt{:gpu}) and \texttt{host\_read\_writeback:gpu}. The host task must receive, for each input flow, the host copy of that flow and its latest version.
+\item \fpr{26}, \fpr{20}: \texttt{device\_property} and \texttt{named\_ranges}. They must compile and produce the expected placement and values.
+\item \fpr{17}: \texttt{ctl\_into\_write\_only:mp}. A control input into a write-only flow across ranks must not be sent as data.
+\item \fpr{28}, \fpr{30}: \texttt{war\_last\_reader} and \texttt{war\_remote\_reader}. No reader may see the value of a writer inserted after it.
+\end{itemize}
+
+\subsection{Tests that do not compile on master}\label{sec:compile}
+In the ``before'' builds, two of the new JDF tests do not compile. The PTG compiler of master generates invalid C for them, which is the defect the corresponding pull request fixes (the build ran with \texttt{ninja -k 0}, so every other target was built):
+\begin{lstlisting}
+tests/dsl/ptg/ptgpp/device_property.c:540:19: error: 'k' undeclared (first use in this function)      (PR #26)
+tests/dsl/ptg/ptgpp/named_ranges.c:571:7: error: redeclaration of 'k' with no linkage                (PR #20)
+\end{lstlisting}
+Their ctest entries are therefore ``not built'' on master. The single-process entries are reported by ctest as \emph{Not Run}. The \texttt{:mp} entries fail because \texttt{mpiexec} finds no executable.
+
+\subsection{New and changed tests}
+Table~\ref{tab:tests} runs the 39 entries through \texttt{ctest}, as the CI does. In both ``after'' builds every entry passes in every run, except the three \texttt{war\_remote\_reader} entries, which skip themselves (Section~\ref{sec:dtd-direct}). On master:
+\begin{itemize}
+\item \texttt{gpu\_decline} fails under 8 of the 11 schedulers in Release and under 7 in Debug-paranoid, with the same schedulers failing in each run. In Release it hangs until the 60\,s limit or segfaults. In Debug-paranoid it crashes, consistent with the \texttt{0xdeadbeef} links that \fpr{47} describes. lhq, ltq and pbq pass on both builds. This matches \fpr{47}'s analysis: the defect needs a scheduler whose queue leaves the popped task's links pointing elsewhere.
+\item \texttt{host\_inputs} fails on master with 16 errors in every run, and \texttt{host\_inputs:gpu} with 48. The messages include \texttt{the input G is the copy of device 1, not of the host} and \texttt{CHECK(0, 0): byte 0 is 0x00, expected 0x5a}. \texttt{host\_read\_writeback:gpu} segfaults: the host task reads device memory.
+\item \texttt{ctl\_into\_write\_only:mp} aborts on master in \texttt{MPI\_Isend} with \texttt{MPI\_ERR\_TYPE: invalid datatype}. A control dependency is sent as data with a datatype that is not valid, as described in \fpr{17}. The single-process variant passes on both builds, because the defect needs a remote successor.
+\item \texttt{war\_last\_reader} fails on master in every run, for example \texttt{86 of 204800 readers saw the value of the writer inserted after them}.
+\item \texttt{scheduling:nokeep} and \texttt{cuda\_batch\_status} pass on both builds. For \fpr{7} this is expected, because the defect is in cost, not in correctness. For \fpr{24} it is a negative result (Section~\ref{sec:again}).
+\end{itemize}
+
+\input{res_tests_table.tex}
+
+\subsection{DTD reader-count tests run directly}\label{sec:dtd-direct}
+\texttt{war\_remote\_reader} needs three threads per rank. Under ctest, Open MPI 5 binds each rank to one core, so the test reports itself skipped (exit code 10), on both builds. It was therefore also run directly, 10 times per configuration, with \texttt{mpiexec --bind-to none --oversubscribe}, the launcher of the upstream CI. \texttt{war\_last\_reader} was run 20 times with 4 threads (Table~\ref{tab:dtd}).
+
+With 2 and 4 ranks, every run on master fails: in total, 3268 (Release) and 6007 (Debug) readers over the 10 two-rank runs, and 2703 and 13704 over the 10 four-rank runs, saw the tile after the second writer changed it. Every run with the branch passes with zero such readers. \texttt{war\_last\_reader} fails all 20 runs on master: 4221 (Release) and 3848 (Debug) wrong readers, summed over the runs. It passes all 20 with the branch.
+
+The variant whose first writers run on the GPU did not expose the race on master in these runs; its timing differs. It failed on master only once per build: one run reached the 120\,s limit in Release, and one Debug run aborted in \texttt{\_\_parsec\_execute()} on \texttt{assert(copy->version == copy->original->device\_copies[0]->version)} (master \texttt{scheduling.c:234}). This assertion is in code this pull request does not change. Section~\ref{sec:limits} explains why it is not counted as fixed here.
+
+\input{res_dtd_table.tex}
+
+\subsection{\fpr{24}: bounded AGAIN}\label{sec:again}
+\input{res_again_table.tex}
+\fpr{24} reports that the single-stream variant hung on master under rnd, ll and ip. On this node it did not: all 15 runs passed on master (Table~\ref{tab:again}), and the three \texttt{cuda\_batch\_status} ctest entries passed in every run of both builds (Table~\ref{tab:tests}). Whether the livelock occurs depends on how fast the AGAIN loop spins relative to the stream that releases the batch. That relation differs with the GPU and the core count, and \fpr{24}'s measurements came from another configuration. The change remains a test-only bound on a loop that had none. It is reported here as unverified on this hardware.
+
+\subsection{\fpr{45}: pkg-config}
+A one-file C program calling \texttt{parsec\_init()}/\texttt{parsec\_fini()} was compiled with \texttt{\$(pkg-config --cflags --libs parsec)} against two Release installs:
+\begin{itemize}
+\item master \sha{\BASESHA}: the \texttt{Libs:} line contains \texttt{-lCUDA::cudart\_static\_deps}, and the link fails with \texttt{/usr/bin/ld: cannot find -lCUDA::cudart\_static\_deps};
+\item this branch: the same entry lists the absolute paths of \texttt{libcudart.so} and of the stub \texttt{libcuda.so}. The program links and exits with code 0 (with \texttt{LD\_LIBRARY\_PATH} set to the CUDA and PaRSEC library directories, as for any shared library outside the loader's path).
+\end{itemize}
+The HIP branch of the expansion (\texttt{hip::host}) was not exercised, because HIP was not built.
+
+\subsection{\fpr{11}: checked by reading}
+The defect needs two device components that both return modules, for example CUDA and HIP. This build has only CUDA, so the code path that loses the first component is not reachable, and no test was run for it. The fix was checked by reading. With one component, \texttt{j} ends at 1 as before. With two, it ends at 2, and the name is read from slot \texttt{j} before the component in slot \texttt{i} is cleared. The device tests in the full suite (Table~\ref{tab:full}) cover the one-component case.
+
+\subsection{Full test suite}
+\input{res_full_table.tex}
+Table~\ref{tab:full} runs the whole suite once per build. On master, the 39 new or changed entries are excluded, because they were run above. Entries that passed on master and did not pass with the branch: Release: \REGRel; Debug-paranoid: \REGDbg. The entries that did not pass were:
+\begin{itemize}
+\input{res_full_nonpass.tex}
+\end{itemize}
+\begin{itemize}
+\item \texttt{dsl/dtd/broadcast:mp:chain:list} starts 70 ranks (\texttt{mpiexec -n 70}). methane has 36 cores, so \texttt{mpiexec} refuses to start it on both builds. This is a limit of the node, not of either build.
+\item \texttt{parsec\_build\_tests} fails on master because of the two tests of Section~\ref{sec:compile}.
+\item \texttt{runtime/cuda/stress:gpu:capped:disable:llp} is an existing test of master that exists only in Debug builds. It was rerun 10 times on each Debug build. On master it segfaulted in all 10 runs, at address \texttt{0xdeadbf4f}, with the backtrace \texttt{parsec\_device\_kernel\_scheduler} $\rightarrow$ \texttt{\_\_parsec\_reschedule} $\rightarrow$ \texttt{\_\_parsec\_schedule}. It passed all 10 runs with the branch. This is \fpr{47}'s defect, found by a test that was already in the suite, with the paranoid poison value \texttt{0xdeadbeef} plus a field offset.
+\end{itemize}
+
+\subsection{Thread safety, ownership and combined behaviour}
+\begin{itemize}
+\item \textbf{Reference counts (\fpr{28}, \fpr{30}).} Each new retain of the tile's reader count has exactly one release on every path out of the successor walk. \texttt{count\_reader} is set only for a local successor and \texttt{message\_reader} only for a remote one, so the two never apply to the same successor. A miscount would either release a writer too early, which \texttt{war\_*} detect, or never release it, which would hang every DTD test with a writer after readers. No DTD test hung in any run (Table~\ref{tab:full}).
+\item \textbf{Single writer per stream queue (\fpr{7}).} The new target stream is the submitting stream itself, and only for tasks of its own VP. The Debug-paranoid build asserts \texttt{parsec\_my\_execution\_stream() == submission\_es} on that path, and the assertion held in every Debug run of the suite and of the new tests.
+\item \textbf{Pinned inputs (\fpr{59}).} \texttt{pinned\_input\_mask} is now set by flow index. Its consumer, \texttt{parsec\_task\_unpin\_inputs()}, iterates over the bits and reads \texttt{data[bit]}, so pinning and unpinning refer to the same copy. On master, for a class with an output-only flow, they could refer to different copies.
+\item \textbf{Generated code (\fpr{17}, \fpr{20}, \fpr{26}).} For JDFs that compiled before, the code generated by \fpr{20} and \fpr{26} is unchanged. \fpr{17} changes only lookup functions of classes without data input. This was checked in the respective pull requests on the tree's JDFs. The full suite exercises all of them in both builds.
+\end{itemize}

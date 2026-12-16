@@ -1,0 +1,1196 @@
+Test project /home/qcao3/pr_easy_fixes/build-brel
+      Start  74: runtime/scheduling:nokeep:ap
+ 1/40 Test  #74: runtime/scheduling:nokeep:ap ...................   Passed    0.34 sec
+      Start  75: runtime/scheduling:nokeep:gd
+ 2/40 Test  #75: runtime/scheduling:nokeep:gd ...................   Passed    0.33 sec
+      Start  76: runtime/scheduling:nokeep:ip
+ 3/40 Test  #76: runtime/scheduling:nokeep:ip ...................   Passed    0.33 sec
+      Start  77: runtime/scheduling:nokeep:lfq
+ 4/40 Test  #77: runtime/scheduling:nokeep:lfq ..................   Passed    0.34 sec
+      Start  78: runtime/scheduling:nokeep:lhq
+ 5/40 Test  #78: runtime/scheduling:nokeep:lhq ..................   Passed    0.40 sec
+      Start  79: runtime/scheduling:nokeep:ll
+ 6/40 Test  #79: runtime/scheduling:nokeep:ll ...................   Passed    0.35 sec
+      Start  80: runtime/scheduling:nokeep:llp
+ 7/40 Test  #80: runtime/scheduling:nokeep:llp ..................   Passed    0.38 sec
+      Start  81: runtime/scheduling:nokeep:ltq
+ 8/40 Test  #81: runtime/scheduling:nokeep:ltq ..................   Passed    0.40 sec
+      Start  82: runtime/scheduling:nokeep:pbq
+ 9/40 Test  #82: runtime/scheduling:nokeep:pbq ..................   Passed    0.40 sec
+      Start  83: runtime/scheduling:nokeep:rnd
+10/40 Test  #83: runtime/scheduling:nokeep:rnd ..................   Passed    0.44 sec
+      Start  84: runtime/scheduling:nokeep:spq
+11/40 Test  #84: runtime/scheduling:nokeep:spq ..................   Passed    0.40 sec
+      Start  98: runtime/cuda/arch_probe:gpu
+12/40 Test  #98: runtime/cuda/arch_probe:gpu ....................   Passed    0.37 sec
+      Start 105: runtime/cuda/gpu_decline:gpu:ap
+13/40 Test #105: runtime/cuda/gpu_decline:gpu:ap ................***Timeout  60.21 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 106: runtime/cuda/gpu_decline:gpu:gd
+14/40 Test #106: runtime/cuda/gpu_decline:gpu:gd ................***Exception: SegFault  0.53 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(4)[4]<0> keys = {4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(18)[18]<0> keys = {12} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(9)[9]<0> keys = {9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(17)[17]<0> keys = {11} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797432913.179384] [methane:2965103:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797432913.350814] [methane:2965103:1]           debug.c:1294 UCX  WARN  ucs_debug_disable_signal: signal 8 was not set in ucs
+[1797432913.350828] [methane:2965103:2]           debug.c:1294 UCX  WARN  ucs_debug_disable_signal: signal 7 was not set in ucs
+[methane:2965103:1:2965144] Caught signal 11 (Segmentation fault: address not mapped to object at address 0x58)
+[methane:2965103:2:2965126] Caught signal 11 (Segmentation fault: address not mapped to object at address 0x20)
+==== backtrace (tid:2965126) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f0cb62d37e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f0cb62d399c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f0cb62d3c66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f0cb68edb30]
+ 4  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(+0x818eb) [0x7f0cbce148eb]
+ 5  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_get_next_task+0x3d) [0x7f0cbcde2e1d]
+ 6  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_context_wait+0xeb) [0x7f0cbcde2f4b]
+ 7  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(+0x42044) [0x7f0cbcdd5044]
+ 8  /lib64/libc.so.6(+0x8b529) [0x7f0cb6939529]
+ 9  /lib64/libc.so.6(+0x110a30) [0x7f0cb69bea30]
+=================================
+
+      Start 107: runtime/cuda/gpu_decline:gpu:ip
+15/40 Test #107: runtime/cuda/gpu_decline:gpu:ip ................***Timeout  60.21 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 108: runtime/cuda/gpu_decline:gpu:lfq
+16/40 Test #108: runtime/cuda/gpu_decline:gpu:lfq ...............***Exception: SegFault  0.58 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(17)[17]<0> keys = {11} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(9)[9]<0> keys = {9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(4)[4]<0> keys = {4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(8)[8]<0> keys = {8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(18)[18]<0> keys = {12} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(16)[16]<0> keys = {10} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(6)[6]<0> keys = {6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(7)[7]<0> keys = {7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(5)[5]<0> keys = {5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(34)[34]<0> keys = {22} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(31)[31]<0> keys = {1f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(32)[32]<0> keys = {20} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(35)[35]<0> keys = {23} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(30)[30]<0> keys = {1e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(29)[29]<0> keys = {1d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(33)[33]<0> keys = {21} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(28)[28]<0> keys = {1c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(14)[14]<0> keys = {e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(15)[15]<0> keys = {f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(13)[13]<0> keys = {d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(12)[12]<0> keys = {c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(68)[68]<0> keys = {44} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(67)[67]<0> keys = {43} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(65)[65]<0> keys = {41} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(66)[66]<0> keys = {42} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(64)[64]<0> keys = {40} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(63)[63]<0> keys = {3f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(62)[62]<0> keys = {3e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(11)[11]<0> keys = {b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(57)[57]<0> keys = {39} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(60)[60]<0> keys = {3c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(26)[26]<0> keys = {1a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(25)[25]<0> keys = {19} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(59)[59]<0> keys = {3b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(27)[27]<0> keys = {1b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(10)[10]<0> keys = {a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(22)[22]<0> keys = {16} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(58)[58]<0> keys = {3a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(21)[21]<0> keys = {15} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(61)[61]<0> keys = {3d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(24)[24]<0> keys = {18} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(23)[23]<0> keys = {17} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(20)[20]<0> keys = {14} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(19)[19]<0> keys = {13} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(133)[133]<0> keys = {85} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(132)[132]<0> keys = {84} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(131)[131]<0> keys = {83} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(130)[130]<0> keys = {82} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(129)[129]<0> keys = {81} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(128)[128]<0> keys = {80} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(127)[127]<0> keys = {7f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(126)[126]<0> keys = {7e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(124)[124]<0> keys = {7c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(125)[125]<0> keys = {7d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(123)[123]<0> keys = {7b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(122)[122]<0> keys = {7a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(121)[121]<0> keys = {79} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(120)[120]<0> keys = {78} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(119)[119]<0> keys = {77} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(118)[118]<0> keys = {76} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(117)[117]<0> keys = {75} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(116)[116]<0> keys = {74} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(115)[115]<0> keys = {73} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(114)[114]<0> keys = {72} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(113)[113]<0> keys = {71} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(112)[112]<0> keys = {70} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(111)[111]<0> keys = {6f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(56)[56]<0> keys = {38} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(54)[54]<0> keys = {36} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(55)[55]<0> keys = {37} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(53)[53]<0> keys = {35} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(52)[52]<0> keys = {34} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(51)[51]<0> keys = {33} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(50)[50]<0> keys = {32} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(49)[49]<0> keys = {31} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(48)[48]<0> keys = {30} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(47)[47]<0> keys = {2f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(46)[46]<0> keys = {2e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(45)[45]<0> keys = {2d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(44)[44]<0> keys = {2c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(43)[43]<0> keys = {2b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(42)[42]<0> keys = {2a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(41)[41]<0> keys = {29} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(198)[198]<0> keys = {c6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(197)[197]<0> keys = {c5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(196)[196]<0> keys = {c4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(195)[195]<0> keys = {c3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(194)[194]<0> keys = {c2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(193)[193]<0> keys = {c1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(191)[191]<0> keys = {bf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(192)[192]<0> keys = {c0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(190)[190]<0> keys = {be} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(189)[189]<0> keys = {bd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(188)[188]<0> keys = {bc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(187)[187]<0> keys = {bb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(186)[186]<0> keys = {ba} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(185)[185]<0> keys = {b9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(184)[184]<0> keys = {b8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(182)[182]<0> keys = {b6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(183)[183]<0> keys = {b7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(181)[181]<0> keys = {b5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(179)[179]<0> keys = {b3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(180)[180]<0> keys = {b4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(178)[178]<0> keys = {b2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(177)[177]<0> keys = {b1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(176)[176]<0> keys = {b0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(174)[174]<0> keys = {ae} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(173)[173]<0> keys = {ad} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(175)[175]<0> keys = {af} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(172)[172]<0> keys = {ac} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(263)[263]<0> keys = {107} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(262)[262]<0> keys = {106} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(261)[261]<0> keys = {105} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(1)[1]<0> keys = {1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(260)[260]<0> keys = {104} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(259)[259]<0> keys = {103} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(258)[258]<0> keys = {102} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(257)[257]<0> keys = {101} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(256)[256]<0> keys = {100} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(255)[255]<0> keys = {ff} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(254)[254]<0> keys = {fe} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(253)[253]<0> keys = {fd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(252)[252]<0> keys = {fc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(251)[251]<0> keys = {fb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(250)[250]<0> keys = {fa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(247)[247]<0> keys = {f7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(249)[249]<0> keys = {f9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(248)[248]<0> keys = {f8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(246)[246]<0> keys = {f6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(245)[245]<0> keys = {f5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(243)[243]<0> keys = {f3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(241)[241]<0> keys = {f1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(240)[240]<0> keys = {f0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(239)[239]<0> keys = {ef} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(238)[238]<0> keys = {ee} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(242)[242]<0> keys = {f2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(237)[237]<0> keys = {ed} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(171)[171]<0> keys = {ab} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(244)[244]<0> keys = {f4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(170)[170]<0> keys = {aa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(169)[169]<0> keys = {a9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(168)[168]<0> keys = {a8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(167)[167]<0> keys = {a7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(166)[166]<0> keys = {a6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(165)[165]<0> keys = {a5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(164)[164]<0> keys = {a4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(163)[163]<0> keys = {a3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(162)[162]<0> keys = {a2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(161)[161]<0> keys = {a1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(160)[160]<0> keys = {a0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(40)[40]<0> keys = {28} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(39)[39]<0> keys = {27} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(37)[37]<0> keys = {25} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(38)[38]<0> keys = {26} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(36)[36]<0> keys = {24} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(110)[110]<0> keys = {6e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(109)[109]<0> keys = {6d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(108)[108]<0> keys = {6c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(107)[107]<0> keys = {6b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(106)[106]<0> keys = {6a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(105)[105]<0> keys = {69} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(104)[104]<0> keys = {68} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(103)[103]<0> keys = {67} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(102)[102]<0> keys = {66} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(101)[101]<0> keys = {65} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(100)[100]<0> keys = {64} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(99)[99]<0> keys = {63} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(98)[98]<0> keys = {62} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(97)[97]<0> keys = {61} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(96)[96]<0> keys = {60} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(95)[95]<0> keys = {5f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(94)[94]<0> keys = {5e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(93)[93]<0> keys = {5d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(92)[92]<0> keys = {5c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(91)[91]<0> keys = {5b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(90)[90]<0> keys = {5a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(89)[89]<0> keys = {59} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(88)[88]<0> keys = {58} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(87)[87]<0> keys = {57} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(86)[86]<0> keys = {56} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(85)[85]<0> keys = {55} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(84)[84]<0> keys = {54} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(82)[82]<0> keys = {52} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(81)[81]<0> keys = {51} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(83)[83]<0> keys = {53} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(79)[79]<0> keys = {4f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(80)[80]<0> keys = {50} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(78)[78]<0> keys = {4e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(76)[76]<0> keys = {4c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(75)[75]<0> keys = {4b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(77)[77]<0> keys = {4d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(73)[73]<0> keys = {49} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(74)[74]<0> keys = {4a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(72)[72]<0> keys = {48} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(71)[71]<0> keys = {47} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(69)[69]<0> keys = {45} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(157)[157]<0> keys = {9d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(70)[70]<0> keys = {46} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(159)[159]<0> keys = {9f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(156)[156]<0> keys = {9c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(155)[155]<0> keys = {9b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(154)[154]<0> keys = {9a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(158)[158]<0> keys = {9e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(151)[151]<0> keys = {97} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(152)[152]<0> keys = {98} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(149)[149]<0> keys = {95} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(153)[153]<0> keys = {99} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(147)[147]<0> keys = {93} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(150)[150]<0> keys = {96} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(146)[146]<0> keys = {92} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(145)[145]<0> keys = {91} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(148)[148]<0> keys = {94} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(144)[144]<0> keys = {90} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(141)[141]<0> keys = {8d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(140)[140]<0> keys = {8c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(143)[143]<0> keys = {8f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(142)[142]<0> keys = {8e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(138)[138]<0> keys = {8a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(137)[137]<0> keys = {89} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(139)[139]<0> keys = {8b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(136)[136]<0> keys = {88} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(134)[134]<0> keys = {86} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(236)[236]<0> keys = {ec} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(235)[235]<0> keys = {eb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(232)[232]<0> keys = {e8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(234)[234]<0> keys = {ea} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(135)[135]<0> keys = {87} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(233)[233]<0> keys = {e9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(229)[229]<0> keys = {e5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(228)[228]<0> keys = {e4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(227)[227]<0> keys = {e3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(231)[231]<0> keys = {e7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(226)[226]<0> keys = {e2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(230)[230]<0> keys = {e6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(225)[225]<0> keys = {e1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(224)[224]<0> keys = {e0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(223)[223]<0> keys = {df} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(222)[222]<0> keys = {de} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(220)[220]<0> keys = {dc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(219)[219]<0> keys = {db} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(221)[221]<0> keys = {dd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(218)[218]<0> keys = {da} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(217)[217]<0> keys = {d9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(215)[215]<0> keys = {d7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(214)[214]<0> keys = {d6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(213)[213]<0> keys = {d5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(216)[216]<0> keys = {d8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(211)[211]<0> keys = {d3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(212)[212]<0> keys = {d4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(210)[210]<0> keys = {d2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(209)[209]<0> keys = {d1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(207)[207]<0> keys = {cf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(208)[208]<0> keys = {d0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(206)[206]<0> keys = {ce} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(205)[205]<0> keys = {cd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(203)[203]<0> keys = {cb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1797432973.916373] [methane:2965696:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2965696:1:2965715] Caught signal 11 (Segmentation fault: address not mapped to object at address 0x20)
+==== backtrace (tid:2965715) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f81bccfe7e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f81bccfe99c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f81bccfec66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f81bd318b30]
+ 4  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(parsec_hbbuffer_push_all+0x4e) [0x7f81c3810d2e]
+ 5  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(+0x82111) [0x7f81c3840111]
+ 6  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_reschedule+0xa0) [0x7f81c380d6e0]
+ 7  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(parsec_device_kernel_scheduler+0x249f) [0x7f81c3839abf]
+ 8  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_execute+0x244) [0x7f81c380cd14]
+ 9  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_task_progress+0x1ca) [0x7f81c380dc7a]
+10  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_context_wait+0x235) [0x7f81c380e095]
+11  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(+0x42044) [0x7f81c3800044]
+12  /lib64/libc.so.6(+0x8b529) [0x7f81bd364529]
+13  /lib64/libc.so.6(+0x110a30) [0x7f81bd3e9a30]
+=================================
+
+      Start 109: runtime/cuda/gpu_decline:gpu:lhq
+17/40 Test #109: runtime/cuda/gpu_decline:gpu:lhq ...............   Passed    0.45 sec
+      Start 110: runtime/cuda/gpu_decline:gpu:ll
+18/40 Test #110: runtime/cuda/gpu_decline:gpu:ll ................***Timeout  60.21 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(4)[4]<0> keys = {4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(15)[15]<0> keys = {f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(18)[18]<0> keys = {12} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(10)[10]<0> keys = {a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(13)[13]<0> keys = {d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(17)[17]<0> keys = {11} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(35)[35]<0> keys = {23} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(8)[8]<0> keys = {8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(32)[32]<0> keys = {20} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(34)[34]<0> keys = {22} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(16)[16]<0> keys = {10} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(30)[30]<0> keys = {1e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(33)[33]<0> keys = {21} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(14)[14]<0> keys = {e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(28)[28]<0> keys = {1c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(29)[29]<0> keys = {1d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(12)[12]<0> keys = {c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(27)[27]<0> keys = {1b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(26)[26]<0> keys = {1a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(24)[24]<0> keys = {18} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(23)[23]<0> keys = {17} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(11)[11]<0> keys = {b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(9)[9]<0> keys = {9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(19)[19]<0> keys = {13} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(6)[6]<0> keys = {6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(25)[25]<0> keys = {19} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(5)[5]<0> keys = {5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(20)[20]<0> keys = {14} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(21)[21]<0> keys = {15} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(22)[22]<0> keys = {16} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(7)[7]<0> keys = {7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(31)[31]<0> keys = {1f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(68)[68]<0> keys = {44} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(64)[64]<0> keys = {40} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(67)[67]<0> keys = {43} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(66)[66]<0> keys = {42} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(63)[63]<0> keys = {3f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(62)[62]<0> keys = {3e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(61)[61]<0> keys = {3d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(60)[60]<0> keys = {3c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(58)[58]<0> keys = {3a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(57)[57]<0> keys = {39} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(56)[56]<0> keys = {38} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(65)[65]<0> keys = {41} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(54)[54]<0> keys = {36} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(52)[52]<0> keys = {34} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(51)[51]<0> keys = {33} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(49)[49]<0> keys = {31} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(48)[48]<0> keys = {30} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(47)[47]<0> keys = {2f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(46)[46]<0> keys = {2e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(45)[45]<0> keys = {2d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(44)[44]<0> keys = {2c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(59)[59]<0> keys = {3b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(55)[55]<0> keys = {37} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(43)[43]<0> keys = {2b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(53)[53]<0> keys = {35} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(42)[42]<0> keys = {2a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(40)[40]<0> keys = {28} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(38)[38]<0> keys = {26} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(36)[36]<0> keys = {24} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(41)[41]<0> keys = {29} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(50)[50]<0> keys = {32} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(37)[37]<0> keys = {25} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(39)[39]<0> keys = {27} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(133)[133]<0> keys = {85} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(130)[130]<0> keys = {82} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(129)[129]<0> keys = {81} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(132)[132]<0> keys = {84} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(127)[127]<0> keys = {7f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(128)[128]<0> keys = {80} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(131)[131]<0> keys = {83} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(125)[125]<0> keys = {7d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(124)[124]<0> keys = {7c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(123)[123]<0> keys = {7b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(122)[122]<0> keys = {7a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(121)[121]<0> keys = {79} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(117)[117]<0> keys = {75} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(119)[119]<0> keys = {77} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(118)[118]<0> keys = {76} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(113)[113]<0> keys = {71} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(120)[120]<0> keys = {78} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(112)[112]<0> keys = {70} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(116)[116]<0> keys = {74} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(109)[109]<0> keys = {6d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(107)[107]<0> keys = {6b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(114)[114]<0> keys = {72} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(111)[111]<0> keys = {6f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(105)[105]<0> keys = {69} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(104)[104]<0> keys = {68} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(110)[110]<0> keys = {6e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(103)[103]<0> keys = {67} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(126)[126]<0> keys = {7e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(102)[102]<0> keys = {66} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(106)[106]<0> keys = {6a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(101)[101]<0> keys = {65} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(99)[99]<0> keys = {63} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(98)[98]<0> keys = {62} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(97)[97]<0> keys = {61} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(96)[96]<0> keys = {60} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(100)[100]<0> keys = {64} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(95)[95]<0> keys = {5f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(93)[93]<0> keys = {5d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(115)[115]<0> keys = {73} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(91)[91]<0> keys = {5b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(108)[108]<0> keys = {6c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(92)[92]<0> keys = {5c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(90)[90]<0> keys = {5a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(94)[94]<0> keys = {5e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(89)[89]<0> keys = {59} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(88)[88]<0> keys = {58} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(87)[87]<0> keys = {57} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(86)[86]<0> keys = {56} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(85)[85]<0> keys = {55} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(83)[83]<0> keys = {53} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(81)[81]<0> keys = {51} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(82)[82]<0> keys = {52} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(80)[80]<0> keys = {50} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(84)[84]<0> keys = {54} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(79)[79]<0> keys = {4f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(78)[78]<0> keys = {4e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(76)[76]<0> keys = {4c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(75)[75]<0> keys = {4b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(74)[74]<0> keys = {4a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(77)[77]<0> keys = {4d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(73)[73]<0> keys = {49} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(71)[71]<0> keys = {47} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(70)[70]<0> keys = {46} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(72)[72]<0> keys = {48} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(198)[198]<0> keys = {c6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(69)[69]<0> keys = {45} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(196)[196]<0> keys = {c4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(194)[194]<0> keys = {c2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(193)[193]<0> keys = {c1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(197)[197]<0> keys = {c5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(191)[191]<0> keys = {bf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(189)[189]<0> keys = {bd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(190)[190]<0> keys = {be} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(188)[188]<0> keys = {bc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(195)[195]<0> keys = {c3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(192)[192]<0> keys = {c0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(184)[184]<0> keys = {b8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(183)[183]<0> keys = {b7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(185)[185]<0> keys = {b9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(182)[182]<0> keys = {b6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(187)[187]<0> keys = {bb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(180)[180]<0> keys = {b4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(186)[186]<0> keys = {ba} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(179)[179]<0> keys = {b3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(178)[178]<0> keys = {b2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(177)[177]<0> keys = {b1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(181)[181]<0> keys = {b5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(174)[174]<0> keys = {ae} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(176)[176]<0> keys = {b0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(170)[170]<0> keys = {aa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(167)[167]<0> keys = {a7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(175)[175]<0> keys = {af} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(172)[172]<0> keys = {ac} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(171)[171]<0> keys = {ab} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(173)[173]<0> keys = {ad} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(165)[165]<0> keys = {a5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(163)[163]<0> keys = {a3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(164)[164]<0> keys = {a4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(169)[169]<0> keys = {a9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(168)[168]<0> keys = {a8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(161)[161]<0> keys = {a1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(162)[162]<0> keys = {a2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(159)[159]<0> keys = {9f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(160)[160]<0> keys = {a0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(166)[166]<0> keys = {a6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(157)[157]<0> keys = {9d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(156)[156]<0> keys = {9c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(155)[155]<0> keys = {9b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(158)[158]<0> keys = {9e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(152)[152]<0> keys = {98} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(151)[151]<0> keys = {97} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(150)[150]<0> keys = {96} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(147)[147]<0> keys = {93} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(145)[145]<0> keys = {91} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(149)[149]<0> keys = {95} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(148)[148]<0> keys = {94} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(153)[153]<0> keys = {99} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(144)[144]<0> keys = {90} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(143)[143]<0> keys = {8f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(154)[154]<0> keys = {9a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(140)[140]<0> keys = {8c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(141)[141]<0> keys = {8d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(137)[137]<0> keys = {89} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(142)[142]<0> keys = {8e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(139)[139]<0> keys = {8b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(136)[136]<0> keys = {88} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(138)[138]<0> keys = {8a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(146)[146]<0> keys = {92} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(134)[134]<0> keys = {86} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(135)[135]<0> keys = {87} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(262)[262]<0> keys = {106} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(260)[260]<0> keys = {104} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(259)[259]<0> keys = {103} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(1)[1]<0> keys = {1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(263)[263]<0> keys = {107} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(261)[261]<0> keys = {105} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(256)[256]<0> keys = {100} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(255)[255]<0> keys = {ff} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(254)[254]<0> keys = {fe} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(258)[258]<0> keys = {102} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(253)[253]<0> keys = {fd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(252)[252]<0> keys = {fc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(251)[251]<0> keys = {fb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(249)[249]<0> keys = {f9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(257)[257]<0> keys = {101} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(248)[248]<0> keys = {f8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(245)[245]<0> keys = {f5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(243)[243]<0> keys = {f3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(244)[244]<0> keys = {f4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(250)[250]<0> keys = {fa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(242)[242]<0> keys = {f2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(246)[246]<0> keys = {f6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(241)[241]<0> keys = {f1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(247)[247]<0> keys = {f7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(237)[237]<0> keys = {ed} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(235)[235]<0> keys = {eb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(236)[236]<0> keys = {ec} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(234)[234]<0> keys = {ea} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(240)[240]<0> keys = {f0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(233)[233]<0> keys = {e9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(239)[239]<0> keys = {ef} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(231)[231]<0> keys = {e7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(232)[232]<0> keys = {e8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(238)[238]<0> keys = {ee} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(226)[226]<0> keys = {e2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(228)[228]<0> keys = {e4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(224)[224]<0> keys = {e0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(223)[223]<0> keys = {df} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(230)[230]<0> keys = {e6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(220)[220]<0> keys = {dc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(218)[218]<0> keys = {da} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(219)[219]<0> keys = {db} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(229)[229]<0> keys = {e5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(216)[216]<0> keys = {d8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(225)[225]<0> keys = {e1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(213)[213]<0> keys = {d5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(222)[222]<0> keys = {de} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(221)[221]<0> keys = {dd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(214)[214]<0> keys = {d6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(211)[211]<0> keys = {d3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(210)[210]<0> keys = {d2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(217)[217]<0> keys = {d9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(209)[209]<0> keys = {d1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(207)[207]<0> keys = {cf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(206)[206]<0> keys = {ce} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(215)[215]<0> keys = {d7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(204)[204]<0> keys = {cc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(212)[212]<0> keys = {d4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(205)[205]<0> keys = {cd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(202)[202]<0> keys = {ca} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(201)[201]<0> keys = {c9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(208)[208]<0> keys = {d0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(199)[199]<0> keys = {c7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(203)[203]<0> keys = {cb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(200)[200]<0> keys = {c8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(227)[227]<0> keys = {e3} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 111: runtime/cuda/gpu_decline:gpu:llp
+19/40 Test #111: runtime/cuda/gpu_decline:gpu:llp ...............***Timeout  60.22 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(3)[3]<0> keys = {3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(18)[18]<0> keys = {12} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(4)[4]<0> keys = {4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(8)[8]<0> keys = {8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(17)[17]<0> keys = {11} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(16)[16]<0> keys = {10} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(9)[9]<0> keys = {9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(7)[7]<0> keys = {7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(35)[35]<0> keys = {23} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(33)[33]<0> keys = {21} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(32)[32]<0> keys = {20} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(29)[29]<0> keys = {1d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(30)[30]<0> keys = {1e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(27)[27]<0> keys = {1b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(28)[28]<0> keys = {1c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(25)[25]<0> keys = {19} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(23)[23]<0> keys = {17} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(24)[24]<0> keys = {18} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(19)[19]<0> keys = {13} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(12)[12]<0> keys = {c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(11)[11]<0> keys = {b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(6)[6]<0> keys = {6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(15)[15]<0> keys = {f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(22)[22]<0> keys = {16} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(14)[14]<0> keys = {e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(21)[21]<0> keys = {15} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(13)[13]<0> keys = {d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(34)[34]<0> keys = {22} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(5)[5]<0> keys = {5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<0> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(31)[31]<0> keys = {1f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(26)[26]<0> keys = {1a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(20)[20]<0> keys = {14} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(10)[10]<0> keys = {a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(68)[68]<0> keys = {44} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(67)[67]<0> keys = {43} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(62)[62]<0> keys = {3e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(61)[61]<0> keys = {3d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(60)[60]<0> keys = {3c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(59)[59]<0> keys = {3b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(65)[65]<0> keys = {41} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(64)[64]<0> keys = {40} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(57)[57]<0> keys = {39} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(58)[58]<0> keys = {3a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(63)[63]<0> keys = {3f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(55)[55]<0> keys = {37} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(66)[66]<0> keys = {42} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(56)[56]<0> keys = {38} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(53)[53]<0> keys = {35} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(51)[51]<0> keys = {33} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(50)[50]<0> keys = {32} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(49)[49]<0> keys = {31} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(48)[48]<0> keys = {30} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(52)[52]<0> keys = {34} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(47)[47]<0> keys = {2f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(46)[46]<0> keys = {2e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(43)[43]<0> keys = {2b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(42)[42]<0> keys = {2a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(38)[38]<0> keys = {26} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(41)[41]<0> keys = {29} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(40)[40]<0> keys = {28} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(54)[54]<0> keys = {36} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(39)[39]<0> keys = {27} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(37)[37]<0> keys = {25} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(45)[45]<0> keys = {2d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(44)[44]<0> keys = {2c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(36)[36]<0> keys = {24} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(133)[133]<0> keys = {85} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(132)[132]<0> keys = {84} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(131)[131]<0> keys = {83} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(130)[130]<0> keys = {82} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(129)[129]<0> keys = {81} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(128)[128]<0> keys = {80} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(126)[126]<0> keys = {7e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(125)[125]<0> keys = {7d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(124)[124]<0> keys = {7c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(123)[123]<0> keys = {7b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(122)[122]<0> keys = {7a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(121)[121]<0> keys = {79} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(127)[127]<0> keys = {7f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(118)[118]<0> keys = {76} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(117)[117]<0> keys = {75} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(119)[119]<0> keys = {77} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(120)[120]<0> keys = {78} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(116)[116]<0> keys = {74} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(114)[114]<0> keys = {72} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(112)[112]<0> keys = {70} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(115)[115]<0> keys = {73} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(113)[113]<0> keys = {71} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(111)[111]<0> keys = {6f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(109)[109]<0> keys = {6d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(110)[110]<0> keys = {6e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(108)[108]<0> keys = {6c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(107)[107]<0> keys = {6b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(105)[105]<0> keys = {69} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(104)[104]<0> keys = {68} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(103)[103]<0> keys = {67} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(101)[101]<0> keys = {65} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(106)[106]<0> keys = {6a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(97)[97]<0> keys = {61} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(96)[96]<0> keys = {60} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(98)[98]<0> keys = {62} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(102)[102]<0> keys = {66} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(92)[92]<0> keys = {5c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(100)[100]<0> keys = {64} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(99)[99]<0> keys = {63} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(90)[90]<0> keys = {5a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(91)[91]<0> keys = {5b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(88)[88]<0> keys = {58} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(87)[87]<0> keys = {57} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(94)[94]<0> keys = {5e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(95)[95]<0> keys = {5f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(93)[93]<0> keys = {5d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(86)[86]<0> keys = {56} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(85)[85]<0> keys = {55} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(89)[89]<0> keys = {59} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(82)[82]<0> keys = {52} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(83)[83]<0> keys = {53} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(81)[81]<0> keys = {51} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(79)[79]<0> keys = {4f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(78)[78]<0> keys = {4e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(77)[77]<0> keys = {4d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(84)[84]<0> keys = {54} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(76)[76]<0> keys = {4c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(75)[75]<0> keys = {4b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(80)[80]<0> keys = {50} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(74)[74]<0> keys = {4a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(73)[73]<0> keys = {49} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(72)[72]<0> keys = {48} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(71)[71]<0> keys = {47} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(69)[69]<0> keys = {45} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(198)[198]<0> keys = {c6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(197)[197]<0> keys = {c5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(195)[195]<0> keys = {c3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(194)[194]<0> keys = {c2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(192)[192]<0> keys = {c0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(191)[191]<0> keys = {bf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(190)[190]<0> keys = {be} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(70)[70]<0> keys = {46} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(193)[193]<0> keys = {c1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(187)[187]<0> keys = {bb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(186)[186]<0> keys = {ba} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(185)[185]<0> keys = {b9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(189)[189]<0> keys = {bd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(184)[184]<0> keys = {b8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(188)[188]<0> keys = {bc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(181)[181]<0> keys = {b5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(180)[180]<0> keys = {b4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(196)[196]<0> keys = {c4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(183)[183]<0> keys = {b7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(178)[178]<0> keys = {b2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(175)[175]<0> keys = {af} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(174)[174]<0> keys = {ae} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(179)[179]<0> keys = {b3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(173)[173]<0> keys = {ad} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(172)[172]<0> keys = {ac} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(176)[176]<0> keys = {b0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(171)[171]<0> keys = {ab} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(177)[177]<0> keys = {b1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(170)[170]<0> keys = {aa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(169)[169]<0> keys = {a9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(167)[167]<0> keys = {a7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(164)[164]<0> keys = {a4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(163)[163]<0> keys = {a3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(168)[168]<0> keys = {a8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(162)[162]<0> keys = {a2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(182)[182]<0> keys = {b6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(166)[166]<0> keys = {a6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(161)[161]<0> keys = {a1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(160)[160]<0> keys = {a0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(165)[165]<0> keys = {a5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(159)[159]<0> keys = {9f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(158)[158]<0> keys = {9e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(154)[154]<0> keys = {9a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(153)[153]<0> keys = {99} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(157)[157]<0> keys = {9d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(152)[152]<0> keys = {98} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(155)[155]<0> keys = {9b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(156)[156]<0> keys = {9c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(149)[149]<0> keys = {95} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(146)[146]<0> keys = {92} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(145)[145]<0> keys = {91} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(151)[151]<0> keys = {97} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(150)[150]<0> keys = {96} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(148)[148]<0> keys = {94} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(143)[143]<0> keys = {8f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(142)[142]<0> keys = {8e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(147)[147]<0> keys = {93} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(141)[141]<0> keys = {8d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(140)[140]<0> keys = {8c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(139)[139]<0> keys = {8b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(138)[138]<0> keys = {8a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(137)[137]<0> keys = {89} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(136)[136]<0> keys = {88} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(135)[135]<0> keys = {87} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(134)[134]<0> keys = {86} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(144)[144]<0> keys = {90} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(263)[263]<0> keys = {107} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(262)[262]<0> keys = {106} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(1)[1]<0> keys = {1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(259)[259]<0> keys = {103} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(260)[260]<0> keys = {104} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(257)[257]<0> keys = {101} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(258)[258]<0> keys = {102} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(254)[254]<0> keys = {fe} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(253)[253]<0> keys = {fd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(261)[261]<0> keys = {105} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(250)[250]<0> keys = {fa} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(255)[255]<0> keys = {ff} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(256)[256]<0> keys = {100} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(268)[268]<0> keys = {10c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(252)[252]<0> keys = {fc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(248)[248]<0> keys = {f8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(247)[247]<0> keys = {f7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(246)[246]<0> keys = {f6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(251)[251]<0> keys = {fb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(245)[245]<0> keys = {f5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(249)[249]<0> keys = {f9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(244)[244]<0> keys = {f4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(243)[243]<0> keys = {f3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(242)[242]<0> keys = {f2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(267)[267]<0> keys = {10b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(240)[240]<0> keys = {f0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(266)[266]<0> keys = {10a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(238)[238]<0> keys = {ee} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(237)[237]<0> keys = {ed} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(241)[241]<0> keys = {f1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(235)[235]<0> keys = {eb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(264)[264]<0> keys = {108} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(239)[239]<0> keys = {ef} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(233)[233]<0> keys = {e9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(232)[232]<0> keys = {e8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(236)[236]<0> keys = {ec} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(234)[234]<0> keys = {ea} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(231)[231]<0> keys = {e7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(230)[230]<0> keys = {e6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(228)[228]<0> keys = {e4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(229)[229]<0> keys = {e5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(226)[226]<0> keys = {e2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(227)[227]<0> keys = {e3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(273)[273]<0> keys = {111} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(224)[224]<0> keys = {e0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(221)[221]<0> keys = {dd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(225)[225]<0> keys = {e1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(222)[222]<0> keys = {de} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(220)[220]<0> keys = {dc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(218)[218]<0> keys = {da} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(216)[216]<0> keys = {d8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(217)[217]<0> keys = {d9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(282)[282]<0> keys = {11a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(213)[213]<0> keys = {d5} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(212)[212]<0> keys = {d4} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(211)[211]<0> keys = {d3} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(281)[281]<0> keys = {119} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(215)[215]<0> keys = {d7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(214)[214]<0> keys = {d6} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(208)[208]<0> keys = {d0} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(207)[207]<0> keys = {cf} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(210)[210]<0> keys = {d2} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(219)[219]<0> keys = {db} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(223)[223]<0> keys = {df} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(209)[209]<0> keys = {d1} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(205)[205]<0> keys = {cd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(280)[280]<0> keys = {118} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(206)[206]<0> keys = {ce} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(200)[200]<0> keys = {c8} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(204)[204]<0> keys = {cc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(202)[202]<0> keys = {ca} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(203)[203]<0> keys = {cb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(201)[201]<0> keys = {c9} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(199)[199]<0> keys = {c7} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(299)[299]<0> keys = {12b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(298)[298]<0> keys = {12a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(297)[297]<0> keys = {129} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(296)[296]<0> keys = {128} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(295)[295]<0> keys = {127} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(294)[294]<0> keys = {126} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(293)[293]<0> keys = {125} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(292)[292]<0> keys = {124} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(291)[291]<0> keys = {123} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(290)[290]<0> keys = {122} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(286)[286]<0> keys = {11e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(289)[289]<0> keys = {121} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(284)[284]<0> keys = {11c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(283)[283]<0> keys = {11b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(285)[285]<0> keys = {11d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(288)[288]<0> keys = {120} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(287)[287]<0> keys = {11f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(331)[331]<0> keys = {14b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(330)[330]<0> keys = {14a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(332)[332]<0> keys = {14c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(328)[328]<0> keys = {148} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(327)[327]<0> keys = {147} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(325)[325]<0> keys = {145} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(329)[329]<0> keys = {149} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(324)[324]<0> keys = {144} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(326)[326]<0> keys = {146} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(322)[322]<0> keys = {142} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(321)[321]<0> keys = {141} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(323)[323]<0> keys = {143} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(319)[319]<0> keys = {13f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(318)[318]<0> keys = {13e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(320)[320]<0> keys = {140} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(316)[316]<0> keys = {13c} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(315)[315]<0> keys = {13b} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(317)[317]<0> keys = {13d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(272)[272]<0> keys = {110} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(314)[314]<0> keys = {13a} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(271)[271]<0> keys = {10f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(270)[270]<0> keys = {10e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(269)[269]<0> keys = {10d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(462)[462]<0> keys = {1ce} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(461)[461]<0> keys = {1cd} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(460)[460]<0> keys = {1cc} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(459)[459]<0> keys = {1cb} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(265)[265]<0> keys = {109} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(527)[527]<0> keys = {20f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(526)[526]<0> keys = {20e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(525)[525]<0> keys = {20d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(313)[313]<0> keys = {139} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(312)[312]<0> keys = {138} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(311)[311]<0> keys = {137} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(309)[309]<0> keys = {135} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(310)[310]<0> keys = {136} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(307)[307]<0> keys = {133} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(306)[306]<0> keys = {132} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(308)[308]<0> keys = {134} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(303)[303]<0> keys = {12f} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(304)[304]<0> keys = {130} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(302)[302]<0> keys = {12e} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(301)[301]<0> keys = {12d} {tp: 1} cannot run on this device, falling back to another incarnation
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(305)[305]<0> keys = {131} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 112: runtime/cuda/gpu_decline:gpu:ltq
+20/40 Test #112: runtime/cuda/gpu_decline:gpu:ltq ...............   Passed    0.48 sec
+      Start 113: runtime/cuda/gpu_decline:gpu:pbq
+21/40 Test #113: runtime/cuda/gpu_decline:gpu:pbq ...............   Passed    0.43 sec
+      Start 114: runtime/cuda/gpu_decline:gpu:rnd
+22/40 Test #114: runtime/cuda/gpu_decline:gpu:rnd ...............***Timeout  60.21 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(0)[0]<1804289383> keys = {0} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 115: runtime/cuda/gpu_decline:gpu:spq
+23/40 Test #115: runtime/cuda/gpu_decline:gpu:spq ...............***Timeout  60.18 sec
+[1;37;43mW@00000[0m GPU[1:cuda(0)]: DECLINE(2)[2]<0> keys = {2} {tp: 1} cannot run on this device, falling back to another incarnation
+
+      Start 147: runtime/cuda/host_read_writeback:gpu
+24/40 Test #147: runtime/cuda/host_read_writeback:gpu ...........***Exception: SegFault  0.54 sec
+[1797433216.684661] [methane:2967273:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:2967273:1:2967283] Caught signal 11 (Segmentation fault: invalid permissions for mapped object at address 0x7f5ec8000000)
+==== backtrace (tid:2967283) ====
+ 0  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(ucs_handle_error+0x294) [0x7f5ffc81e7e4]
+ 1  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2f99c) [0x7f5ffc81e99c]
+ 2  /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/ucx-1.15.0-2we5ospmjlmlgent2ugractbwwynnbmd/lib/libucs.so.0(+0x2fc66) [0x7f5ffc81ec66]
+ 3  /lib64/libc.so.6(+0x3fb30) [0x7f5ffce38b30]
+ 4  /home/qcao3/pr_easy_fixes/build-brel/tests/runtime/cuda/host_read_writeback() [0x403db0]
+ 5  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_execute+0x244) [0x7f600332cd14]
+ 6  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_task_progress+0x1ca) [0x7f600332dc7a]
+ 7  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(__parsec_context_wait+0x235) [0x7f600332e095]
+ 8  /home/qcao3/pr_easy_fixes/build-brel/parsec/libparsec.so.4(+0x42044) [0x7f6003320044]
+ 9  /lib64/libc.so.6(+0x8b529) [0x7f5ffce84529]
+10  /lib64/libc.so.6(+0x110a30) [0x7f5ffcf09a30]
+=================================
+
+      Start 162: runtime/host_inputs
+25/40 Test #162: runtime/host_inputs ............................***Failed    0.23 sec
+USE(0, 4): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 13): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 11): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 9): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 12): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 3): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 14): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 7): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 2): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 15): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 10): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 0): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 8): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 5): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 6): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 1): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+[1797433217.221493] [methane:2967317:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+TEST FAILED: 16 errors
+
+      Start 163: runtime/host_inputs:gpu
+26/40 Test #163: runtime/host_inputs:gpu ........................***Failed    0.42 sec
+USE(0, 4): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 4): the input G is the copy of device 1, not of the host
+CHECK(0, 4): byte 0 is 0x04, expected 0x5e
+USE(0, 0): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 0): the input G is the copy of device 1, not of the host
+CHECK(0, 0): byte 0 is 0x00, expected 0x5a
+USE(0, 2): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 2): the input G is the copy of device 1, not of the host
+CHECK(0, 2): byte 0 is 0x02, expected 0x5c
+USE(0, 3): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 3): the input G is the copy of device 1, not of the host
+CHECK(0, 3): byte 0 is 0x03, expected 0x5d
+USE(0, 7): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 9): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 9): the input G is the copy of device 1, not of the host
+USE(0, 7): the input G is the copy of device 1, not of the host
+CHECK(0, 9): byte 0 is 0x09, expected 0x63
+USE(0, 8): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 8): the input G is the copy of device 1, not of the host
+CHECK(0, 7): byte 0 is 0x07, expected 0x61
+CHECK(0, 8): byte 0 is 0x08, expected 0x62
+USE(0, 6): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 6): the input G is the copy of device 1, not of the host
+USE(0, 1): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+CHECK(0, 6): byte 0 is 0x06, expected 0x60
+USE(0, 1): the input G is the copy of device 1, not of the host
+USE(0, 5): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 5): the input G is the copy of device 1, not of the host
+CHECK(0, 5): byte 0 is 0x05, expected 0x5f
+CHECK(0, 1): byte 0 is 0x01, expected 0x5b
+USE(0, 15): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 15): the input G is the copy of device 1, not of the host
+USE(0, 14): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 14): the input G is the copy of device 1, not of the host
+CHECK(0, 15): byte 0 is 0x0f, expected 0x69
+CHECK(0, 14): byte 0 is 0x0e, expected 0x68
+USE(0, 11): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 11): the input G is the copy of device 1, not of the host
+USE(0, 10): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+USE(0, 13): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+CHECK(0, 11): byte 0 is 0x0b, expected 0x65
+USE(0, 13): the input G is the copy of device 1, not of the host
+USE(0, 12): counted as the reader of the flows 0x3, its inputs are the flows 0x6
+CHECK(0, 13): byte 0 is 0x0d, expected 0x67
+USE(0, 10): the input G is the copy of device 1, not of the host
+USE(0, 12): the input G is the copy of device 1, not of the host
+CHECK(0, 10): byte 0 is 0x0a, expected 0x64
+CHECK(0, 12): byte 0 is 0x0c, expected 0x66
+[1797433217.446255] [methane:2967401:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+TEST FAILED: 48 errors
+
+      Start 292: dsl/ptg/ptgpp/device_property
+Could not find executable dsl/ptg/ptgpp/device_property
+Looked in the following places:
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Development/device_property
+dsl/ptg/ptgpp/Development/device_property
+Unable to find executable: dsl/ptg/ptgpp/device_property
+27/40 Test #292: dsl/ptg/ptgpp/device_property ..................***Not Run   0.00 sec
+      Start 293: dsl/ptg/ptgpp/device_property:mp
+28/40 Test #293: dsl/ptg/ptgpp/device_property:mp ...............***Failed    0.14 sec
+--------------------------------------------------------------------------
+prterun was unable to launch the specified application as it lacked
+permissions to execute an executable:
+
+Executable: dsl/ptg/ptgpp/device_property Node: methane
+
+while attempting to start process rank 0.
+--------------------------------------------------------------------------
+
+      Start 294: dsl/ptg/ptgpp/device_property:gpu
+Could not find executable dsl/ptg/ptgpp/device_property
+Looked in the following places:
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Release/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/Debug/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/MinSizeRel/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/RelWithDebInfo/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Deployment/device_property
+dsl/ptg/ptgpp/Development/device_property
+dsl/ptg/ptgpp/Development/device_property
+Unable to find executable: dsl/ptg/ptgpp/device_property
+29/40 Test #294: dsl/ptg/ptgpp/device_property:gpu ..............***Not Run   0.00 sec
+      Start 298: dsl/ptg/ptgpp/named_ranges
+Could not find executable dsl/ptg/ptgpp/named_ranges
+Looked in the following places:
+dsl/ptg/ptgpp/named_ranges
+dsl/ptg/ptgpp/named_ranges
+dsl/ptg/ptgpp/Release/named_ranges
+dsl/ptg/ptgpp/Release/named_ranges
+dsl/ptg/ptgpp/Debug/named_ranges
+dsl/ptg/ptgpp/Debug/named_ranges
+dsl/ptg/ptgpp/MinSizeRel/named_ranges
+dsl/ptg/ptgpp/MinSizeRel/named_ranges
+dsl/ptg/ptgpp/RelWithDebInfo/named_ranges
+dsl/ptg/ptgpp/RelWithDebInfo/named_ranges
+dsl/ptg/ptgpp/Deployment/named_ranges
+dsl/ptg/ptgpp/Deployment/named_ranges
+dsl/ptg/ptgpp/Development/named_ranges
+dsl/ptg/ptgpp/Development/named_ranges
+Unable to find executable: dsl/ptg/ptgpp/named_ranges
+30/40 Test #298: dsl/ptg/ptgpp/named_ranges .....................***Not Run   0.00 sec
+      Start 303: dsl/ptg/ptgpp/named_ranges:mp
+31/40 Test #303: dsl/ptg/ptgpp/named_ranges:mp ..................***Failed    0.14 sec
+--------------------------------------------------------------------------
+prterun was unable to launch the specified application as it lacked
+permissions to execute an executable:
+
+Executable: dsl/ptg/ptgpp/named_ranges Node: methane
+
+while attempting to start process rank 0.
+--------------------------------------------------------------------------
+
+      Start 327: dsl/ptg/ctl_into_write_only
+32/40 Test #327: dsl/ptg/ctl_into_write_only ....................   Passed    0.22 sec
+      Start 328: dsl/ptg/ctl_into_write_only:mp
+33/40 Test #328: dsl/ptg/ctl_into_write_only:mp .................***Failed    0.25 sec
+[1797433218.383276] [methane:2967522:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[1797433218.383652] [methane:2967524:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+[methane:00000] *** An error occurred in MPI_Isend
+[methane:00000] *** reported by process [1427439617,0]
+[methane:00000] *** on communicator MPI COMM 6 DUP FROM 3
+[methane:00000] *** MPI_ERR_TYPE: invalid datatype
+[methane:00000] *** MPI_ERRORS_ARE_FATAL (processes in this communicator will now abort,
+[methane:00000] ***    and MPI will try to terminate your MPI job as well)
+--------------------------------------------------------------------------
+prterun has exited due to process rank 0 with PID 0 on node methane calling
+"abort". This may have caused other processes in the application to be
+terminated by signals sent by prterun (as reported here).
+--------------------------------------------------------------------------
+
+
+      Start 423: dsl/dtd/war_last_reader
+34/40 Test #423: dsl/dtd/war_last_reader ........................***Failed    1.74 sec
+FAILED: 72 of 204800 readers saw the value of the writer inserted after them
+FAILED: 76 of 204800 writers started before the reader inserted before them had finished
+DTD last reader: 2 checks FAILED
+[1797433218.628174] [methane:2967543:0]     ucp_context.c:1177 UCX  WARN  network device 'mlx5_0:1' is not available, please use one or more of: 'docker0'(tcp), 'eno1'(tcp), 'eno2'(tcp), 'lo'(tcp)
+
+      Start 460: dsl/dtd/cuda_batch_status:gpu
+35/40 Test #460: dsl/dtd/cuda_batch_status:gpu ..................   Passed    0.54 sec
+      Start 462: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+36/40 Test #462: dsl/dtd/cuda_batch_status:1stream:delay0:gpu ...   Passed    0.46 sec
+      Start 463: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+37/40 Test #463: dsl/dtd/cuda_batch_status:1stream:delay1:gpu ...   Passed    0.42 sec
+      Start 476: dsl/dtd/war_remote_reader:mp:2
+38/40 Test #476: dsl/dtd/war_remote_reader:mp:2 .................***Skipped   0.63 sec
+      Start 477: dsl/dtd/war_remote_reader:mp:4
+39/40 Test #477: dsl/dtd/war_remote_reader:mp:4 .................***Skipped   0.67 sec
+      Start 478: dsl/dtd/war_remote_reader:mp:2:gpu
+40/40 Test #478: dsl/dtd/war_remote_reader:mp:2:gpu .............***Skipped   1.24 sec
+
+55% tests passed, 18 tests failed out of 40
+
+Total Test time (real) = 375.89 sec
+
+The following tests did not run:
+	476 - dsl/dtd/war_remote_reader:mp:2 (Skipped)
+	477 - dsl/dtd/war_remote_reader:mp:4 (Skipped)
+	478 - dsl/dtd/war_remote_reader:mp:2:gpu (Skipped)
+
+The following tests FAILED:
+	105 - runtime/cuda/gpu_decline:gpu:ap (Timeout)
+	106 - runtime/cuda/gpu_decline:gpu:gd (SEGFAULT)
+	107 - runtime/cuda/gpu_decline:gpu:ip (Timeout)
+	108 - runtime/cuda/gpu_decline:gpu:lfq (SEGFAULT)
+	110 - runtime/cuda/gpu_decline:gpu:ll (Timeout)
+	111 - runtime/cuda/gpu_decline:gpu:llp (Timeout)
+	114 - runtime/cuda/gpu_decline:gpu:rnd (Timeout)
+	115 - runtime/cuda/gpu_decline:gpu:spq (Timeout)
+	147 - runtime/cuda/host_read_writeback:gpu (SEGFAULT)
+	162 - runtime/host_inputs (Failed)
+	163 - runtime/host_inputs:gpu (Failed)
+	292 - dsl/ptg/ptgpp/device_property (Not Run)
+	293 - dsl/ptg/ptgpp/device_property:mp (Failed)
+	294 - dsl/ptg/ptgpp/device_property:gpu (Not Run)
+	298 - dsl/ptg/ptgpp/named_ranges (Not Run)
+	303 - dsl/ptg/ptgpp/named_ranges:mp (Failed)
+	328 - dsl/ptg/ctl_into_write_only:mp (Failed)
+	423 - dsl/dtd/war_last_reader (Failed)
+Errors while running CTest

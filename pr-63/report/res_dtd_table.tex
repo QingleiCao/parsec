@@ -1,0 +1,9 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{DTD reader-count tests run directly, outside ctest. \texttt{war\_remote\_reader} was launched with \texttt{mpiexec --bind-to none --oversubscribe}, the launcher of the upstream CI; under ctest\textquotesingle s plain \texttt{mpiexec -n N}, each rank is bound to one core and the test reports itself skipped because it needs three threads per rank. \texttt{war\_last\_reader} ran with 4 threads. Exit code 0 = pass, 124 = killed by the 120\,s limit. Outcomes are counts over the runs.}\label{tab:dtd}
+\begin{tabular}{@{}llllll@{}}\toprule
+Test & Configuration & before Rel & after Rel & before Dbg & after Dbg \\\midrule
+\texttt{war\_remote\_reader} & 2 ranks & 10/10 rc 1 & 10/10 pass & 10/10 rc 1 & 10/10 pass \\
+\texttt{war\_remote\_reader} & 4 ranks & 10/10 rc 1 & 10/10 pass & 10/10 rc 1 & 10/10 pass \\
+\texttt{war\_remote\_reader} & 2 ranks, first writers on GPU & 9/10 pass, 1/10 timeout & 10/10 pass & 9/10 pass, 1/10 signal 6 & 10/10 pass \\
+\texttt{war\_last\_reader} & 1 process, 4 threads & 20/20 rc 1 & 20/20 pass & 20/20 rc 1 & 20/20 pass \\
+\bottomrule\end{tabular}\end{table}

@@ -1,0 +1,23 @@
+
+\subsection{Method}
+\texttt{tests/runtime/scheduling/schedmicro} builds a taskpool of 64 levels of 4096 empty tasks, each level depending on the previous one. It reports the time per level over 3 tries. The cost per task is the mean time of the 64-level, 4096-task row divided by $64\times4096$. Each configuration was run in 5 separate processes per build. The two builds ran one after the other within each repetition, so slow drift of the node's load affects both equally. The node is a shared login node; the 1-minute load average was 4.7 at the start of the experiments and 2.6 at the end. The 36-thread runs use every physical core, so other users' processes can delay them. This is the main source of the spread in Table~\ref{tab:sched}.
+
+\input{res_sched_table.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\linewidth]{fig/schedmicro.pdf}
+\caption{Time per empty task in \texttt{schedmicro} (64$\times$4096 tasks, \texttt{lfq}), log--log. Filled markers: \texttt{runtime\_keep\_highest\_priority\_task=0}, median of 5 processes, bars from minimum to maximum. Open markers at 36 threads: the default option 1, every one of 20 runs per build (5 from the main sweep and 15 extra), drawn side by side. On master (orange) the cost with option 0 grows with the thread count; with this pull request (blue) it falls. With option 1 the two builds are indistinguishable.}\label{fig:sched}
+\end{figure}
+
+\subsection{Results}
+\paragraph{Option 0 (\fpr{7}).} At one thread there is one stream, which is stream~0, so the change cannot apply: 349\,ns before and 346\,ns after. From 4 threads on, master's cost grows with the thread count: 621, 1363 and 3105\,ns at 4, 18 and 36 threads. With the branch it falls: 215, 157 and 100\,ns. At 36 threads that is 31$\times$ faster with \texttt{lfq} and 21$\times$ with \texttt{ltq} (2505 to 122\,ns). On master, every stream pushes its released tasks into the queue of stream~0 and takes its next task from there. Each task therefore costs every stream a scan of a shared bounded buffer that all 36 threads contend for, and the cost grows with the number of contending threads. With the branch, each stream pushes into its own queue and pops from it first, as with option 1. After the fix, option 0 at 36 threads (100\,ns) is close to option 1 (about 76\,ns, below). The remaining difference is probably the task that option 1 keeps outside the scheduler; this was not measured.
+
+\paragraph{Option 1, the default.} The code path of the default option is not changed when the distance is 0, which is the case in \texttt{schedmicro}. The 5-run medians in Table~\ref{tab:sched} nevertheless differ: 79\,ns before and 137\,ns after. The individual runs show why. Both builds produce two modes, one near 75\,ns and one near 138\,ns. Two of the 5 runs on master fell in the slow mode, and three of the 5 with the branch. Because the median of 5 can land in either mode, 15 more alternating runs were made for this cell:
+\begin{itemize}
+\item medians: \XMedBef\,ns before, \XMedAft\,ns after;
+\item runs in the slow mode: \XHiBef{} of \XNBef{} before, \XHiAft{} of \XNAft{} after.
+\end{itemize}
+Over all \ANBef{} runs per build, the medians are \AMedBef\,ns before and \AMedAft\,ns after. The fast-mode medians are \LoMedBef{} and \LoMedAft\,ns, and the slow-mode medians are \HiMedBef{} and \HiMedAft\,ns. There is no measurable difference with the default option. The cause of the bimodality, which master shows as well, was not investigated.
+
+\paragraph{Other changes.} \fpr{30} adds one atomic increment and one decrement on the tile per successor walk that reaches a remote reader, and \fpr{28} moves an existing increment earlier. Their cost was not measured separately. It is one pair of atomics per remote reader per flow, against a message that is sent anyway. The full suite's DTD tests ran within their usual times (Table~\ref{tab:full}, no timeouts), but they are not a benchmark. \fpr{47} adds two stores per rescheduled task, on a path taken only when a GPU body declines. \fpr{59} replaces an index with a load of \texttt{flow\_index}. The compiler and build changes are not on the task path.
