@@ -358,3 +358,37 @@ size_t parsec_matrix_sym_block_cyclic_coord2pos(
     }
     return pos;
 }
+
+int64_t parsec_matrix_sym_block_cyclic_column_local_tiles(const parsec_matrix_sym_block_cyclic_t *dc,
+                                                          uint32_t rank, int n, int first, int last)
+{
+    const int64_t P = dc->grid.rows, Q = dc->grid.cols;
+    int64_t io, gn, lo, hi;
+
+    if( sym_twoDBC_rank_of != dc->super.super.rank_of ) {
+        return -1;
+    }
+    if( (P <= 0) || (Q <= 0) || (dc->super.i < 0) || (dc->super.j < 0) ) {
+        return -1;
+    }
+    if( (first > last) || ((int64_t)rank >= P * Q) ) {
+        return 0;  /* rank_of gives every tile to a rank below P * Q */
+    }
+    /* rank_of offsets (m, n) by (i, j) and gives tile (gm, gn) of the stored
+     * triangle of the whole matrix to process (gm % P, gn % Q), and the
+     * tiles of the other triangle to no process */
+    io = dc->super.i / dc->super.mb;
+    gn = (int64_t)n + dc->super.j / dc->super.nb;
+    if( gn % Q != (int64_t)rank % Q ) {
+        return 0;
+    }
+    lo = (int64_t)first + io;
+    hi = (int64_t)last + io;
+    if( (PARSEC_MATRIX_LOWER == dc->uplo) && (lo < gn) ) lo = gn;
+    if( (PARSEC_MATRIX_UPPER == dc->uplo) && (hi > gn) ) hi = gn;
+    if( lo > hi ) {
+        return 0;
+    }
+    return parsec_matrix_cyclic_count_upto(hi, 1, P, (int64_t)rank / Q) -
+           parsec_matrix_cyclic_count_upto(lo - 1, 1, P, (int64_t)rank / Q);
+}

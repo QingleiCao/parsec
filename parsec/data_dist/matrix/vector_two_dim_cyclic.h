@@ -14,6 +14,10 @@ BEGIN_C_DECLS
 /*******************************************************************
  * distributed data vector and basic functionalities
  *******************************************************************/
+/* How the segments of a vector are dealt over a P x Q process grid:
+ * ROW like a row of tiles, over the Q processes of the first process row;
+ * COL like a column of tiles, over the P processes of the first process
+ * column; DIAG like the diagonal tiles of a block-cyclic matrix. */
 typedef enum parsec_vector_two_dim_cyclic_distrib_t {
     PARSEC_VECTOR_DISTRIB_ROW,
     PARSEC_VECTOR_DISTRIB_COL,

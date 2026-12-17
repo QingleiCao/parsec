@@ -72,7 +72,6 @@ static parsec_data_t* data_of(parsec_data_collection_t *desc, ...)
     return (void*)(dat->data);
 }
 
-#if defined(PARSEC_PROF_TRACE)
 static parsec_data_key_t data_key(parsec_data_collection_t *desc, ...)
 {
     int k;
@@ -87,7 +86,6 @@ static parsec_data_key_t data_key(parsec_data_collection_t *desc, ...)
 
     return (uint32_t)k;
 }
-#endif
 
 parsec_data_collection_t *create_and_distribute_data(int rank, int world, int size, int seg)
 {
@@ -105,9 +103,9 @@ parsec_data_collection_t *create_and_distribute_data(int rank, int world, int si
       if( -1 == len )
 	d->key_dim = NULL;
       d->key_base = strdup("A");
-      d->data_key = data_key;
     }
 #endif
+    d->data_key = data_key;  /* generated affinity code calls it in every build */
     parsec_type_create_contiguous(size, parsec_datatype_uint32_t, &d->default_dtt);
 
     m->size = size;

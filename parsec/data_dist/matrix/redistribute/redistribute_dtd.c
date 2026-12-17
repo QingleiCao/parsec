@@ -327,8 +327,8 @@ insert_task_reshuffle(parsec_execution_stream_t *es, parsec_task_t *this_task)
  * @param [in] disi_T: row displacement in dcT
  * @param [in] disj_T: column displacement in dcT
  */
-static int
-parsec_redistribute_New_dtd(parsec_context_t *parsec,
+int
+parsec_redistribute_dtd_New(parsec_context_t *parsec,
                             parsec_tiled_matrix_t *dcY,
                             parsec_tiled_matrix_t *dcT,
                             int size_row, int size_col,
@@ -463,7 +463,7 @@ int parsec_redistribute_dtd(parsec_context_t *parsec,
     parsec_context_start(parsec);
 
     /* New function, only deal with taskpool, not parsec context */
-    int rc = parsec_redistribute_New_dtd(parsec, dcY, dcT, size_row, size_col,
+    int rc = parsec_redistribute_dtd_New(parsec, dcY, dcT, size_row, size_col,
                                          disi_Y, disj_Y, disi_T, disj_T);
 
     /* Waiting on all handle and turning everything off for this context;

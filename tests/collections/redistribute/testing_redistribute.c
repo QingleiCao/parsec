@@ -875,12 +875,19 @@ int main(int argc, char *argv[])
                 goto cleanup_all;
             }
 
-            /* Redistribute back from dcT to dcY */
-            rc = parsec_redistribute_dtd(parsec, dcT.view,
-                                         dcY.view,
-                                         size_row, size_col,
-                                         dcT.view_disi, dcT.view_disj,
-                                         dcY.view_disi, dcY.view_disj);
+            /* Redistribute back from dcT to dcY, this time with
+             * parsec_redistribute_dtd_New in a context started here */
+            rc = parsec_context_start(parsec);
+            if( PARSEC_SUCCESS == rc ) {
+                int wait_rc;
+                rc = parsec_redistribute_dtd_New(parsec, dcT.view,
+                                                 dcY.view,
+                                                 size_row, size_col,
+                                                 dcT.view_disi, dcT.view_disj,
+                                                 dcY.view_disi, dcY.view_disj);
+                wait_rc = parsec_context_wait(parsec);
+                if( PARSEC_SUCCESS == rc ) rc = wait_rc;
+            }
             if( PARSEC_SUCCESS != rc ) {
                 if( 0 == rank )
                     fprintf(stderr, "ERROR: DTD redistribution of dcT back to dcY failed (%d)\n", rc);
