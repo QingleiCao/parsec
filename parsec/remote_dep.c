@@ -647,7 +647,7 @@ int parsec_remote_dep_activate(parsec_execution_stream_t* es,
     }
 #if defined(PARSEC_DEBUG_PARANOID)
     /* make valgrind happy */
-    memset(&remote_deps->msg.locals[i], 0, (MAX_LOCAL_COUNT - i) * sizeof(int));
+    memset(&remote_deps->msg.locals[i], 0, (MAX_LOCAL_COUNT - i) * sizeof(parsec_assignment_t));
 #endif
     if( PARSEC_TASKPOOL_TYPE_DTD == task->taskpool->taskpool_type ) {
         /* A DTD task class has one local, the task id: the slots after it carry
@@ -826,13 +826,13 @@ void remote_deps_allocation_init(int np, int max_output_deps)
     if( 0 == parsec_remote_dep_inited ) {
         /* compute the maximum size of the dependencies array */
         int rankbits_size = sizeof(uint32_t) * remote_dep_rank_bits_length_for(np);
-        parsec_remote_deps_t fake_rdep;
 
         parsec_remote_dep_context.max_dep_count = max_output_deps;
         parsec_remote_dep_context.max_nodes_number = np;
         parsec_remote_dep_context.elem_size =
             /* sizeof(parsec_remote_deps_t+outputs+padding) */
-            ((intptr_t)&fake_rdep.output[parsec_remote_dep_context.max_dep_count])-(intptr_t)&fake_rdep +
+            offsetof(parsec_remote_deps_t, output) +
+            parsec_remote_dep_context.max_dep_count * sizeof(struct remote_dep_output_param_s) +
             /* One rankbits fw array per output param */
             parsec_remote_dep_context.max_dep_count * rankbits_size +
             /* One extra rankbit to track the delivery of Activates */
