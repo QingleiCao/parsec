@@ -181,10 +181,11 @@ int __parsec_execute( parsec_execution_stream_t* es,
     int waiting_for_writeback = 0;
     for( int i = 0; i < task->task_class->nb_flows; i++ ) {
         if( NULL == task->task_class->in[i] ) continue;
-        if( NULL == task->data[i].data_in ) continue;
+        const int f = task->task_class->in[i]->flow_index;  /* data[] is indexed by flow, see below */
+        if( NULL == task->data[f].data_in ) continue;
         if( PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) )  continue;
-        if( parsec_device_copy_needs_writeback(task->selected_device, task->data[i].data_in) ) {
-            int rc_writeback = parsec_device_request_writeback(es, task->data[i].data_in, task, i);
+        if( parsec_device_copy_needs_writeback(task->selected_device, task->data[f].data_in) ) {
+            int rc_writeback = parsec_device_request_writeback(es, task->data[f].data_in, task, f);
             /* A value that cannot be brought back is reported below, where the
              * flow it belongs to is known. */
             if( PARSEC_ERR_NOT_SUPPORTED == rc_writeback ) continue;
@@ -207,11 +208,15 @@ int __parsec_execute( parsec_execution_stream_t* es,
         for( int i = 0; i < task->task_class->nb_flows; i++ ) {
             /* Ignore output-only flows */
             if( NULL == task->task_class->in[i] ) continue;
+            /* in[] lists the flows that have an input one after the other,
+             * while the data of a task are indexed by flow: a task class with
+             * an output-only flow has them at different positions. */
+            const int f = task->task_class->in[i]->flow_index;
             /* Make sure data_in is not NULL */
-            if( NULL == task->data[i].data_in ) continue;
+            if( NULL == task->data[f].data_in ) continue;
             if( PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) )  continue;  /* control flow */
 
-            parsec_data_copy_t* copy = task->data[i].data_in;
+            parsec_data_copy_t* copy = task->data[f].data_in;
             if(parsec_mca_device_is_gpu(copy->device_index)) {
                 /* A copy whose device reclaimed its memory has nothing to read
                  * from, and the mirror it was emptied into is the only place its
@@ -232,8 +237,8 @@ int __parsec_execute( parsec_execution_stream_t* es,
                 }
                 assert(PARSEC_DATA_COHERENCY_INVALID != copy->original->device_copies[0]->coherency_state);
                 assert(copy->version == copy->original->device_copies[0]->version);
-                task->data[i].data_in = copy->original->device_copies[0];
-                PARSEC_DATA_COPY_RETAIN(task->data[i].data_in);
+                task->data[f].data_in = copy->original->device_copies[0];
+                PARSEC_DATA_COPY_RETAIN(task->data[f].data_in);
                 PARSEC_DATA_COPY_RELEASE(copy);
             }
 #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || \
@@ -252,9 +257,9 @@ int __parsec_execute( parsec_execution_stream_t* es,
              * does not count itself, the communication engine and the
              * forwarders, are pinned on their own paths.
              */
-            assert(i < MAX_PARAM_COUNT);
-            if( parsec_device_data_copy_pin_reader(task->data[i].data_in) ) {
-                task->pinned_input_mask |= (1U << i);
+            assert(f < MAX_PARAM_COUNT);
+            if( parsec_device_data_copy_pin_reader(task->data[f].data_in) ) {
+                task->pinned_input_mask |= (1U << f);
             }
 #endif  /* accelerator support */
         }
@@ -267,11 +272,12 @@ int __parsec_execute( parsec_execution_stream_t* es,
                     tmp, task->selected_chore,
                     task->selected_device->device_index, task->selected_device->name);
     for( int i = 0; parsec_debug_verbose > 5 && i < task->task_class->nb_flows; i++ ) {
-        parsec_data_copy_t* copy = task->data[i].data_in;
-        if( NULL == copy ) continue; /* Make sure data_in is not NULL */
         if( NULL == task->task_class->in[i] ) continue; /* Ignore output-only flows */
         if( PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & task->task_class->in[i]->flow_flags) )  continue;  /* control flow */
-        len += snprintf(&tmp2[len], 4096-len, "\n\t  Data[%d] key %llx\ton dev:%d version:%d readers:%d ptr:%p", i, copy->original->key, copy->device_index, copy->version, copy->readers, copy->device_private);
+        const int f = task->task_class->in[i]->flow_index;  /* same as above */
+        parsec_data_copy_t* copy = task->data[f].data_in;
+        if( NULL == copy ) continue; /* Make sure data_in is not NULL */
+        len += snprintf(&tmp2[len], 4096-len, "\n\t  Data[%d] key %llx\ton dev:%d version:%d readers:%d ptr:%p", f, copy->original->key, copy->device_index, copy->version, copy->readers, copy->device_private);
     }
     PARSEC_DEBUG_VERBOSE(5, parsec_debug_output, "%s", tmp2);
 #endif
@@ -498,10 +504,13 @@ __parsec_schedule(parsec_execution_stream_t* es,
  * work, such as GPU management, it must flush this private slot to avoid
  * delaying ready work. A path that hands work to an existing manager and
  * returns to normal selection should retain the private task.
- * Everything else gets pushed into the execution stream 0 of the corresponding
- * virtual process.
- * If the provided execution stream is NULL, all tasks are delivered to their
- * respective vp.
+ * Everything else is handed to the scheduler: on the provided execution stream
+ * for the tasks of its own virtual process, if it is a computing stream, and
+ * on the execution stream 0 of every other virtual process. This also holds
+ * when no task is kept (runtime_keep_highest_priority_task is 0, or the
+ * distance is not 0).
+ * If the provided execution stream is NULL, all tasks are delivered to the
+ * execution stream 0 of their respective vp.
  *
  * Beware, as the manipulation of next_task is not protected, an execution
  * stream should never be used concurrently in two call to this function (or
@@ -523,6 +532,20 @@ int __parsec_schedule_vp(parsec_execution_stream_t* submission_es,
             if( NULL == ring ) continue;
 
             target_es = context->virtual_processes[vp]->execution_streams[0];
+            /* A computing stream schedules the tasks of its own VP on itself, as
+             * it does below when it keeps one of them. On the stream 0 instead,
+             * the tasks of every stream of the VP go through the queue of that
+             * one stream. */
+            if( NULL != submission_es && NULL != submission_es->scheduler_object &&
+                vp == submission_es->virtual_process->vp_id ) {
+#if defined(PARSEC_DEBUG_PARANOID)
+                /* As below, only the thread of submission_es may schedule on
+                 * it: a scheduler may count on a single writer for the queue
+                 * of a stream other than 0 (llp does). */
+                assert( (parsec_my_execution_stream() == submission_es) );
+#endif  /* defined(PARSEC_DEBUG_PARANOID) */
+                target_es = submission_es;
+            }
 
             ret = __parsec_schedule(target_es, ring, distance);
             if( 0 != ret )
@@ -601,7 +624,8 @@ int __parsec_schedule_flush_private( parsec_execution_stream_t* es )
  *          then on the next VP and so on).
  *
  * @param [IN] es, the start execution_stream (normal it is the current one).
- * @param [IN] task, the task to be rescheduled.
+ * @param [IN] task, the task to be rescheduled. One task, not a ring: its
+ *             list links are reset.
  *
  * @return parsec scheduling return code
  */
@@ -612,6 +636,15 @@ int __parsec_reschedule(parsec_execution_stream_t* es, parsec_task_t* task)
 
     int vp, start_vp = vp_context->vp_id;
     int start_eu = (es->th_id + 1) % context->virtual_processes[start_vp]->nb_cores;
+
+    /* The task comes from a scheduler, which may have left its list links as
+     * they were in its queue: llp and ll pop it from a LIFO that sets
+     * list_next to NULL, keeps list_prev (which can point to another task,
+     * still queued), and in paranoid builds sets both links to 0xdeadbeef.
+     * The scheduler it goes back to takes a ring and follows those links, so
+     * make the task a ring of its own, as the AGAIN path of
+     * __parsec_task_progress() does. */
+    PARSEC_LIST_ITEM_SINGLETON(task);
 
     vp = start_vp;
     do {

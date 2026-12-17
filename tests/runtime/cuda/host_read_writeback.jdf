@@ -1,0 +1,163 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * A value written on a GPU and read on the host by a task that could have run
+ * on the GPU.
+ *
+ * GPUW writes a tile on the GPU. Its successor has a CUDA body that declines
+ * (evaluate) and a CPU body, so it runs on the host. When GPUW completes, the
+ * runtime asks for no pushout, since the successor could have run on a GPU:
+ * the host gets the value only through the write-back __parsec_execute asks
+ * for before the body of the successor.
+ *
+ * The flows of a PTG task class are numbered with the flows a task writes
+ * first, so the position of an input in in[] is not always its flow index. RDW
+ * has a flow it only writes, X, before its input A; RD has its input only.
+ * Both check, in their CPU body, that they read what GPUW wrote.
+ */
+
+#include "parsec/parsec_config.h"
+#include "parsec.h"
+#include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
+#include "parsec/sys/atomic.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
+#include <cuda_runtime.h>
+#include "parsec/mca/device/cuda/device_cuda.h"
+#endif
+#if defined(PARSEC_HAVE_MPI)
+#include <mpi.h>
+#endif
+
+#define HRW_T  16             /* a tile is HRW_T x HRW_T ints */
+#define HRW_N  (HRW_T * HRW_T)
+#define HRW_B  0x2a           /* the byte the GPU writes */
+
+static int32_t hrw_gpu_ran = 0, hrw_host_read = 0, hrw_errors = 0;
+
+static parsec_hook_return_t hrw_decline(const parsec_task_t *task) { (void)task; return PARSEC_HOOK_RETURN_NEXT; }
+
+static void hrw_check(const char *who, const void *a)
+{
+    const unsigned char *p = (const unsigned char*)a;
+    int bad = 0;
+    for( size_t i = 0; i < HRW_N * sizeof(int); i++ ) bad += (HRW_B != p[i]);
+    parsec_atomic_fetch_inc_int32(&hrw_host_read);
+    if( bad ) {
+        fprintf(stderr, "%s: %d of %zu bytes are not what the GPU wrote (first %#x, expected %#x)\n",
+                who, bad, HRW_N * sizeof(int), p[0], HRW_B);
+        parsec_atomic_fetch_inc_int32(&hrw_errors);
+    }
+}
+%}
+
+descA [type = "parsec_tiled_matrix_t *"]
+
+GPUW(k)
+k = 0 .. 1
+: descA(k, 0)
+RW A <- descA(k, 0)
+     -> (k == 0) ? A RDW(0)
+     -> (k == 1) ? A RD(0)
+BODY [type=CUDA]
+{
+    cudaError_t err = cudaMemsetAsync(A, HRW_B, HRW_N * sizeof(int), parsec_body.stream);
+    PARSEC_CUDA_CHECK_ERROR("cudaMemsetAsync", err, {return PARSEC_HOOK_RETURN_ERROR;});
+    parsec_atomic_fetch_inc_int32(&hrw_gpu_ran);
+}
+END
+
+/* A flow the task only writes, numbered before its input. */
+RDW(k)
+k = 0 .. 0
+: descA(0, 0)
+WRITE X -> X SINK(0)
+READ  A <- A GPUW(0)
+BODY [type=CUDA evaluate=hrw_decline]
+{
+}
+END
+BODY
+{
+    memset(X, 0, HRW_N * sizeof(int));
+    hrw_check("RDW (a write-only flow before its input)", A);
+}
+END
+
+SINK(k)
+k = 0 .. 0
+: descA(0, 0)
+READ X <- X RDW(0)
+BODY
+{
+}
+END
+
+/* The input only. */
+RD(k)
+k = 0 .. 0
+: descA(1, 0)
+READ A <- A GPUW(1)
+BODY [type=CUDA evaluate=hrw_decline]
+{
+}
+END
+BODY
+{
+    hrw_check("RD (its input only)", A);
+}
+END
+
+extern "C" %{
+int main(int argc, char *argv[])
+{
+    parsec_context_t *parsec;
+    parsec_matrix_block_cyclic_t descA;
+    parsec_host_read_writeback_taskpool_t *tp;
+    int rc;
+
+#if defined(PARSEC_HAVE_MPI)
+    { int provided; MPI_Init_thread(NULL, NULL, MPI_THREAD_SERIALIZED, &provided); }
+#endif
+    parsec = parsec_init(-1, &argc, &argv);
+    if( NULL == parsec ) { fprintf(stderr, "parsec_init failed\n"); return 1; }
+
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE, 0,
+                                    HRW_T, HRW_T, 2 * HRW_T, HRW_T, 0, 0, 2 * HRW_T, HRW_T,
+                                    1, 1, 1, 1, 0, 0);
+    descA.mat = parsec_data_allocate(2 * HRW_N * sizeof(int));
+    memset(descA.mat, 0, 2 * HRW_N * sizeof(int));
+    parsec_data_collection_set_key((parsec_data_collection_t*)&descA, "A");
+
+    tp = parsec_host_read_writeback_new((parsec_tiled_matrix_t*)&descA);
+    parsec_matrix_adt_define_square(&tp->arenas_datatypes[PARSEC_host_read_writeback_DEFAULT_ADT_IDX],
+                                    parsec_datatype_int_t, HRW_T);
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+    parsec_matrix_arena_datatype_destruct_free_type(&tp->arenas_datatypes[PARSEC_host_read_writeback_DEFAULT_ADT_IDX]);
+    parsec_taskpool_free((parsec_taskpool_t*)tp);
+
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
+    parsec_fini(&parsec);
+#if defined(PARSEC_HAVE_MPI)
+    MPI_Finalize();
+#endif
+    if( 2 != hrw_gpu_ran || 2 != hrw_host_read ) {
+        fprintf(stderr, "%d GPU bodies and %d host reads ran, 2 of each expected\n", hrw_gpu_ran, hrw_host_read);
+        return 1;
+    }
+    return (0 == hrw_errors) ? 0 : 1;
+}
+%}
