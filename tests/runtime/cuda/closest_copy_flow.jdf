@@ -1,0 +1,281 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * Which flow gets the closest copy, when a flow the task only writes comes
+ * first.
+ *
+ * Once the device of a task is known, __parsec_execute() hands each flow the
+ * task only reads the copy of the same version that the device reaches the
+ * fastest: on a GPU, its own copy rather than the host one. Flows the task
+ * writes keep the copy they were given. In PTG this concerns one flow per
+ * task: the one whose dependency made the task ready. The others are looked
+ * up when the task is prepared, which also sets them as the output of the
+ * flow, and a flow with an output is left alone.
+ *
+ * The flows of a PTG task class are numbered with the flows a task writes
+ * first, and in[] lists only the flows that have an input, so the position of
+ * a flow in in[] is not always its flow index. USE is declared to make the two
+ * differ: X is written and never read (flow 0, not in in[]), B is read and
+ * written (flow 1, in[0]) and A is only read (flow 2, in[1]).
+ *
+ * PROD writes A and B on the host. WARM then reads them on the GPU, which
+ * leaves a copy of each there, of the same version as the host copy. RELAY
+ * runs on the host after WARM and hands one of them on to USE, so that its
+ * dependency is the one that makes USE ready. USE runs on the GPU. The test
+ * runs twice:
+ *   - mode 0, RELAY hands on A: the body of USE checks that A, the flow it
+ *     only reads, was handed the copy of the GPU;
+ *   - mode 1, RELAY hands on B: the body of USE checks that B, the flow it
+ *     writes, still has the host copy it was given.
+ * After each run the host checks what USE wrote to X and B.
+ *
+ * Options, before "--": -n=NT the number of USE tasks (default 8), -v verbose.
+ * The result is the exit code, and without a CUDA device the test reports a
+ * skip.
+ */
+
+#include "parsec/parsec_config.h"
+#include "parsec.h"
+#include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
+#include "parsec/mca/device/device.h"
+#include "parsec/utils/mca_param.h"
+#include "parsec/utils/parsec_environ.h"
+#include "tests/tests_runtime.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <cuda_runtime.h>
+
+#define TILE_NB 32
+#define TILE_BYTES ((size_t)TILE_NB * TILE_NB * sizeof(double))
+
+static int verbose = 0;
+/* USE tasks whose GPU had no copy of A or B to hand out: the test proves nothing */
+static volatile int no_device_copy = 0;
+/* USE tasks whose read-only flow A was not handed the copy of the GPU (mode 0) */
+static volatile int read_not_closest = 0;
+/* USE tasks whose written flow B was not left with the host copy (mode 1) */
+static volatile int write_moved = 0;
+
+%}
+
+descA [type = "parsec_matrix_block_cyclic_t*"]
+NT    [type = int]
+MODE  [type = int]
+
+PROD(k)
+
+k = 0 .. NT-1
+
+: descA(0, k)
+
+RW A <- descA(0, k)
+     -> A WARM(k)
+     -> A RELAY(k)
+     -> (MODE == 1) ? A USE(k)
+RW B <- descA(0, NT + k)
+     -> B WARM(k)
+     -> B RELAY(k)
+     -> (MODE == 0) ? B USE(k)
+
+BODY
+{
+    memset(A, k + 3, TILE_BYTES);
+    memset(B, k + 4, TILE_BYTES);
+}
+END
+
+WARM(k)
+
+k = 0 .. NT-1
+
+: descA(0, k)
+
+READ A <- A PROD(k)
+READ B <- B PROD(k)
+CTL  C -> C RELAY(k)
+
+BODY [type=CUDA]
+{
+    /* Nothing to do: bringing A and B in is the point */
+}
+END
+
+RELAY(k)
+
+k = 0 .. NT-1
+
+: descA(0, k)
+
+READ A <- A PROD(k)
+       -> (MODE == 0) ? A USE(k)
+READ B <- B PROD(k)
+       -> (MODE == 1) ? B USE(k)
+CTL  C <- C WARM(k)
+
+BODY
+{
+    /* Nothing to do: handing on A or B after WARM is the point */
+}
+END
+
+USE(k)
+
+k = 0 .. NT-1
+
+: descA(0, k)
+
+WRITE X -> descA(0, 2 * NT + k)
+RW    B <- (MODE == 1) ? B RELAY(k) : B PROD(k)
+        -> descA(0, NT + k)
+READ  A <- (MODE == 0) ? A RELAY(k) : A PROD(k)
+
+BODY [type=CUDA]
+{
+    const int dev = gpu_device->super.device_index;
+    const parsec_data_copy_t *a = this_task->data._f_A.data_in;
+    const parsec_data_copy_t *b = this_task->data._f_B.data_in;
+
+    if( verbose )
+        printf("mode %d USE(%d) on device %d: X is flow %d, B flow %d (data_in on device %d), A flow %d (data_in on device %d)\n",
+               MODE, k, dev, (int)flow_of_closest_copy_flow_USE_for_X.flow_index,
+               (int)flow_of_closest_copy_flow_USE_for_B.flow_index, (int)b->device_index,
+               (int)flow_of_closest_copy_flow_USE_for_A.flow_index, (int)a->device_index);
+    if( (NULL == a->original->device_copies[dev]) || (NULL == b->original->device_copies[dev]) ) {
+        __atomic_fetch_add(&no_device_copy, 1, __ATOMIC_RELAXED);
+    }
+    if( (0 == MODE) && (a->device_index != dev) ) {
+        __atomic_fetch_add(&read_not_closest, 1, __ATOMIC_RELAXED);
+    }
+    if( (1 == MODE) && (0 != b->device_index) ) {
+        __atomic_fetch_add(&write_moved, 1, __ATOMIC_RELAXED);
+    }
+    cudaError_t status = cudaMemsetAsync(X, k + 1, TILE_BYTES, parsec_body.stream);
+    if( cudaSuccess != status ) return PARSEC_HOOK_RETURN_ERROR;
+    status = cudaMemsetAsync(B, k + 2, TILE_BYTES, parsec_body.stream);
+    if( cudaSuccess != status ) return PARSEC_HOOK_RETURN_ERROR;
+}
+END
+
+extern "C" %{
+
+static int run_mode(parsec_context_t *parsec, parsec_matrix_block_cyclic_t *descA, int nt, int mode)
+{
+    parsec_closest_copy_flow_taskpool_t *taskpool;
+    int rc, errors = 0, wrong_tiles = 0;
+
+    no_device_copy = read_not_closest = write_moved = 0;
+    memset(descA->mat, 0, (size_t)descA->super.nb_local_tiles * TILE_BYTES);
+
+    taskpool = parsec_closest_copy_flow_new(descA, nt, mode);
+    assert(NULL != taskpool);
+    parsec_matrix_adt_define_square(&taskpool->arenas_datatypes[PARSEC_closest_copy_flow_DEFAULT_ADT_IDX],
+                                    parsec_datatype_double_t, TILE_NB);
+
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)taskpool);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+    /* Bring what the GPU holds back to the host before looking at it */
+    parsec_devices_release_memory();
+
+    for( int k = 0; k < nt; k++ ) {
+        const unsigned char *b = (const unsigned char*)descA->mat + (size_t)(nt + k) * TILE_BYTES;
+        const unsigned char *x = (const unsigned char*)descA->mat + (size_t)(2 * nt + k) * TILE_BYTES;
+        for( size_t i = 0; i < TILE_BYTES; i++ ) {
+            if( (b[i] != (unsigned char)(k + 2)) || (x[i] != (unsigned char)(k + 1)) ) {
+                fprintf(stderr, "mode %d, tile %d: byte %zu is 0x%02x in B and 0x%02x in X, expected 0x%02x and 0x%02x\n",
+                        mode, k, i, b[i], x[i], (unsigned char)(k + 2), (unsigned char)(k + 1));
+                wrong_tiles++;
+                break;
+            }
+        }
+    }
+
+    if( 0 != no_device_copy ) {
+        fprintf(stderr, "TEST FAILED (mode %d): in %d of %d USE tasks the GPU had no copy of A or B: the test proves nothing\n",
+                mode, no_device_copy, nt);
+        errors++;
+    }
+    if( 0 != read_not_closest ) {
+        fprintf(stderr, "TEST FAILED (mode %d): in %d of %d USE tasks the read-only flow A was not handed the copy of the GPU\n",
+                mode, read_not_closest, nt);
+        errors++;
+    }
+    if( 0 != write_moved ) {
+        fprintf(stderr, "TEST FAILED (mode %d): in %d of %d USE tasks the written flow B was handed another copy than the host one\n",
+                mode, write_moved, nt);
+        errors++;
+    }
+    if( 0 != wrong_tiles ) {
+        fprintf(stderr, "TEST FAILED (mode %d): %d of %d tiles hold the wrong value on the host\n", mode, wrong_tiles, nt);
+        errors++;
+    }
+
+    parsec_matrix_arena_datatype_destruct_free_type(&taskpool->arenas_datatypes[PARSEC_closest_copy_flow_DEFAULT_ADT_IDX]);
+    parsec_taskpool_free((parsec_taskpool_t*)taskpool);
+    return errors;
+}
+
+int main(int argc, char **argv)
+{
+    parsec_context_t *parsec;
+    parsec_matrix_block_cyclic_t descA;
+    int rank = 0, world = 1, nt = 8, rc, errors = 0, i;
+
+    /* Ours before "--", the rest for PaRSEC */
+    for( i = 1; (i < argc) && (0 != strcmp(argv[i], "--")); i++ ) {
+        if( 0 == strcmp(argv[i], "-v") ) verbose = 1;
+        else if( 0 == strncmp(argv[i], "-n=", 3) ) nt = atoi(argv[i] + 3);
+    }
+    if( i < argc ) {
+        argv[i] = argv[0];
+        argv += i;
+        argc -= i;
+    } else {
+        argc = 1;
+    }
+    parsec_setenv_mca_param("device_cuda_enabled", "1", &environ);
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED,
+                                   &argc, &argv, &parsec, &rank, &world);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+    assert(1 == world);
+
+    if( parsec_context_query(parsec, PARSEC_CONTEXT_QUERY_DEVICES, PARSEC_DEV_CUDA) <= 0 ) {
+        parsec_warning("This test requires at least one CUDA device");
+        rc = parsec_tests_context_fini(&parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+        /* A skip, not a pass (SKIP_RETURN_CODE in tests/CMakeLists.txt) */
+        return -PARSEC_ERR_DEVICE;
+    }
+
+    /* A(k) is tile k, B(k) tile NT+k, X(k) tile 2NT+k */
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE, rank,
+                                    TILE_NB, TILE_NB, TILE_NB, 3 * nt * TILE_NB,
+                                    0, 0, TILE_NB, 3 * nt * TILE_NB,
+                                    1, 1, 1, 1, 0, 0);
+    descA.mat = parsec_data_allocate((size_t)descA.super.nb_local_tiles * TILE_BYTES);
+    assert(NULL != descA.mat);
+    parsec_data_collection_set_key((parsec_data_collection_t*)&descA, "closest-copy-flow");
+
+    errors += run_mode(parsec, &descA, nt, 0);
+    errors += run_mode(parsec, &descA, nt, 1);
+
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return (0 == errors) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+%}
