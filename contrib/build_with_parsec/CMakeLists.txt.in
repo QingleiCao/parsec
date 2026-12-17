@@ -23,8 +23,12 @@ if(NOT TARGET PaRSEC::parsec AND NOT TARGET PaRSEC::parsec_ptgpp)
   message(FATAL_ERROR "User requested PaRSEC with PaRSEC_ROOT=${PaRSEC_ROOT} not found")
 endif()
 if(PARSEC_HAVE_CUDA)
-  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-    set(CMAKE_CUDA_ARCHITECTURES 35-virtual)
+  # The architectures PaRSEC was built for (35-virtual, the former
+  # default, is refused by CUDA 12 and later). PaRSEC has none when it
+  # found the CUDA toolkit but no CUDA compiler: then nvcc chooses, as
+  # CMake stops on an empty list.
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT "@CMAKE_CUDA_ARCHITECTURES@" STREQUAL "")
+    set(CMAKE_CUDA_ARCHITECTURES "@CMAKE_CUDA_ARCHITECTURES@")
   endif()
   enable_language(CUDA)
   message(STATUS "Cuda architectures: ${CMAKE_CUDA_ARCHITECTURES}")

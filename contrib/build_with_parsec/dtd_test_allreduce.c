@@ -13,11 +13,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#if PARSEC_VERSION_MAJOR < 4
-#include "parsec/interfaces/superscalar/insert_function.h"
-#else
 #include "parsec/interfaces/dtd/insert_function.h"
-#endif
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
 #include "parsec/arena.h"
 #include "parsec/data_internal.h"
@@ -33,15 +29,12 @@
 #endif  /* defined(PARSEC_HAVE_MPI) */
 
 static int verbose = 0;
+/* The value every rank ends with: the sum of the values of all the tiles */
+static int expected = 0;
+static int nb_errors = 0;
 
-#if PARSEC_VERSION_MAJOR < 4
-enum regions {
-               TILE_FULL,
-             };
-#else
 /* IDs for the Arena Datatypes */
 static int TILE_FULL;
-#endif
 
 int
 fill_data( parsec_execution_stream_t    *es,
@@ -90,6 +83,11 @@ bcast_recv( parsec_execution_stream_t    *es,
     parsec_dtd_unpack_args(this_task, &data, &second_data);
 
     printf( "My rank: %d, bcast recv data: %d\n", this_task->taskpool->context->my_rank, *data );
+    if( *data != expected ) {
+        fprintf(stderr, "My rank: %d, received %d, expected %d\n",
+                this_task->taskpool->context->my_rank, *data, expected);
+        nb_errors++;
+    }
 
     *second_data = *data;
 
@@ -136,9 +134,8 @@ int main(int argc, char **argv)
             verbose = 1;
             continue;
         }
-        i++;  /* skip this one */
-        continue;
     }
+    expected = nt * (nt - 1) / 2;  /* tile i holds i */
 
     parsec = parsec_init( cores, &pargc, &pargv );
     if( NULL == parsec ) {
@@ -146,13 +143,8 @@ int main(int argc, char **argv)
     }
 
     parsec_taskpool_t *dtd_tp = parsec_dtd_taskpool_new(  );
-#if PARSEC_VERSION_MAJOR < 4
-    parsec_add2arena_rect(&parsec_dtd_arenas_datatypes[TILE_FULL],
-                          parsec_datatype_int32_t, nb, 1, nb);
-#else
     parsec_arena_datatype_t *adt = parsec_matrix_adt_new_rect(parsec_datatype_int32_t, nb, 1, nb);
     parsec_dtd_attach_arena_datatype(parsec, adt, &TILE_FULL);
-#endif
 
     parsec_matrix_block_cyclic_t *m = (parsec_matrix_block_cyclic_t*)malloc(sizeof(parsec_matrix_block_cyclic_t));
     parsec_matrix_block_cyclic_init(m, PARSEC_MATRIX_COMPLEX_DOUBLE, PARSEC_MATRIX_TILE,
@@ -187,15 +179,15 @@ int main(int argc, char **argv)
 // *********************
 
     for( i = 0; i < nt; i ++ ) {
-        parsec_dtd_taskpool_insert_task( dtd_tp, fill_data, 0,  "fill_data",
-                            PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, i), PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
-                            sizeof(int),      &i, PARSEC_VALUE,
-                            PARSEC_DTD_ARG_END );
+        parsec_dtd_insert_task( dtd_tp, fill_data, 0, PARSEC_DEV_CPU, "fill_data",
+                                PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, i), PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
+                                sizeof(int),      &i, PARSEC_VALUE,
+                                PARSEC_DTD_ARG_END );
         if(i != root) {
-            parsec_dtd_taskpool_insert_task( dtd_tp, reduce_accumulate, 0,  "reduce_accumulate",
-                            PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, root), PARSEC_INOUT | TILE_FULL,
-                            PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, i),    PARSEC_INPUT | TILE_FULL | PARSEC_AFFINITY, /* not the best affinity, but it exercises more PaRSEC subsystems that way */
-                            PARSEC_DTD_ARG_END );
+            parsec_dtd_insert_task( dtd_tp, reduce_accumulate, 0, PARSEC_DEV_CPU, "reduce_accumulate",
+                                    PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, root), PARSEC_INOUT | TILE_FULL,
+                                    PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, i),    PARSEC_INPUT | TILE_FULL | PARSEC_AFFINITY, /* not the best affinity, but it exercises more PaRSEC subsystems that way */
+                                    PARSEC_DTD_ARG_END );
         }
     }
 
@@ -209,6 +201,10 @@ int main(int argc, char **argv)
     PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
     if( rank == root) {
         printf("Root: %d; value=%d\n\n", root, ((int*)m->mat)[0] );
+        if( ((int*)m->mat)[0] != expected ) {
+            fprintf(stderr, "Root: %d; value=%d, expected %d\n", root, ((int*)m->mat)[0], expected);
+            nb_errors++;
+        }
     }
 
 //Broadcast:
@@ -216,7 +212,7 @@ int main(int argc, char **argv)
 
     for( i = 0; i < world; i++ ) {
         if( i != root ) {
-            parsec_dtd_taskpool_insert_task( dtd_tp, bcast_recv, 0,  "bcast_recv",
+            parsec_dtd_insert_task( dtd_tp, bcast_recv, 0, PARSEC_DEV_CPU, "bcast_recv",
                                     PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, root),  PARSEC_INPUT | TILE_FULL,
                                     PASSED_BY_REF,    PARSEC_DTD_TILE_OF_KEY(A, i),     PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
                                     PARSEC_DTD_ARG_END );
@@ -230,14 +226,10 @@ int main(int argc, char **argv)
     PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
     parsec_taskpool_free( dtd_tp );
 
-#if PARSEC_VERSION_MAJOR < 4
-    PARSEC_OBJ_RELEASE(parsec_dtd_arenas_datatypes[0].arena);
-#else
     parsec_dtd_free_arena_datatype(parsec, TILE_FULL);
-#endif
     parsec_dtd_data_collection_fini( A );
-    parsec_tiled_matrix_destroy_data(dcA);
-    parsec_data_collection_destroy(&dcA->super);
+    parsec_data_free(m->mat);
+    parsec_tiled_matrix_destroy(dcA);
     free(dcA);
 
     parsec_fini(&parsec);
@@ -246,5 +238,5 @@ int main(int argc, char **argv)
     MPI_Finalize();
 #endif
 
-    return 0;
+    return (0 == nb_errors) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
