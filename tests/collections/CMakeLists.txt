@@ -5,6 +5,9 @@
 parsec_addtest_executable(C reduce SOURCES reduce.c)
 target_link_libraries(reduce PRIVATE tests_runtime_common)
 
+parsec_addtest_executable(C sbc_layout SOURCES sbc_layout.c)
+target_link_libraries(sbc_layout PRIVATE tests_runtime_common)
+
 parsec_addtest_executable(C kcyclic)
 target_link_libraries(kcyclic PRIVATE tests_runtime_common)
 target_ptg_sources(kcyclic PRIVATE "kcyclic.jdf")
