@@ -143,13 +143,13 @@ reread:
 static const char *
 mpi_funnelled_thread_level_name(int level)
 {
-    switch(level) {
-    case MPI_THREAD_SINGLE:     return "MPI_THREAD_SINGLE";
-    case MPI_THREAD_FUNNELED:   return "MPI_THREAD_FUNNELED";
-    case MPI_THREAD_SERIALIZED: return "MPI_THREAD_SERIALIZED";
-    case MPI_THREAD_MULTIPLE:   return "MPI_THREAD_MULTIPLE";
-    default:                    return "MPI_THREAD_UNKNOWN";
-    }
+    /* Not a switch: the MPI_THREAD_* levels are not constant expressions in
+     * every MPI (in MPItrampoline they are variables). */
+    if( MPI_THREAD_SINGLE == level )     return "MPI_THREAD_SINGLE";
+    if( MPI_THREAD_FUNNELED == level )   return "MPI_THREAD_FUNNELED";
+    if( MPI_THREAD_SERIALIZED == level ) return "MPI_THREAD_SERIALIZED";
+    if( MPI_THREAD_MULTIPLE == level )   return "MPI_THREAD_MULTIPLE";
+    return "MPI_THREAD_UNKNOWN";
 }
 
 static int
@@ -277,13 +277,33 @@ typedef struct mpi_funnelled_callback_s {
  * use two communicators one for handling the AM and the other dedicated
  * to moving data around.
  */
-static MPI_Comm parsec_ce_mpi_am_comm[PARSEC_MAX_REGISTERED_TAGS] = {MPI_COMM_NULL};  /* Active message communicator */
-static MPI_Comm parsec_ce_mpi_comm = MPI_COMM_NULL;     /* Data moving communicator */
+static MPI_Comm parsec_ce_mpi_am_comm[PARSEC_MAX_REGISTERED_TAGS];  /* Active message communicator */
+static MPI_Comm parsec_ce_mpi_comm;     /* Data moving communicator */
 /* The internal communicator for all intra-node communications */
-static MPI_Comm parsec_ce_mpi_self_comm = MPI_COMM_NULL;
+static MPI_Comm parsec_ce_mpi_self_comm;
 /* The processes of the context communicator that share this node. Built on
  * first use. */
-static MPI_Comm parsec_ce_mpi_node_comm = MPI_COMM_NULL;
+static MPI_Comm parsec_ce_mpi_node_comm;
+
+/**
+ * Set the communicators above to MPI_COMM_NULL, the first time the engine is
+ * initialized. They cannot be initialized where they are declared, because
+ * MPI_COMM_NULL is not a constant expression in every MPI (in MPItrampoline
+ * it is a variable). mpi_funnelled_fini leaves them MPI_COMM_NULL again.
+ */
+static void mpi_funnelled_null_comms_once(void)
+{
+    static int done = 0;
+
+    if( done ) return;
+    for(int i = 0; i < PARSEC_MAX_REGISTERED_TAGS; i++) {
+        parsec_ce_mpi_am_comm[i] = MPI_COMM_NULL;
+    }
+    parsec_ce_mpi_comm      = MPI_COMM_NULL;
+    parsec_ce_mpi_self_comm = MPI_COMM_NULL;
+    parsec_ce_mpi_node_comm = MPI_COMM_NULL;
+    done = 1;
+}
 
 static mpi_funnelled_callback_t *array_of_callbacks;
 static MPI_Request              *array_of_requests;
@@ -771,6 +791,7 @@ static int mpi_funneled_init_once(parsec_context_t* context)
 
     assert(-1 == MAX_MPI_TAG);
 
+    mpi_funnelled_null_comms_once();
     assert(MPI_COMM_NULL == parsec_ce_mpi_self_comm);
     MPI_Comm_dup(MPI_COMM_SELF, &parsec_ce_mpi_self_comm);
     assert(MPI_COMM_NULL == parsec_ce_mpi_comm);
