@@ -221,9 +221,10 @@ int __parsec_execute( parsec_execution_stream_t* es,
                 /* A copy whose device reclaimed its memory has nothing to read
                  * from, and the mirror it was emptied into is the only place its
                  * value survives. That mirror holds the version the copy still
-                 * claims, so it stands in for it here as any shared copy would. */
-                assert(parsec_data_copy_is_placeholder(copy)
-                    || copy->coherency_state == PARSEC_DATA_COHERENCY_SHARED);
+                 * claims, so it stands in for it here as any shared copy would.
+                 * The state of the device copy says nothing about that: it is
+                 * invalid while its device refills it or empties it, and what
+                 * matters is that the mirror is valid and holds the same version. */
                 if( NULL == copy->original || NULL == copy->original->device_copies[0] ) {
                     char task_str[MAX_TASK_STRLEN];
                     parsec_fatal("Task %s is about to read flow %s on device %d:%s from copy %p, which "
@@ -234,6 +235,7 @@ int __parsec_execute( parsec_execution_stream_t* es,
                                  task->selected_device->device_index, task->selected_device->name,
                                  copy);
                 }
+                assert(PARSEC_DATA_COHERENCY_INVALID != copy->original->device_copies[0]->coherency_state);
                 assert(copy->version == copy->original->device_copies[0]->version);
                 task->data[f].data_in = copy->original->device_copies[0];
                 PARSEC_DATA_COPY_RETAIN(task->data[f].data_in);
@@ -636,6 +638,8 @@ int __parsec_complete_execution( parsec_execution_stream_t *es,
                                  parsec_task_t *task )
 {
     int rc = 0;
+    uint32_t held_mask;
+    parsec_data_copy_t *held_outputs[MAX_PARAM_COUNT];
 
     /* complete execution PINS event includes the preparation of the
      * output and the and the call to complete_execution.
@@ -646,6 +650,19 @@ int __parsec_complete_execution( parsec_execution_stream_t *es,
      && PARSEC_DEV_HAS_LOAD(task->selected_device->type) /* load not counted on CPU devices, see the task_load add comment */ ) {
         parsec_atomic_fetch_add_int64(&task->selected_device->device_load, -task->load);
         assert(task->selected_device->device_load >= 0);
+    }
+
+    /* The outputs a device kept alive for this completion: the successors have
+     * their own reference once it has run. The copies are taken now, as the
+     * preparation of the outputs, and then the completion, may replace the ones
+     * the task has with others (the host copy, for a flow that leaves the
+     * device), which are not the ones held. */
+    held_mask = task->held_output_mask;
+    if( 0 != held_mask ) {
+        task->held_output_mask = 0;
+        for( int i = 0; held_mask >> i; i++ ) {
+            if( (1U << i) & held_mask ) held_outputs[i] = task->data[i].data_out;
+        }
     }
 
     if( NULL != task->task_class->prepare_output ) {
@@ -672,6 +689,11 @@ int __parsec_complete_execution( parsec_execution_stream_t *es,
 
     /* Release the execution context */
     (void)task->task_class->release_task( es, task );
+
+    /* The successors have their own reference by now (the task is gone too) */
+    for( int i = 0; held_mask >> i; i++ ) {
+        if( (1U << i) & held_mask ) PARSEC_DATA_COPY_RELEASE(held_outputs[i]);
+    }
 
     PARSEC_PINS(es, COMPLETE_EXEC_END, task);
 

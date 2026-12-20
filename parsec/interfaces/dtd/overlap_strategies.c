@@ -186,6 +186,24 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 continue;
             }
 
+            /* A task that writes a tile stays the one the next task using the tile is
+             * handed the data by, until that one shows up and takes its place: when a
+             * successor is inserted after this task completed, what it produced is
+             * forwarded from here, however long ago. If that is a copy a device
+             * elected for it (not the one the task came with), nothing but the
+             * device lists points at it, and once its readers are done the device is
+             * free to reclaim it. Keep it for as long as the task lives, which is
+             * what takes the task out of that role.
+             */
+            if( releasing && parsec_dtd_task_is_local(current_task) &&
+                (PARSEC_INOUT == op_type_on_current_flow || PARSEC_OUTPUT == op_type_on_current_flow) &&
+                !(FLOW_OF(current_task, current_dep)->flags & DATA_OUT_HELD) &&
+                NULL != current_task->super.data[current_dep].data_out &&
+                current_task->super.data[current_dep].data_out != current_task->super.data[current_dep].data_in ) {
+                FLOW_OF(current_task, current_dep)->flags |= DATA_OUT_HELD;
+                parsec_dtd_retain_data_copy(current_task->super.data[current_dep].data_out);
+            }
+
             if(action_mask & PARSEC_ACTION_RELEASE_LOCAL_DEPS) {
                 /* Both unordered access types retained a reader below: give it back */
                 if( PARSEC_INPUT == op_type_on_current_flow ||
@@ -203,6 +221,7 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
              */
             if(current_task == current_desc) {
                 if( releasing && parsec_dtd_task_is_local(current_desc) ) {
+                    parsec_atomic_rmb();
                     current_desc->super.data[(DESC_OF(current_task, current_dep))->flow_index].data_in = output;
                     current_desc->super.data[(DESC_OF(current_task, current_dep))->flow_index].data_out = output;
                     parsec_dtd_retain_data_copy(output);
@@ -260,22 +279,41 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                                                 FLOW_OF(current_task, current_dep)->arena_index);
             if( NULL != adt ) {
                 // Not all programs need to define types for each flow: they might not create a communication.
-                data.remote.arena = adt->arena;
-                data.remote.src_datatype = data.remote.dst_datatype = adt->opaque_dtt;
+                data.wire.arena = adt->arena;
+                data.wire.forward.datatype = data.wire.layout.datatype = adt->opaque_dtt;
             }
-            data.remote.src_count = data.remote.dst_count = 1;
-            data.remote.src_displ = data.remote.dst_displ = 0;
+            data.wire.forward.count = data.wire.layout.count = 1;
+            data.wire.forward.displ = data.wire.layout.displ = 0;
 
             data.data_future = NULL;
             data.local.arena  = NULL;
-            data.local.src_datatype = data.local.dst_datatype = PARSEC_DATATYPE_NULL;
-            data.local.src_count = data.local.dst_count = data.local.src_displ = data.local.dst_displ = 0;
+            data.local.from.datatype = data.local.to.datatype = PARSEC_DATATYPE_NULL;
+            data.local.from.count = data.local.to.count = data.local.from.displ = data.local.to.displ = 0;
 
+            /* The successor is published as 'flow_index, then task' (see
+             * parsec_dtd_set_descendant()): read the task first and the flow index
+             * after a barrier, or a weakly ordered CPU can pair the successor with
+             * the flow index its slot was initialized with (UINT8_MAX). */
+            parsec_atomic_rmb();
             desc_flow_index = (DESC_OF(current_task, current_dep))->flow_index;
             desc_op_type = (FLOW_OF(current_desc, desc_flow_index)->op_type & PARSEC_GET_OP_TYPE);
 
             int get_out = 0, tmp_desc_flow_index, release_parent = 0;
             parsec_dtd_task_t *nextinline = current_desc;
+            /* The successors are activated one after the other, and the first ones
+             * can run, complete and let go of their references on the data while the
+             * next ones are still being handed it. This task keeps no reference on
+             * the copy it passes on (a copy elected on a device is only reachable
+             * through the data and the device lists), so once the successors that
+             * were served first are done, the device is free to reclaim the copy
+             * under the feet of the others. Hold it until all of them have a
+             * reference of their own.
+             */
+            parsec_data_copy_t *forwarded_copy = NULL;
+            if( (action_mask & PARSEC_ACTION_RELEASE_LOCAL_DEPS) && (NULL != data.data) ) {
+                forwarded_copy = data.data;
+                PARSEC_DATA_COPY_RETAIN(forwarded_copy);
+            }
 
             do {
                 tmp_desc_flow_index = desc_flow_index;
@@ -297,6 +335,7 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                   look_for_next:
                     nextinline = (DESC_OF(current_desc, desc_flow_index))->task;
                     if( NULL != nextinline ) {
+                        parsec_atomic_rmb();
                         desc_flow_index =  (DESC_OF(current_desc, desc_flow_index))->flow_index;
                         desc_op_type    = (FLOW_OF(nextinline, desc_flow_index)->op_type & PARSEC_GET_OP_TYPE);
                         get_out = 0;  /* We have a successor, keep going */
@@ -375,6 +414,10 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                     }
                 }
             } while (0 == get_out);
+
+            if( NULL != forwarded_copy ) {
+                PARSEC_DATA_COPY_RELEASE(forwarded_copy);
+            }
 
 #if defined(DISTRIBUTED)
             if( (action_mask & PARSEC_ACTION_COMPLETE_LOCAL_TASK) && (NULL != arg->remote_deps) ) {

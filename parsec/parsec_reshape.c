@@ -16,17 +16,145 @@
 #include "parsec/utils/debug.h"
 #include "parsec/execution_stream.h"
 #include "parsec/data_distribution.h"
+#include "parsec/mca/device/device.h"
+#include "parsec/parsec_comm_engine.h"
 
 #define PARSEC_UNFULFILLED_RESHAPE_PROMISE 0
 #define PARSEC_FULFILLED_RESHAPE_PROMISE   1
 
-#if !defined(PARSEC_HAVE_MPI)
+/**
+ * Describe a transfer against the copy that stands in for the one it was
+ * described for (see parsec_device_data_copy_pin_value()).
+ */
+void parsec_dep_description_retarget(parsec_dep_layout_t *layout,
+                                     const parsec_data_copy_t *from,
+                                     const parsec_data_copy_t *to)
+{
+    /* Two copies of the same data hold the same value, which is what makes one
+     * readable in place of the other, but the DSL is free to give them
+     * different shapes. What to send was described against the copy we asked
+     * for, so it only carries over to the one we got while the two agree on a
+     * layout; otherwise the substitute has to be described by its own. */
+    if( PARSEC_SUCCESS == parsec_type_match(from->dtt, to->dtt) ) return;
+    layout->datatype = to->dtt;
+    layout->count    = 1;
+    layout->displ    = 0;
+}
+
+/**
+ * Move the data of @p src to @p dst (a host copy) through the layouts of
+ * @p layout, with the communication engine.
+ *
+ * The engine moves bytes between memory it can reach, and does not reach the
+ * memory of every device. The source is therefore read from the first copy of
+ * its data that holds its value and that the engine can read: the copy itself,
+ * or the host mirror when the device holds the value in memory the engine
+ * cannot read.
+ *
+ * Moving data held only by a device is not supported (see #920): reading it
+ * would take a transfer that must not block the calling thread, which can be
+ * the communication thread, and telling whether the two layouts are the same
+ * so that the source could be handed over as is would take a comparison of
+ * datatypes that is not worth its cost. When no copy holds the value where the
+ * engine can read it, this is fatal: continuing would run the successors on
+ * data that is not the one they depend on.
+ *
+ * @return 0 when the data was moved, otherwise the error of the communication
+ *         engine (the layouts do not match).
+ */
+int parsec_reshape_copy(parsec_execution_stream_t *es,
+                        parsec_data_copy_t *dst,
+                        parsec_data_copy_t *src,
+                        const parsec_dep_type_description_t *layout)
+{
+    parsec_dep_type_description_t described = *layout;
+    parsec_data_copy_t *source = parsec_device_data_copy_pin_value(src);
+    int rc;
+
+    if( NULL == source ) {
+        parsec_fatal("Reshape: version %u of data %p is held only by device %d (copy %p), "
+                     "where the communication engine cannot read it, and no host copy holds it. "
+                     "Reshaping data that lives only on a device is not supported (see #920)",
+                     src->version, (void*)src->original, (int)src->device_index, (void*)src);
+        return PARSEC_ERR_NOT_SUPPORTED;  /* parsec_fatal() does not return */
+    }
+    if( source != src ) {
+        parsec_dep_description_retarget(&described.from, src, source);
+    }
+    rc = parsec_ce.reshape(&parsec_ce, es,
+                           dst, described.to.displ, described.to.datatype, described.to.count,
+                           source, described.from.displ, described.from.datatype, described.from.count);
+    parsec_device_data_copy_unpin_reader(source);
+    return rc;
+}
+
+#if !defined(DISTRIBUTED)
+/**
+ * Fulfill a reshape promise in a build without remote dependencies.
+ *
+ * With no communication thread to hand the work to, the calling thread does
+ * it: it allocates the copy the successors will read and has the
+ * communication engine move the data from the source layout to the
+ * destination one. The engine of a process on its own is safe to call from any
+ * thread.
+ */
 void parsec_local_reshape_cb(parsec_base_future_t *future, ... )
 {
-    (void)future;
-    parsec_fatal("Data reshaping requires MPI datatype support");
+    void **in_data;
+    parsec_execution_stream_t *es;
+    parsec_task_t *task;
+    va_list ap;
+
+    va_start(ap, future);
+    in_data = va_arg(ap, void**);
+    es = va_arg(ap, parsec_execution_stream_t*);
+    task = va_arg(ap, parsec_task_t*);
+    va_end(ap);
+    (void)task;
+
+    parsec_reshape_promise_description_t *dt = (parsec_reshape_promise_description_t*)*in_data;
+    parsec_dep_type_description_t *local = dt->local;
+    parsec_data_copy_t *reshape_data;
+
+    if( NULL == local->arena ) {
+        parsec_fatal("Data reshaping requires an arena to allocate the reshaped copy from");
+    }
+    /* The shape sets the arena, the datatype, the count and the displacement of
+     * the destination independently, so its count is not a number of arena
+     * elements: size the copy the way the receive of a remote reshaped copy is. */
+    reshape_data = parsec_arena_get_new_copy(local->arena, parsec_dep_type_arena_count(local->arena, &local->to),
+                                             0 /* default device */, local->to.datatype);
+    if( NULL == reshape_data ) {
+        parsec_fatal("Unable to allocate the copy that receives the reshaped data");
+    }
+    /* The copy is written where it was allocated, on the host. Mark it as the
+     * valid one right away: nothing reads it before the future publishes it,
+     * and a consumer that runs on an accelerator stages it in from there. */
+    parsec_data_transfer_ownership_to_copy(reshape_data->original, 0, PARSEC_FLOW_ACCESS_WRITE);
+
+    if( 0 != parsec_reshape_copy(es, reshape_data, dt->data, local) ) {
+        parsec_fatal("Data reshaping failed: the source and destination layouts do not hold the same data");
+    }
+    /* A reshaped copy holds the value of its source in another layout, so it
+     * is the same version of it. It lives in a data of its own, so its
+     * version is only ever compared with the other copies of that data. */
+    reshape_data->version = dt->data->version;
+    parsec_future_set(future, reshape_data);
 }
-#endif  /* !defined(PARSEC_HAVE_MPI) */
+
+void parsec_remote_dep_memcpy(parsec_execution_stream_t* es,
+                              parsec_taskpool_t* tp,
+                              parsec_data_copy_t *dst,
+                              parsec_data_copy_t *src,
+                              parsec_dep_data_description_t* data)
+{
+    (void)tp;
+    assert( dst );
+    if( 0 != parsec_reshape_copy(es, dst, src, &data->local) ) {
+        parsec_fatal("Writing back through a datatype failed: the source and destination layouts do not hold the same data");
+    }
+}
+#endif  /* !defined(DISTRIBUTED) */
 
 /* A reshape promise's description, its local type description and the two
  * datatypes it matches share one allocation: parsec_new_reshape_promise()
@@ -96,10 +224,10 @@ parsec_reshape_check_match_datatypes(parsec_base_future_t* future, ...)
     parsec_dep_data_description_t *target = va_arg(ap, parsec_dep_data_description_t *);
     va_end(ap);
 
-    return ( (( parsec_type_match(tracked_data_match[0], target->local.src_datatype) == PARSEC_SUCCESS ) /*Same reshaping*/
-               && ( parsec_type_match(tracked_data_match[1], target->local.dst_datatype) == PARSEC_SUCCESS ))
-           || ((PARSEC_DATATYPE_NULL == target->local.src_datatype) /*Default tracked data*/
-               && (PARSEC_DATATYPE_NULL == target->local.dst_datatype)) );
+    return ( (( parsec_type_match(tracked_data_match[0], target->local.from.datatype) == PARSEC_SUCCESS ) /*Same reshaping*/
+               && ( parsec_type_match(tracked_data_match[1], target->local.to.datatype) == PARSEC_SUCCESS ))
+           || ((PARSEC_DATATYPE_NULL == target->local.from.datatype) /*Default tracked data*/
+               && (PARSEC_DATATYPE_NULL == target->local.to.datatype)) );
 }
 
 /**
@@ -132,20 +260,20 @@ parsec_new_reshape_promise(parsec_dep_data_description_t* data,
     future_in_data->data = data->data;
     future_in_data->local = &storage->local;
     future_in_data->local->arena        = data->local.arena;
-    future_in_data->local->src_datatype = data->local.src_datatype;
-    future_in_data->local->src_count    = data->local.src_count;
-    future_in_data->local->src_displ    = data->local.src_displ;
-    future_in_data->local->dst_datatype = data->local.dst_datatype;
-    future_in_data->local->dst_count    = data->local.dst_count;
-    future_in_data->local->dst_displ    = data->local.dst_displ;
+    future_in_data->local->from.datatype = data->local.from.datatype;
+    future_in_data->local->from.count    = data->local.from.count;
+    future_in_data->local->from.displ    = data->local.from.displ;
+    future_in_data->local->to.datatype = data->local.to.datatype;
+    future_in_data->local->to.count    = data->local.to.count;
+    future_in_data->local->to.displ    = data->local.to.displ;
     if(type == PARSEC_UNFULFILLED_RESHAPE_PROMISE) {
-        match_data[0]                       = data->local.src_datatype;
-        match_data[1]                       = data->local.dst_datatype;
+        match_data[0]                       = data->local.from.datatype;
+        match_data[1]                       = data->local.to.datatype;
     } else {
         match_data[0] = match_data[1]       = future_in_data->data->dtt;
         /* JDF generated code set up src & dst to PARSEC_DATATYPE_NULL
          * to indicate no type on dependency. Correct for possible nested reshapes. */
-        future_in_data->local->src_datatype = future_in_data->local->dst_datatype = future_in_data->data->dtt;
+        future_in_data->local->from.datatype = future_in_data->local->to.datatype = future_in_data->data->dtt;
     }
 
 #ifdef PARSEC_RESHAPE_BEFORE_SEND_TO_REMOTE
@@ -170,7 +298,7 @@ parsec_new_reshape_promise(parsec_dep_data_description_t* data,
  * Callback routine to set up a nested reshape future.
  *
  * @param[inout] future nested datacopy_future that is being created new future
- * will reshape from old_future.src_datatype to cb_data_in.dst_datatype.
+ * will reshape from old_future.from.datatype to cb_data_in.to.datatype.
  * @param[in]    old future from which derive.
  * @param[in]    cb_data_in pointer to the data parsec_dep_data_description_t that
  * used to get_or_trigger the future. Contains the specifications of the reshaping.
@@ -189,13 +317,13 @@ void parsec_setup_nested_future(parsec_datacopy_future_t** future, ...)
     data->data = data_src; /* set the input datacopy for the reshape */
 
     /* Save specs from JDF to update matched data */
-    parsec_datatype_t match_d0 = data->local.src_datatype;
-    parsec_datatype_t match_d1 = data->local.dst_datatype;
+    parsec_datatype_t match_d0 = data->local.from.datatype;
+    parsec_datatype_t match_d1 = data->local.to.datatype;
 
     /* Update src type with the one from the previous output dep */
-    data->local.src_datatype = old_cb_data_in->local->src_datatype;
-    data->local.src_count    = old_cb_data_in->local->src_count;
-    data->local.src_displ    = old_cb_data_in->local->src_displ;
+    data->local.from.datatype = old_cb_data_in->local->from.datatype;
+    data->local.from.count    = old_cb_data_in->local->from.count;
+    data->local.from.displ    = old_cb_data_in->local->from.displ;
     *future = parsec_new_reshape_promise(data, PARSEC_UNFULFILLED_RESHAPE_PROMISE);
 
     /*However the match data has to match the one pass as arg */
@@ -204,22 +332,21 @@ void parsec_setup_nested_future(parsec_datacopy_future_t** future, ...)
 
     data->data = tmp; /* restore the contents of the dep_data_description */
 
-#if (defined(PARSEC_DEBUG_NOISIER) || defined(PARSEC_DEBUG_PARANOID)) && defined(PARSEC_HAVE_MPI)
+#if defined(PARSEC_DEBUG_NOISIER) || defined(PARSEC_DEBUG_PARANOID)
     char type_string[MAX_TASK_STRLEN]="UNFULFILLED";
     char orig_string[MAX_TASK_STRLEN]="NESTED";
     char type_name_src[MAX_TASK_STRLEN] = "NULL";
     char type_name_dst[MAX_TASK_STRLEN] = "NULL";
-    int len;
-    if(data->local.src_datatype != PARSEC_DATATYPE_NULL)
-        MPI_Type_get_name(data->local.src_datatype, type_name_src, &len);
-    if(data->local.dst_datatype != PARSEC_DATATYPE_NULL)
-        MPI_Type_get_name(data->local.dst_datatype, type_name_dst, &len);
+    if(data->local.from.datatype != PARSEC_DATATYPE_NULL)
+        parsec_type_get_name(data->local.from.datatype, type_name_src, MAX_TASK_STRLEN);
+    if(data->local.to.datatype != PARSEC_DATATYPE_NULL)
+        parsec_type_get_name(data->local.to.datatype, type_name_dst, MAX_TASK_STRLEN);
     PARSEC_DEBUG_VERBOSE(12, parsec_debug_output,
                          "RESHAPE_PROMISE CREATE %s %s [%p:..:%p -> ..:%p] fut %p dtt %s -> %s",
                          type_string, orig_string, data_src, data_src->dtt,
-                         data->local.dst_datatype,
+                         data->local.to.datatype,
                          *future, type_name_src, type_name_dst);
-#endif  /* (defined(PARSEC_DEBUG_NOISIER) || defined(PARSEC_DEBUG_PARANOID)) && defined(PARSEC_HAVE_MPI) */
+#endif  /* defined(PARSEC_DEBUG_NOISIER) || defined(PARSEC_DEBUG_PARANOID) */
 }
 
 
@@ -452,7 +579,7 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
     parsec_release_dep_fct_arg_t *arg = (parsec_release_dep_fct_arg_t *)param;
 
     if( (data->data == NULL) /* NULL data, can this happened apart from the tests?*/
-       || (data->local.src_count == 0) /* CTL FLOW*/){
+       || (data->local.from.count == 0) /* CTL FLOW*/){
         return PARSEC_ITERATE_CONTINUE;
     }
 
@@ -460,8 +587,8 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
      * (Don't force user to defined a datatype if no distributed run.
      *  e.g. tests/interfaces/ptg/compiler_checks/write_check ) */
     assert( (data->data->dtt != PARSEC_DATATYPE_NULL)
-            || ((data->local.dst_datatype == data->data->dtt)
-               && (data->local.src_datatype == data->data->dtt)));
+            || ((data->local.to.datatype == data->data->dtt)
+               && (data->local.from.datatype == data->data->dtt)));
 
 #ifndef PARSEC_RESHAPE_BEFORE_SEND_TO_REMOTE
     if (dst_rank != es->virtual_process->parsec_context->my_rank){
@@ -480,7 +607,7 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
         if( parsec_type_match(data->data->dtt, PARSEC_DATATYPE_PACKED) != PARSEC_SUCCESS){
             /* Data has been received with the expected remote type of the
              * successor contained on data->data->dtt. */
-            data->local.dst_datatype = data->local.src_datatype = data->data->dtt;
+            data->local.to.datatype = data->local.from.datatype = data->data->dtt;
         } else {
             /* Packed data because multiple unpacking alternatives at reception. */
             const parsec_task_class_t* fct = newcontext->task_class;
@@ -495,10 +622,12 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
             if ( PARSEC_HOOK_RETURN_DONE == fct->get_datatype(es, newcontext, oldcontext, &flow_mask, &aux_data)){
                 parsec_fatal("Unable to find unpacking datatype.");
             }
-            data->local = aux_data.remote;
-            data->local.src_datatype = PARSEC_DATATYPE_PACKED;
-            data->local.src_displ = 0;  /* the packed bytes start the copy, see remote_dep_comm_retrieve_datatype */
-            dsize = parsec_reshape_packed_size(aux_data.remote.dst_count, aux_data.remote.dst_datatype);
+            data->local.arena = aux_data.wire.arena;
+            data->local.to    = aux_data.wire.layout;
+            data->local.from  = aux_data.wire.forward;
+            data->local.from.datatype = PARSEC_DATATYPE_PACKED;
+            data->local.from.displ = 0;  /* the packed bytes start the copy, see remote_dep_comm_retrieve_datatype */
+            dsize = parsec_reshape_packed_size(aux_data.wire.layout.count, aux_data.wire.layout.datatype);
             /* A successor may declare more than the producer sent (a padded
              * receive). Its buffer keeps the declared size, but only what the
              * packed copy holds can be unpacked into it: all the bytes held,
@@ -507,7 +636,7 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
             if( (dsize > 0) && ((size_t)dsize > data->data->original->span) ) {
                 dsize = (int)data->data->original->span;
             }
-            data->local.src_count = dsize;
+            data->local.from.count = dsize;
 
             /* Check if the previous future set up on iterate successor is tracking the same
              * data with the same reshaping. This can not be the case when after a reception,
@@ -516,7 +645,7 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
              * remote type changes, there's no info about the successor remote type).
              * The datatypes are not enough: the copy the reshape makes is sized
              * by the successor's arena and count, which may differ (a padded
-             * receive and an [type = AUTO] one of the same layout).
+             * receive and an AUTO one of the same layout).
              */
             if(data->data_future != NULL) {
                 const parsec_reshape_promise_description_t *prev =
@@ -525,8 +654,8 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
                                                                data->data_future->cb_match_data_in, data)) ||
                     (NULL == prev) || (NULL == prev->local) ||
                     (prev->local->arena != data->local.arena) ||
-                    (prev->local->dst_count != data->local.dst_count) ||
-                    (prev->local->dst_displ != data->local.dst_displ) ) {
+                    (prev->local->to.count != data->local.to.count) ||
+                    (prev->local->to.displ != data->local.to.displ) ) {
                     data->data_future = NULL;
                 }
             }
@@ -534,8 +663,8 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
     }
 
 
-    if(    ( parsec_type_match(data->local.dst_datatype, PARSEC_DATATYPE_NULL) == PARSEC_SUCCESS) /* No reshape dtt on dep: fulfilled reshape promise */
-        || ( parsec_type_match(data->local.dst_datatype, data->data->dtt) == PARSEC_SUCCESS) )     /* Same dtt: fulfilled reshape promise*/
+    if(    ( parsec_type_match(data->local.to.datatype, PARSEC_DATATYPE_NULL) == PARSEC_SUCCESS) /* No reshape dtt on dep: fulfilled reshape promise */
+        || ( parsec_type_match(data->local.to.datatype, data->data->dtt) == PARSEC_SUCCESS) )     /* Same dtt: fulfilled reshape promise*/
     {
         promise_type = PARSEC_FULFILLED_RESHAPE_PROMISE;
     }else{
@@ -581,15 +710,14 @@ parsec_set_up_reshape_promise(parsec_execution_stream_t *es,
     char type_name_src[MAX_TASK_STRLEN] = "NULL";
     char type_name_dst[MAX_TASK_STRLEN] = "NULL";
     char type_name_data[MAX_TASK_STRLEN] = "NULL";
-    int len;
-    if(data->local.src_datatype!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->local.src_datatype, type_name_src, &len);
-    if(data->local.dst_datatype!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->local.dst_datatype, type_name_dst, &len);
-    if(data->data->dtt!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->data->dtt, type_name_data, &len);
+    if(data->local.from.datatype!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->local.from.datatype, type_name_src, MAX_TASK_STRLEN);
+    if(data->local.to.datatype!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->local.to.datatype, type_name_dst, MAX_TASK_STRLEN);
+    if(data->data->dtt!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->data->dtt, type_name_data, MAX_TASK_STRLEN);
 
     PARSEC_DEBUG_VERBOSE(12, parsec_debug_output,
                          "th%d RESHAPE_PROMISE CREATE %s %s %s [%p:%s:%p -> %s:%p] flow_idx %u fut %p on %s(%p) k%d dtt %s -> %s [data %s]",
                          es->th_id, type_string, side_string, orig_string, data->data, tmpo, data->data->dtt,
-                         tmpt, data->local.dst_datatype,
+                         tmpt, data->local.to.datatype,
                          dep->belongs_to->flow_index,
                          data->data_future,
                          (setup_repo == successor_repo)? "SUCC_REPO" : "PRED_REPO", setup_repo, setup_repo_key, type_name_src, type_name_dst, type_name_data);
@@ -662,15 +790,14 @@ parsec_get_copy_reshape_inline(parsec_execution_stream_t *es,
         char type_name_src[MAX_TASK_STRLEN] = "NULL";
         char type_name_dst[MAX_TASK_STRLEN] = "NULL";
         char type_name_data[MAX_TASK_STRLEN] = "NULL";
-        int len;
-        if(data->local.src_datatype!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->local.src_datatype, type_name_src, &len);
-        if(data->local.dst_datatype!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->local.dst_datatype, type_name_dst, &len);
-        if(data->data->dtt!=PARSEC_DATATYPE_NULL) MPI_Type_get_name(data->data->dtt, type_name_data, &len);
+        if(data->local.from.datatype!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->local.from.datatype, type_name_src, MAX_TASK_STRLEN);
+        if(data->local.to.datatype!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->local.to.datatype, type_name_dst, MAX_TASK_STRLEN);
+        if(data->data->dtt!=PARSEC_DATATYPE_NULL) parsec_type_get_name(data->data->dtt, type_name_data, MAX_TASK_STRLEN);
 
         PARSEC_DEBUG_VERBOSE(12, parsec_debug_output,
                              "th%d RESHAPE_PROMISE CREATE %s %s [%s:%p:%p -> %p] flow_idx %u fut %p on %s(%p) k%d dtt %s -> %s [data %s]",
                              es->th_id, "UNFULFILLED", "LOCAL INLINE", task_name, data->data, data->data->dtt,
-                             data->local.dst_datatype,
+                             data->local.to.datatype,
                              dep_flow_index,
                              data->data_future,
                              "CURR_REPO", setup_repo, setup_repo_key, type_name_src, type_name_dst, type_name_data);
@@ -745,7 +872,7 @@ parsec_get_copy_reshape_from_desc(parsec_execution_stream_t *es,
     }
 
     if( ( data->local.arena == NULL ) /*No reshaping dtt on dep -> default*/
-       || ( parsec_type_match(data->local.dst_datatype, data->data->dtt) == PARSEC_SUCCESS) )/* Same dtt: no reshaping */
+       || ( parsec_type_match(data->local.to.datatype, data->data->dtt) == PARSEC_SUCCESS) )/* Same dtt: no reshaping */
     {
         return PARSEC_HOOK_RETURN_DONE_NO_RESHAPE;
     }

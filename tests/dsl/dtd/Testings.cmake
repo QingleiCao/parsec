@@ -30,6 +30,8 @@ parsec_addtest_cmd(dsl/dtd/task_class_decl ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test
 parsec_addtest_cmd(dsl/dtd/allreduce ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_allreduce)
 parsec_addtest_cmd(dsl/dtd/broadcast ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_broadcast)
 parsec_addtest_cmd(dsl/dtd/data_flush ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_data_flush)
+# a tile flushed while the tasks that use it are still to run
+parsec_addtest_cmd(dsl/dtd/flush_late_users ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_flush_late_users)
 parsec_addtest_cmd(dsl/dtd/global_id_for_dc_assumed ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_global_id_for_dc_assumed)
 parsec_addtest_cmd(dsl/dtd/hierarchy ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_hierarchy)
 parsec_addtest_cmd(dsl/dtd/insert_task_interface ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_task_interface)
@@ -86,6 +88,12 @@ if(PARSEC_HAVE_CUDA AND CMAKE_CUDA_COMPILER)
                      dsl/dtd/dtd_test_gpu_memory_pressure --mca device_cuda_enabled 2 --mca device_cuda_memory_number_of_blocks 32)
   set_tests_properties(dsl/dtd/gpu_memory_pressure:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
                                                                   TIMEOUT 120)
+  # Tiles of one device block, and memory for about two tasks in flight: tasks wait
+  # for memory all the time. A stalled device is reported and aborts the run.
+  parsec_addtest_cmd(dsl/dtd/memory_pressure:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cuda_memory_pressure --require-gpu --tile-ints 131072 --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_number_of_blocks 6 --mca device_cuda_stall_abort_time 30)
+  parsec_addtest_cmd(dsl/dtd/memory_pressure:gpu:short ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cuda_memory_pressure --require-gpu --tile-ints 131072 --tasks 12 --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_number_of_blocks 6 --mca device_cuda_stall_abort_time 30)
+  set_tests_properties(dsl/dtd/memory_pressure:gpu dsl/dtd/memory_pressure:gpu:short PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
+                                                                                              TIMEOUT 120)
   parsec_addtest_cmd(dsl/dtd/cuda_batch_status:gpu ${SHM_TEST_CMD_LIST}
                     ${CTEST_CUDA_LAUNCHER_OPTIONS}
                     dsl/dtd/dtd_test_cuda_again_async
@@ -178,6 +186,26 @@ if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/dtd/broadcast:mp:chain:list ${MPI_TEST_CMD_LIST} 70 dsl/dtd/dtd_test_broadcast 1 --mca runtime_comm_coll_bcast 1 --mca runtime_comm_coll_bcast_group 2)
   parsec_addtest_cmd(dsl/dtd/data_flush:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_data_flush)
   parsec_addtest_cmd(dsl/dtd/data_flush:mp:3 ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_data_flush)
+  parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_flush_late_users)
+  parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:3 ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_flush_late_users)
+  parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:4 ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_flush_late_users)
+  # the owner of a tile receives its new versions in the memory of the matrix
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:2:mode0:eager ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_recv_inplace 2 8 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:2:mode0:fetch ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_recv_inplace 2 16384 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode0:eager ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 8 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode0:fetch ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 16384 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode0:eager ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 8 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode0:fetch ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 16384 0 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode0:fetch:even ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 16384 0 65)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode1:eager ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 8 1 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode1:fetch:even ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 16384 1 65)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode2:eager ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 8 2 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode2:fetch ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 16384 2 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode2:eager ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 8 2 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode2:fetch ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 16384 2 64)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode2:fetch:even ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 16384 2 65)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:3:mode0:off ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_recv_inplace 2 16384 0 64 --mca dtd_recv_inplace 0)
+  parsec_addtest_cmd(dsl/dtd/recv_inplace:mp:4:mode2:off ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_recv_inplace 2 8 2 64 --mca dtd_recv_inplace 0)
   parsec_addtest_cmd(dsl/dtd/global_id_for_dc_assumed:mp ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_global_id_for_dc_assumed)
   parsec_addtest_cmd(dsl/dtd/hierarchy:mp ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_hierarchy)
   parsec_addtest_cmd(dsl/dtd/multiple_handle_wait:mp ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_multiple_handle_wait)
@@ -196,6 +224,19 @@ if( MPI_C_FOUND )
     set_tests_properties(dsl/dtd/new_tile:mp:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     parsec_addtest_cmd(dsl/dtd/atomic_write:mp:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_atomic_write_cuda --require-gpu --mca device_cuda_enabled 1 --mca device cuda)
     set_tests_properties(dsl/dtd/atomic_write:mp:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    parsec_addtest_cmd(dsl/dtd/memory_pressure:mp:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cuda_memory_pressure --require-gpu --tile-ints 131072 --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_number_of_blocks 6 --mca device_cuda_stall_abort_time 30)
+    set_tests_properties(dsl/dtd/memory_pressure:mp:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
+                                                                   TIMEOUT 120)
+    # The same with the completion of the GPU tasks run by a worker, which is later than the epilog of the device:
+    # the memory of an output can be reclaimed in between, and the message is then sent from the host mirror.
+    parsec_addtest_cmd(dsl/dtd/memory_pressure:mp:gpu:shift ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cuda_memory_pressure --require-gpu --tile-ints 131072 --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_number_of_blocks 6 --mca device_cuda_stall_abort_time 30 --mca device_shift_completion 1)
+    set_tests_properties(dsl/dtd/memory_pressure:mp:gpu:shift PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
+                                                                         TIMEOUT 120)
+    # A late read and a flush after a GPU writer that worked on a version received from another rank
+    parsec_addtest_cmd(dsl/dtd/late_recv_gpu:mp:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_late_recv_gpu --require-gpu --mca device_cuda_enabled 1 --mca device cuda)
+    parsec_addtest_cmd(dsl/dtd/late_recv_gpu:mp:gpu:off ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_late_recv_gpu --require-gpu --mca device_cuda_enabled 1 --mca device cuda --mca dtd_recv_inplace 0)
+    set_tests_properties(dsl/dtd/late_recv_gpu:mp:gpu dsl/dtd/late_recv_gpu:mp:gpu:off PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
+                                                                                          TIMEOUT 120)
     parsec_addtest_cmd(dsl/dtd/atomic_write_matrix:mp:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_atomic_write_matrix --mca device_cuda_enabled 1 --mca device cuda)
     set_tests_properties(dsl/dtd/atomic_write_matrix:mp:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     parsec_addtest_cmd(dsl/dtd/war_loop:mp:gpu ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS}

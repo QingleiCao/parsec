@@ -159,6 +159,8 @@ static void parsec_rusage(bool print)
 static char *parsec_dot_file = NULL;
 static char *parsec_app_name = NULL;
 
+/* Print the statistics of the runtime when the context is finalized */
+static int parsec_runtime_show_statistics = 0;
 static int parsec_runtime_bind_main_thread = 1;
 static int parsec_runtime_bind_threads     = 1;
 
@@ -233,6 +235,7 @@ static void __parsec_task_constructor(parsec_task_t* task) {
     task->load = 0;
     task->status = PARSEC_TASK_STATUS_NONE;
     task->pinned_input_mask = 0;
+    task->held_output_mask = 0;
 #if defined(PARSEC_DEBUG_NOISIER)
     /* used during task_snprintf for non-fully initialized task_t */
     memset(&task->data, 0, MAX_PARAM_COUNT * sizeof(parsec_data_pair_t));
@@ -705,10 +708,10 @@ static parsec_context_t* parsec_init_internal( int nb_cores, int* pargc, char** 
     parsec_mca_param_reg_sizet_name("arena", "max_cached", "The maximum amount of memory each arena can"
                                    " cache in a freelist (0=no caching)",
                                    false, false, parsec_arena_max_cached_memory, &parsec_arena_max_cached_memory);
-    /* A receive declared [type = AUTO] takes its buffer from this arena: fail
+    /* A receive declared AUTO takes its buffer from this arena: fail
      * here, before the context exists, rather than at such a receive. */
     if( PARSEC_SUCCESS != parsec_arena_auto_init() ) {
-        parsec_warning("Unable to set up the arena of the buffers sized at runtime ([type = AUTO])");
+        parsec_warning("Unable to set up the arena of the buffers sized at runtime (AUTO)");
         parsec_arena_auto_fini();
         parsec_mca_overlay_destroy(&overlay);
         PARSEC_OBJ_RELEASE(cmd_line);
@@ -886,6 +889,15 @@ static parsec_context_t* parsec_init_internal( int nb_cores, int* pargc, char** 
 
     /* Introduce communication engine */
     (void)parsec_remote_dep_init(context);
+#if !defined(DISTRIBUTED)
+    /* No remote dependencies in this build, but the process still needs the
+     * engine that serves it on its own: it owns the datatypes and the copies
+     * between two layouts. Everything that follows relies on it being there. */
+    if( NULL == parsec_comm_engine_init(context) ) {
+        parsec_fatal("No communication engine could be selected: this build needs the local one"
+                     " (was it excluded with the mca parameter comm?)");
+    }
+#endif  /* !defined(DISTRIBUTED) */
 
     /* When the backend brought the distributed environment up, our rank was
      * unknown until now. Everything named after this process must follow. */
@@ -1054,6 +1066,10 @@ static parsec_context_t* parsec_init_internal( int nb_cores, int* pargc, char** 
             "0: no report, 1: per process report, 2: per thread report (if available).\n",
             false, false, parsec_want_rusage, &parsec_want_rusage);
     parsec_rusage(false);
+
+    parsec_mca_param_reg_int_name("runtime", "show_statistics",
+                                  "Show the statistics of the runtime upon exit",
+                                  false, false, parsec_runtime_show_statistics, &parsec_runtime_show_statistics);
 
     PARSEC_AYU_INIT();
 
@@ -1383,6 +1399,10 @@ int parsec_fini( parsec_context_t** pcontext )
     }
 
     parsec_rusage(true);
+
+    if( parsec_runtime_show_statistics ) {
+        parsec_remote_dep_print_statistics(context);
+    }
 
     PARSEC_PINS_THREAD_FINI(context->virtual_processes[0]->execution_streams[0]);
 

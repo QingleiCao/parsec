@@ -133,16 +133,19 @@ flow_of_gpu_d2h_task_direct_access( const parsec_gpu_d2h_task_t* this_task,
 static const __parsec_chore_t __gpu_d2h_task_chores[] = {
 #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
     {.type = PARSEC_DEV_CUDA,
+     .flags = PARSEC_CHORE_FLAG_NONE,
      .evaluate = NULL,
      .hook = (parsec_hook_t *) hook_of_gpu_d2h_task},
 #endif
 #if defined(PARSEC_HAVE_DEV_HIP_SUPPORT)
     {.type = PARSEC_DEV_HIP,
+     .flags = PARSEC_CHORE_FLAG_NONE,
      .evaluate = NULL,
      .hook = (parsec_hook_t *) hook_of_gpu_d2h_task},
 #endif
 
     {.type = PARSEC_DEV_NONE,
+     .flags = PARSEC_CHORE_FLAG_NONE,
      .evaluate = NULL,
      .hook = (parsec_hook_t *) NULL},   /* End marker */
 };
@@ -237,9 +240,29 @@ parsec_gpu_w2r_claim_copy(parsec_device_gpu_module_t *gpu_device,
                           parsec_gpu_d2h_task_t **d2h_task,
                           int nb_claimed)
 {
-    parsec_atomic_lock( &gpu_copy->original->lock );
+    parsec_data_t *original;
+
+    /* A copy claimed by somebody who is not a reader is on its way out: a
+     * thread that disposes of the data without the manager token claims the
+     * copy, detaches it and hands it over to the manager, and it stays on this
+     * list, with no data, until the manager gets to it. Its data may be gone
+     * already, so do not touch it, and lock and unlock the data we saw. */
+    if( gpu_copy->readers < 0 ) {
+        return PARSEC_GPU_W2R_SKIPPED;
+    }
+    original = gpu_copy->original;
+    if( NULL == original ) {
+        /* Detached by the destruction of its data, which leaves the copy
+         * where it is for the device to reclaim. There is nothing to write
+         * back, and only the reclaimable list is searched for memory. */
+        parsec_list_item_ring_chop((parsec_list_item_t*)gpu_copy);
+        PARSEC_LIST_ITEM_SINGLETON(gpu_copy);
+        parsec_list_nolock_push_back(&gpu_device->gpu_mem_lru, (parsec_list_item_t*)gpu_copy);
+        return PARSEC_GPU_W2R_SKIPPED;
+    }
+    parsec_atomic_lock( &original->lock );
     if( 0 != gpu_copy->readers ) {
-        parsec_atomic_unlock( &gpu_copy->original->lock );
+        parsec_atomic_unlock( &original->lock );
         return PARSEC_GPU_W2R_SKIPPED;
     }
     if( NULL == gpu_copy->original->device_copies[0] ) {
@@ -253,6 +276,22 @@ parsec_gpu_w2r_claim_copy(parsec_device_gpu_module_t *gpu_device,
                              "D2H[%d:%s]: skip GPU-only copy %p [%p]; no host mirror and no receiver flow metadata",
                              gpu_device->super.device_index, gpu_device->super.name,
                              gpu_copy, gpu_copy->original);
+        parsec_atomic_unlock( &gpu_copy->original->lock );
+        return PARSEC_GPU_W2R_SKIPPED;
+    }
+    /* Writing back a copy the host has caught up with, or moved past, would
+     * put an older value over the host's own. This happens to a copy that was
+     * pushed out, and then superseded by a write on the host, while it waited
+     * on this list. It holds nothing the host lacks, so it goes back to the
+     * list of the copies that can simply be reclaimed. */
+    if( (PARSEC_DATA_COHERENCY_INVALID != gpu_copy->original->device_copies[0]->coherency_state) &&
+        (gpu_copy->version <= gpu_copy->original->device_copies[0]->version) ) {
+        if( PARSEC_DATA_COHERENCY_OWNED == gpu_copy->coherency_state ) {
+            gpu_copy->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
+        }
+        parsec_list_item_ring_chop((parsec_list_item_t*)gpu_copy);
+        PARSEC_LIST_ITEM_SINGLETON(gpu_copy);
+        parsec_list_nolock_push_back(&gpu_device->gpu_mem_lru, (parsec_list_item_t*)gpu_copy);
         parsec_atomic_unlock( &gpu_copy->original->lock );
         return PARSEC_GPU_W2R_SKIPPED;
     }

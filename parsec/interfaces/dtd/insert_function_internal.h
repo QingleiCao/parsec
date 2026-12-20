@@ -136,6 +136,9 @@ typedef void (parsec_taskpool_wait_t)( parsec_taskpool_t *tp );
  * through the last "R" flow.
  */
 #define RELEASE_OWNERSHIP_SPECIAL (1<<4)
+/* The task holds a reference on the copy it produced, because it stays the last
+ * writer of its tile with nobody to hand the copy to yet. */
+#define DATA_OUT_HELD (1<<5)
 
 /*
  * Contains info about each flow of a task
@@ -439,6 +442,18 @@ void *
 parsec_dtd_find_task( parsec_dtd_taskpool_t *tp,
                       uint64_t               key );
 
+/**
+ * Where the owner of a tile can receive a new version of it: the memory of the
+ * data collection, if nothing reads it. NULL when it has to be a new copy.
+ */
+struct parsec_dep_wire_description_s;
+struct parsec_dep_layout_s;
+parsec_data_copy_t *
+parsec_dtd_recv_inplace_target( parsec_dtd_taskpool_t *dtd_tp, uint64_t key, int flow_index,
+                                const struct parsec_dep_wire_description_s *type,
+                                const struct parsec_dep_layout_s *received,
+                                uint32_t version, int *pinned );
+
 void *
 parsec_dtd_untrack_task( parsec_dtd_taskpool_t *tp,
                          uint64_t               key );
@@ -464,8 +479,39 @@ parsec_dtd_remote_task_release( parsec_dtd_task_t *this_task );
 parsec_hook_return_t
 parsec_dtd_release_local_task( parsec_dtd_task_t *this_task );
 
+/**
+ * Activate a successor inserted after its parent completed, from the data as
+ * it stands (see insert_function.c). At least one of them has to be local.
+ */
+void
+parsec_dtd_activate_successor_of_completed_writer(parsec_execution_stream_t *es,
+                                                  parsec_dtd_tile_t *tile,
+                                                  parsec_dtd_task_t *parent_task, int parent_flow_index,
+                                                  parsec_dtd_task_t *successor, int successor_flow_index);
+
 void
 parsec_dtd_tile_retain( parsec_dtd_tile_t *tile );
+
+/**
+ * Give back one reference on an object that lives in a mempool, where an idle
+ * object has a reference count of 1. Returns 1 if it was the last reference
+ * somebody holds, and the caller can take the object down.
+ *
+ * Whoever takes the object down reads what the other holders wrote to it before
+ * they let go. The reference counts are relaxed atomics, on the platforms with a
+ * weak memory model that is not enough to order the two: publish before giving
+ * the reference back, and look after having seen the last one.
+ */
+static inline int
+parsec_dtd_drop_reference( parsec_object_t *object )
+{
+    parsec_atomic_wmb();
+    if( 2 == parsec_atomic_fetch_dec_int32(&object->obj_reference_count) ) {
+        parsec_atomic_rmb();
+        return 1;
+    }
+    return 0;
+}
 
 /**
  * Register the MCA parameters of the DTD interface (dtd_window_size and the

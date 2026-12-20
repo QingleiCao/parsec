@@ -21,6 +21,11 @@ if(PARSEC_HAVE_CUDA)
     # copies constantly. Nothing else in the suite makes it reclaim memory,
     # where a copy left with readers leaks and teardown reports it.
     parsec_addtest_cmd(runtime/cuda/stress:gpu:capped ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/stress -n 512 -d 60 -- --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 32 --mca device_show_statistics 1)
+    # A task needs 8 blocks (its two tiles) and the device has 6: it can never be
+    # placed. It goes back to the scheduler and runs on a CPU instead of being
+    # retried for ever, so the timeout is what fails the test.
+    parsec_addtest_cmd(runtime/cuda/stress:gpu:capped:oversized ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/stress -n 512 -d 60 -- --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 6 --mca device_show_statistics 1)
+    set_tests_properties(runtime/cuda/stress:gpu:capped:oversized PROPERTIES TIMEOUT 60)
     if(PARSEC_DEBUG OR PARSEC_DEBUG_NOISIER)
       # device_inject_disable is debug-only. It sends a task back out through
       # parsec_device_kernel_cleanout(), the exit that skips the pop stage.
@@ -97,6 +102,24 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_cmd(runtime/cuda/gpu_output_copy:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_output_copy)
     set_tests_properties(runtime/cuda/gpu_output_copy:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
+  if(TARGET gpu_shift_completion)
+    # Self-checking: the result is the exit code. Several threads, so that the
+    # completions run by other threads than the one that manages the device.
+    parsec_addtest_cmd(runtime/cuda/gpu_shift_completion:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_shift_completion --mca runtime_num_cores 4)
+    set_tests_properties(runtime/cuda/gpu_shift_completion:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    # The same, with the flag set by the runtime on every task
+    parsec_addtest_cmd(runtime/cuda/gpu_shift_completion:gpu:mca ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_shift_completion -m --mca runtime_num_cores 4 --mca device_shift_completion 1)
+    set_tests_properties(runtime/cuda/gpu_shift_completion:gpu:mca PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
+  if(TARGET gemm_small_tiles)
+    # Self-checking: the result is the exit code. Tiles small enough for the
+    # manager of the device to be the bottleneck, with the completions run by the
+    # manager and by the worker threads.
+    parsec_addtest_cmd(runtime/cuda/gemm_small_tiles:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gemm_small_tiles -b 16 -m 16 -n 16 -k 8 -- --mca device_cuda_enabled 2)
+    set_tests_properties(runtime/cuda/gemm_small_tiles:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    parsec_addtest_cmd(runtime/cuda/gemm_small_tiles:gpu:shift ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gemm_small_tiles -b 16 -m 16 -n 16 -k 8 -- --mca device_cuda_enabled 2 --mca device_shift_completion 1)
+    set_tests_properties(runtime/cuda/gemm_small_tiles:gpu:shift PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
   foreach(_name gpu_rw_new gpu_writeback_other)
     if(TARGET ${_name})
       # Self-checking: the result is the exit code.
@@ -104,6 +127,20 @@ if(PARSEC_HAVE_CUDA)
       set_tests_properties(runtime/cuda/${_name}:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     endif()
   endforeach()
+  if(TARGET user_gpu_copy)
+    # The tile takes 4 blocks and the device has 2, but its device copy is the user's: the tasks run.
+    parsec_addtest_cmd(runtime/cuda/user_gpu_copy:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/user_gpu_copy --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 2)
+    set_tests_properties(runtime/cuda/user_gpu_copy:gpu PROPERTIES
+                         TIMEOUT 60
+                         PASS_REGULAR_EXPRESSION "TEST PASSED: 64 of 64 CUDA bodies ran")
+  endif()
+  if(TARGET gpu_reshape)
+    # Reshaping a value that only a device holds needs the communication engine
+    # to take device memory, which a process without MPI never does and an MPI
+    # without CUDA support does not either. The test leaves that chain out
+    # then, so the same entry works with every MPI library.
+    parsec_addtest_cmd(runtime/cuda/gpu_reshape:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_reshape --mca device_cuda_enabled 1)
+  endif()
   if(TARGET ptg_pingpong)
     parsec_addtest_cmd(runtime/cuda/ptg_pingpong:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/ptg_pingpong --mca device_cuda_enabled 2 --mca device_show_statistics 1)
     set_tests_properties(runtime/cuda/ptg_pingpong:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
@@ -123,6 +160,8 @@ if(PARSEC_HAVE_CUDA)
   if(TARGET dtd_gpu_late_successor)
     parsec_addtest_cmd(runtime/cuda/dtd_gpu_late_successor:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_late_successor --mca device_cuda_enabled 2 --mca device_cuda_memory_use 10)
     set_tests_properties(runtime/cuda/dtd_gpu_late_successor:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+    parsec_addtest_cmd(runtime/cuda/dtd_gpu_late_successor:gpu:small ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_late_successor --mca device_cuda_enabled 2 --mca device_cuda_memory_number_of_blocks 4)
+    set_tests_properties(runtime/cuda/dtd_gpu_late_successor:gpu:small PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     # The GPUs cannot read each other's memory: a task on the second one can
     # only get what the first wrote through the host.
     parsec_addtest_cmd(runtime/cuda/dtd_gpu_late_successor:gpu:nopeer ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_late_successor --mca device_cuda_enabled 2 --mca device_cuda_memory_use 10 --mca device_cuda_nvlink_mask 0)

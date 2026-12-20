@@ -73,6 +73,7 @@ static void parsec_data_construct(parsec_data_t* obj )
     obj->owner_device     = -1;
     obj->preferred_device = -1;
     obj->auto_sized       = 0;
+    obj->auto_displ       = 0;
     obj->key              = 0;
     obj->span             = 0;
     obj->nb_copies        = 0;
@@ -127,8 +128,11 @@ static void parsec_data_release_copies(parsec_data_t* obj, int keep_held_host)
                 PARSEC_DATA_COPY_RELEASE(copy);
                 break;
             }
+            int claimed_device_copy = 0;
             if( keep_held_host && !releasable && (NULL == copy->older)
-             && ((0 != copy->readers) || (copy->super.super.obj_reference_count > 1)) ) {
+             && ((0 != copy->readers) || (copy->super.super.obj_reference_count > 1)
+                 || !(claimed_device_copy = parsec_atomic_cas_int32(&copy->readers, 0,
+                                                                    -PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL))) ) {
                 /* A copy on an accelerator that somebody still reads, or holds,
                  * must stay attached: whoever holds it dereferences its original
                  * (a reader handing its pin back does so to find the data to
@@ -141,6 +145,13 @@ static void parsec_data_release_copies(parsec_data_t* obj, int keep_held_host)
             }
             assert(obj->super.obj_reference_count > 1);
             parsec_data_copy_detach( obj, copy, i );
+            if( claimed_device_copy ) {
+                /* The device never saw the copy change hands: it frees the memory of what it
+                 * finds detached when it gets to it. The claim only had to keep it from
+                 * emptying the copy, and dropping the data, from under us while we did. */
+                (void)parsec_atomic_fetch_add_int32(&copy->readers,
+                                                    PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL);
+            }
             if ( releasable ) {
                 /**
                  * GPU copies are normally stored in LRU lists, and must be
@@ -382,7 +393,12 @@ void parsec_data_end_transfer_ownership_to_copy(parsec_data_t* data,
                          device, data, copy, access_mode);
     assert( NULL != copy );
     assert(copy->data_transfer_status != PARSEC_DATA_STATUS_UNDER_TRANSFER /* this must be set by the caller */);
-    if( PARSEC_FLOW_ACCESS_READ & access_mode ) {
+    /* A copy that already holds the latest, not yet written back, value stays
+     * owned when it is only read: nothing is shared with another copy, so
+     * demoting it would let the device reclaim it as if the host had its value. */
+    if( (PARSEC_FLOW_ACCESS_READ & access_mode)
+     && ((PARSEC_DATA_COHERENCY_OWNED != copy->coherency_state)
+         || (PARSEC_FLOW_ACCESS_WRITE & access_mode)) ) {
         copy->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
     }
     if( PARSEC_FLOW_ACCESS_WRITE & access_mode ) {
@@ -491,7 +507,14 @@ int parsec_data_start_transfer_ownership_to_copy(parsec_data_t* data,
         for( i = 0; i < parsec_nb_devices; i++ ) {
             if( NULL == data->device_copies[i] ) continue;
             if( PARSEC_DATA_COHERENCY_INVALID == data->device_copies[i]->coherency_state ) continue;
-            assert(data->device_copies[i]->data_transfer_status != PARSEC_DATA_STATUS_UNDER_TRANSFER);
+            /* A copy being filled is invalid and was skipped above. One that
+             * still holds its value and is marked under transfer is at one end
+             * of a write-back to the host: the device copy it reads, or the host
+             * copy it overwrites with an older version. Demoting it to shared
+             * is harmless (the host copy already is): the write-back completion
+             * marks both ends shared with the version that reached the host,
+             * which is older than the one the new owner is about to write.
+             */
             data->device_copies[i]->coherency_state = PARSEC_DATA_COHERENCY_SHARED;
         }
     }
@@ -605,8 +628,11 @@ parsec_data_create( parsec_data_t **holder,
         parsec_data_copy_attach(data, data_copy, 0);
 
         if( !parsec_atomic_cas_ptr(holder, NULL, data) ) {
+            /* Somebody else was faster: drop everything that was created, the
+             * data included, and use theirs. */
             parsec_data_copy_detach(data, data_copy, 0);
             PARSEC_DATA_COPY_RELEASE(data_copy);
+            PARSEC_OBJ_RELEASE(data);
             data = *holder;
         }
     } else {
