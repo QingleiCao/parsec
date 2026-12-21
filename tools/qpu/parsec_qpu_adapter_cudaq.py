@@ -90,6 +90,7 @@ class Circuit:
         self.ops = []           # (name, q0, q1 or None, parameter slot or None, angle or None); a measurement is ("measure", q, ...)
         self.scaled = []        # (slot, coefficient) of every angle that is a coefficient times a parameter
         self.measured = []      # the measured qubits, by increasing index: bit i of a result is qubit i
+        self.all_measured = False   # measured is 0, 1, ..., qubits - 1: a result read backwards is the value
         self.kernel = None      # built by the thread that runs the jobs, at the first job that needs it
 
 
@@ -213,6 +214,7 @@ def read_circuit(text):
         circuit.ops.append((name, q0, q1, slot, angle))
         at += 1
     circuit.measured = sorted(measured)
+    circuit.all_measured = circuit.measured == list(range(circuit.qubits))
     circuit.scaled = sorted(set((op[3], op[4]) for op in circuit.ops if op[3] is not None))
     if not measured:
         refuse("the circuit measures nothing")      # which is no circuit to PaRSEC: its writer writes none
@@ -397,6 +399,8 @@ class Simulator:
         # waited for the last one. So the seed is set at once, and is the one
         # the next sample draws from.
         self.cudaq.set_random_seed((mix64(mix64(self.seed) ^ key) & 0x7FFFFFFF) or 1)
+        # sample_async even with one QPU: after a new seed, sample took about
+        # 110 ms more a job on an A100 (CUDA-Q 0.17), sample_async nothing.
         if circuit.params:
             result = self.cudaq.sample_async(circuit.kernel, values, shots_count=shots, qpu_id=self.qpu).get()
         else:
@@ -406,10 +410,13 @@ class Simulator:
         for bits, count in result.items():
             if len(bits) != len(circuit.measured):
                 raise RuntimeError("a result of another width than what was measured")
-            value = 0
-            for position, bit in enumerate(bits):       # character i is the i-th measured qubit
-                if bit == "1":
-                    value |= 1 << circuit.measured[position]
+            if circuit.all_measured:
+                value = int(bits[::-1], 2)                  # character i is qubit i
+            else:
+                value = 0
+                for position, bit in enumerate(bits):       # character i is the i-th measured qubit
+                    if bit == "1":
+                        value |= 1 << circuit.measured[position]
             counts[value] = counts.get(value, 0) + int(count)
             total += int(count)
         if total != shots:
