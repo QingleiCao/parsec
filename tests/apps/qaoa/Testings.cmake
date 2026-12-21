@@ -90,6 +90,8 @@ if(PARSEC_HAVE_QPU)
   qaoa_addtest(apps/qaoa:rand:sync ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -y -g rand:12:6:2:2 -T 3 -R 6 -P 1 ${_qaoa})
   # A generated instance, as for a measurement: 8 blocks of 10 qubits, two layers.
   qaoa_addtest(apps/qaoa:generated ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g 8:10:4:3 -p 2 -T 4 -R 3 -s 256 ${_qaoa})
+  # Blocks of different sizes: 4 and 6 vertices in turn on a grid (-g with lists).
+  qaoa_addtest(apps/qaoa:mixed ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa})
 
   # Several QPUs. Three on one rank: the blocks' jobs go to whichever has a
   # place, or each block names its own (-Q), and the answers are the
@@ -103,6 +105,8 @@ if(PARSEC_HAVE_QPU)
   qaoa_addtest(apps/qaoa:qpus:fail:named ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -Q -F keys ${_qaoa} --mca device_qpu_devices "mock|mock")
   qaoa_addtest(apps/qaoa:qpus:grid ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:6:2:2 -T 3 -R 3 ${_qaoa}
                --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=3 max_outstanding=3")
+  qaoa_addtest(apps/qaoa:qpus:mixed ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa}
+               --mca device_qpu_devices "mock|mock|mock")
 
   # The same with device_qpu_bind = finish, and mocks whose first job of a
   # circuit takes 3 ms longer: which QPU a task goes to is another matter

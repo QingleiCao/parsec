@@ -37,7 +37,9 @@
  *   -g [TOPO:]K:N:C:X  instead: K blocks of N vertices, C chords per block,
  *                  X edges between neighbouring blocks; the blocks joined as
  *                  a ring (default), a square grid, all pairs (complete) or
- *                  a ring with random pairs added (rand)
+ *                  a ring with random pairs added (rand). N and C may be
+ *                  lists a,b,.. that the blocks take in turn (blocks of
+ *                  different sizes)
  *   -p LAYERS  -T STEPS  -R ROUNDS  -s SHOTS  -P PATIENCE  -S SEED
  *   -F MODE        what happens to the jobs:
  *                    none   nothing (default)
@@ -777,7 +779,7 @@ int main(int argc, char *argv[])
     if( chosen ) {
         if( NULL != generated ) {
             if( 0 != qaoa_instance_spec(&inst, generated, cfg.seed) ) {
-                fprintf(stderr, "testing_qaoa: -g takes [ring|grid|complete|rand:]blocks:vertices:chords:cross, and %s is not a graph that exists\n", generated);
+                fprintf(stderr, "testing_qaoa: -g takes [ring|grid|complete|rand:]blocks:vertices[,..]:chords[,..]:cross, and %s is not a graph that exists\n", generated);
                 parsec_tests_abort(parsec, 1);
             }
         } else if( 0 != qaoa_instance_named(&inst, (NULL != name) ? name : "ring64") ) {

@@ -682,7 +682,8 @@ two quantum evaluations each.
 | `qaoa_reference` | The sequential reference; with `-b`, every job a blocking call through the mock (system A) |
 
 Instances: `-i NAME` for a fixed one, or `-g [ring|grid|complete|rand:]K:N:C:X`
-for K blocks of N vertices. `-M` prints one line a script can read, `-L PREFIX`
+for K blocks of N vertices; N and C may be lists that the blocks take in turn,
+`grid:16:20,28:10,14:2` for blocks of 20 and 28 vertices. `-M` prints one line a script can read, `-L PREFIX`
 the timestamps of every job and update. With several QPUs the blocks' jobs go
 to whichever QPU of their rank has a place; `-Q` makes every block name its
 own QPU. With QPUs on several ranks, the blocks' quantum tasks go to those

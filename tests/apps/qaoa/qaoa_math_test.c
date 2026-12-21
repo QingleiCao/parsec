@@ -163,6 +163,59 @@ static void test_instances_pinned(void)
     }
 }
 
+/* Groups of their own sizes (-g with lists): the graph of before when every
+ * entry is the same; blocks of the sizes asked for otherwise; and no list
+ * that cannot be read or does not fit. */
+static void test_instances_sized(void)
+{
+    static const struct { const char *list, *plain; } same[] = {
+        { "grid:16:10,10:4,4:2", "grid:16:10:4:2" }, { "16:12,12,12:5:3", "16:12:5:3" },
+        { "ring:16:10,10,10,10:4:2", "ring:16:10:4:2" }, { NULL, NULL }
+    };
+    static const char *const refused[] = {
+        "grid:16:6,0:2:2", "grid:16:6,,8:2:2", "grid:16:6,8,:2:2", "grid:16:6,8:2:2,3", "ring:2:5,6,7:1:1",
+        "grid:16:4,8:3:2", "ring:2:1,2:0:3", "16:10:4:2x", "16:10:4", "grid:16:-6,8:2:2", NULL
+    };
+    qaoa_instance_t a, b;
+
+    for( int i = 0; NULL != same[i].list; i++ ) {
+        EXPECT(0 == qaoa_instance_spec(&a, same[i].list, 1), "%s could not be built", same[i].list);
+        EXPECT(0 == qaoa_instance_spec(&b, same[i].plain, 1), "%s could not be built", same[i].plain);
+        EXPECT((instance_digest(&a) == instance_digest(&b)) && (0 == strcmp(a.name, b.name)),
+               "%s is not %s (%s, %s)", same[i].list, same[i].plain, a.name, b.name);
+        qaoa_instance_free(&a);
+        qaoa_instance_free(&b);
+    }
+    /* Blocks of 6 and 8 vertices in turn, with 2 and 4 chords: inside each
+     * block its cycle and its chords; two edges for each of the 24 pairs of
+     * neighbours of the grid. */
+    EXPECT(0 == qaoa_instance_spec(&a, "grid:16:6,8:2,4:2", 1), "grid:16:6,8:2,4:2 could not be built");
+    EXPECT((112 == a.graph.n) && (208 == a.graph.m) && (16 == a.part.nb_blocks) && (8 == a.part.max_block) &&
+           (2 == a.part.nb_colours) && (0 == strcmp(a.name, "grid16x6-8")),
+           "grid:16:6,8:2,4:2 is %s: %d vertices, %d edges, %d blocks of %d at most, %d colours", a.name, a.graph.n,
+           a.graph.m, a.part.nb_blocks, a.part.max_block, a.part.nb_colours);
+    for( int blk = 0; blk < a.part.nb_blocks; blk++ ) {
+        int inside = 0;
+        for( int e = 0; e < a.graph.m; e++ ) {
+            inside += (a.part.block_of[a.graph.eu[e]] == blk) && (a.part.block_of[a.graph.ev[e]] == blk);
+        }
+        EXPECT((qaoa_block_size(&a.part, blk) == ((blk % 2) ? 8 : 6)) && (inside == ((blk % 2) ? 12 : 8)),
+               "grid:16:6,8:2,4:2: block %d has %d vertices and %d edges inside", blk, qaoa_block_size(&a.part, blk), inside);
+    }
+    EXPECT(0x7aa58adeebdd8a7bULL == instance_digest(&a), "grid:16:6,8:2,4:2 has other edges than it had (digest %016llx)",
+           (unsigned long long)instance_digest(&a));
+    qaoa_instance_free(&a);
+    /* Three sizes for four blocks: the list is taken in turn. */
+    EXPECT(0 == qaoa_instance_spec(&a, "ring:4:3,4,5:0:1", 1), "ring:4:3,4,5:0:1 could not be built");
+    EXPECT((15 == a.graph.n) && (19 == a.graph.m) && (3 == qaoa_block_size(&a.part, 0)) && (4 == qaoa_block_size(&a.part, 1)) &&
+           (5 == qaoa_block_size(&a.part, 2)) && (3 == qaoa_block_size(&a.part, 3)),
+           "ring:4:3,4,5:0:1 has %d vertices and %d edges", a.graph.n, a.graph.m);
+    qaoa_instance_free(&a);
+    for( int i = 0; NULL != refused[i]; i++ ) {
+        EXPECT(0 != qaoa_instance_spec(&a, refused[i], 1), "%s was made", refused[i]);
+    }
+}
+
 static void test_structure(void)
 {
     for( int i = 0; NULL != qaoa_instance_names[i]; i++ ) {
@@ -1220,6 +1273,7 @@ static void test_statistics(void)
 int main(void)
 {
     test_instances_pinned();
+    test_instances_sized();
     test_structure();
     test_decomposition();
     test_bit_order();

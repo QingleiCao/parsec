@@ -93,6 +93,13 @@ int qaoa_graph_blocks(qaoa_graph_t *g, int nb_blocks, int block_size, int chords
 int qaoa_graph_blocks_shaped(qaoa_graph_t *g, const char *topology, int nb_blocks, int block_size, int chords, int cross,
                              uint64_t seed);
 
+/** The same with groups of their own sizes: group b has sizes[b] vertices
+ *  and chords[b] chords (arrays of nb_blocks), and its vertices come after
+ *  those of groups 0 .. b-1. With one size and one number of chords for
+ *  every group it is qaoa_graph_blocks_shaped(), edge for edge. */
+int qaoa_graph_blocks_sized(qaoa_graph_t *g, const char *topology, int nb_blocks, const int *sizes, const int *chords,
+                            int cross, uint64_t seed);
+
 /** The cut of an assignment given as one 0/1 byte per vertex. */
 double qaoa_graph_cut(const qaoa_graph_t *g, const unsigned char *x);
 
@@ -145,7 +152,10 @@ int  qaoa_instance_blocks(qaoa_instance_t *inst, int nb_blocks, int block_size, 
 /** An instance from a specification "[TOPOLOGY:]K:N:C:X": K groups of N
  *  vertices, C chords per group, X edges per pair of joined groups, joined as
  *  TOPOLOGY says (ring by default; see qaoa_graph_blocks_shaped), one block
- *  per group. What -g takes in the programs. Returns 0 or -1. */
+ *  per group. N and C may be lists "a,b,.." of at most K entries: group b
+ *  takes the (b mod length)-th entry of each (qaoa_graph_blocks_sized), so
+ *  "grid:16:20,28:10,14:2" alternates groups of 20 and 28 vertices. What -g
+ *  takes in the programs. Returns 0 or -1. */
 int qaoa_instance_spec(qaoa_instance_t *inst, const char *spec, uint64_t seed);
 
 void qaoa_instance_free(qaoa_instance_t *inst);

@@ -6,6 +6,7 @@
 
 #include "qaoa_graph.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -225,26 +226,51 @@ int qaoa_graph_blocks(qaoa_graph_t *g, int nb_blocks, int block_size, int chords
 int qaoa_graph_blocks_shaped(qaoa_graph_t *g, const char *topology, int nb_blocks, int block_size, int chords, int cross,
                              uint64_t seed)
 {
+    int *sizes, *chords_of, rc;
+
+    if( nb_blocks < 1 ) return -1;
+    sizes     = (int*)malloc((size_t)nb_blocks * sizeof(int));
+    chords_of = (int*)malloc((size_t)nb_blocks * sizeof(int));
+    for( int b = 0; b < nb_blocks; b++ ) { sizes[b] = block_size; chords_of[b] = chords; }
+    rc = qaoa_graph_blocks_sized(g, topology, nb_blocks, sizes, chords_of, cross, seed);
+    free(sizes);
+    free(chords_of);
+    return rc;
+}
+
+int qaoa_graph_blocks_sized(qaoa_graph_t *g, const char *topology, int nb_blocks, const int *sizes, const int *chords,
+                            int cross, uint64_t seed)
+{
     edge_list_t list = { NULL, NULL, NULL, 0, 0 };
     uint64_t draw = 0;
-    int *pa = NULL, *pb = NULL, nb_pairs;
+    int *pa = NULL, *pb = NULL, *off, nb_pairs;
     int rc;
 
-    if( (nb_blocks < 1) || (block_size < 1) || (chords < 0) || (cross < 0) ) return -1;
+    if( (nb_blocks < 1) || (cross < 0) ) return -1;
     /* What is asked for has to exist: chords beyond the cycle, and distinct
      * pairs between two groups. */
-    if( chords > block_size * (block_size - 1) / 2 - ((block_size >= 3) ? block_size : block_size - 1) ) return -1;
-    if( (nb_blocks > 1) && (cross > block_size * block_size) ) return -1;
+    for( int b = 0; b < nb_blocks; b++ ) {
+        const int n = sizes[b];
+        if( (n < 1) || (chords[b] < 0) ) return -1;
+        if( chords[b] > n * (n - 1) / 2 - ((n >= 3) ? n : n - 1) ) return -1;
+    }
     if( 0 > (nb_pairs = block_pairs(topology, nb_blocks, seed, &pa, &pb)) ) return -1;
+    for( int i = 0; i < nb_pairs; i++ ) {
+        if( (long)cross > (long)sizes[pa[i]] * (long)sizes[pb[i]] ) { free(pa); free(pb); return -1; }
+    }
+    /* Group b's vertices come after those of the groups before it. */
+    off = (int*)malloc(((size_t)nb_blocks + 1) * sizeof(int));
+    off[0] = 0;
+    for( int b = 0; b < nb_blocks; b++ ) off[b + 1] = off[b] + sizes[b];
 
     for( int b = 0; b < nb_blocks; b++ ) {
-        const int base = b * block_size, first = list.m;
+        const int base = off[b], block_size = sizes[b], first = list.m;
         /* The cycle of the group, which is one edge for two vertices. */
         for( int i = 0; (i < block_size) && (block_size >= 2); i++ ) {
             if( (2 == block_size) && (1 == i) ) break;
             edge_list_add(&list, base + i, base + (i + 1) % block_size, weight_of(mix(mix(seed) ^ (++draw))));
         }
-        for( int c = 0; c < chords; ) {
+        for( int c = 0; c < chords[b]; ) {
             const uint64_t h = mix(mix(seed) ^ (++draw));
             const int i = (int)(h % (uint64_t)block_size);
             int j = (int)((h >> 32) % (uint64_t)(block_size - 1));
@@ -260,15 +286,16 @@ int qaoa_graph_blocks_shaped(qaoa_graph_t *g, const char *topology, int nb_block
         const int first = list.m;
         for( int c = 0; c < cross; ) {
             const uint64_t h = mix(mix(seed) ^ (++draw));
-            const int u = pa[i] * block_size + (int)(h % (uint64_t)block_size);
-            const int v = pb[i] * block_size + (int)((h >> 32) % (uint64_t)block_size);
+            const int u = off[pa[i]] + (int)(h % (uint64_t)sizes[pa[i]]);
+            const int v = off[pb[i]] + (int)((h >> 32) % (uint64_t)sizes[pb[i]]);
             if( edge_list_has(&list, first, u, v) ) continue;
             edge_list_add(&list, u, v, weight_of(mix(h)));
             c++;
         }
     }
     free(pa); free(pb);
-    rc = qaoa_graph_from_edges(g, nb_blocks * block_size, list.m, list.u, list.v, list.w);
+    rc = qaoa_graph_from_edges(g, off[nb_blocks], list.m, list.u, list.v, list.w);
+    free(off);
     edge_list_free(&list);
     return rc;
 }
@@ -456,11 +483,32 @@ int qaoa_instance_named(qaoa_instance_t *inst, const char *name)
     return rc;
 }
 
+/* A list "a,b,c" of at most `most` integers 0 .. INT_MAX into out[], from s;
+ * *end is where it stopped. Returns its length, or -1. */
+static int read_list(const char *s, const char **end, int *out, int most)
+{
+    int n = 0;
+    for( ;; ) {
+        char *e;
+        long v;
+        if( (*s < '0') || (*s > '9') || (n == most) ) return -1;
+        v = strtol(s, &e, 10);
+        if( v > INT_MAX ) return -1;
+        out[n++] = (int)v;
+        s = e;
+        if( ',' != *s ) break;
+        s++;
+    }
+    *end = s;
+    return n;
+}
+
 int qaoa_instance_spec(qaoa_instance_t *inst, const char *spec, uint64_t seed)
 {
     char topology[16] = "ring";
-    int k = 0, n = 0, c = 0, x = 0, rc;
-    const char *numbers = spec;
+    int k = 0, x = 0, nn, nc, rc = -1, same = 1;
+    int *n_list = NULL, *c_list = NULL, *sizes = NULL, *chords = NULL, *block_of = NULL;
+    const char *numbers = spec, *at;
     const char *colon = strchr(spec, ':');
 
     if( (NULL != colon) && ((spec[0] < '0') || (spec[0] > '9')) ) {
@@ -469,13 +517,43 @@ int qaoa_instance_spec(qaoa_instance_t *inst, const char *spec, uint64_t seed)
         topology[colon - spec] = '\0';
         numbers = colon + 1;
     }
-    if( 4 != sscanf(numbers, "%d:%d:%d:%d", &k, &n, &c, &x) ) return -1;
+    /* K:N:C:X, where N and C may be lists of at most K entries: group b has
+     * the (b mod length)-th of each. */
+    if( (1 != read_list(numbers, &at, &k, 1)) || (k < 1) || (':' != *at) ) return -1;
+    n_list = (int*)malloc((size_t)k * sizeof(int));
+    c_list = (int*)malloc((size_t)k * sizeof(int));
+    if( (0 > (nn = read_list(at + 1, &at, n_list, k))) || (':' != *at) ||
+        (0 > (nc = read_list(at + 1, &at, c_list, k))) || (':' != *at) ||
+        (1 != read_list(at + 1, &at, &x, 1)) || ('\0' != *at) ) goto done;
+    sizes  = (int*)malloc((size_t)k * sizeof(int));
+    chords = (int*)malloc((size_t)k * sizeof(int));
+    for( int b = 0; b < k; b++ ) {
+        sizes[b]  = n_list[b % nn];
+        chords[b] = c_list[b % nc];
+        same = same && (sizes[b] == sizes[0]);
+    }
     memset(inst, 0, sizeof(*inst));
-    rc = qaoa_graph_blocks_shaped(&inst->graph, topology, k, n, c, x, seed);
-    if( 0 == strcmp(topology, "ring") ) snprintf(inst->name, sizeof(inst->name), "blocks%dx%d", k, n);
-    else snprintf(inst->name, sizeof(inst->name), "%s%dx%d", topology, k, n);
-    if( 0 == rc ) rc = qaoa_partition_contiguous(&inst->part, &inst->graph, n);
+    rc = qaoa_graph_blocks_sized(&inst->graph, topology, k, sizes, chords, x, seed);
+    /* The name of before when every group has the same size; else the sizes
+     * as given, cut short if they do not fit. */
+    if( 0 == strcmp(topology, "ring") ) snprintf(inst->name, sizeof(inst->name), "blocks%dx", k);
+    else snprintf(inst->name, sizeof(inst->name), "%s%dx", topology, k);
+    for( int i = 0; i < (same ? 1 : nn); i++ ) {
+        const size_t len = strlen(inst->name);
+        snprintf(inst->name + len, sizeof(inst->name) - len, "%s%d", (0 == i) ? "" : "-", n_list[i]);
+    }
+    if( 0 == rc ) {
+        /* One block per group, in order. */
+        block_of = (int*)malloc((size_t)inst->graph.n * sizeof(int));
+        for( int b = 0, v = 0; b < k; b++ ) {
+            for( int i = 0; i < sizes[b]; i++ ) block_of[v++] = b;
+        }
+        rc = qaoa_partition_from_blocks(&inst->part, &inst->graph, k, block_of);
+    }
     if( 0 != rc ) qaoa_instance_free(inst);
+
+  done:
+    free(n_list); free(c_list); free(sizes); free(chords); free(block_of);
     return rc;
 }
 
