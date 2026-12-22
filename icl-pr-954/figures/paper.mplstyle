@@ -1,0 +1,42 @@
+# Publication style for two-column CS/HPC venues. Font sizes assume the
+# figure is placed at its native width (use figtools.figsize()).
+font.family        : serif
+font.serif         : TeX Gyre Termes, Nimbus Roman, Times New Roman, DejaVu Serif
+font.size          : 8
+axes.titlesize     : 8
+axes.labelsize     : 8
+xtick.labelsize    : 7
+ytick.labelsize    : 7
+legend.fontsize    : 7
+legend.frameon     : False
+legend.handlelength: 2.0
+mathtext.fontset   : stix
+
+axes.linewidth     : 0.6
+axes.grid          : True
+grid.color         : 0.85
+grid.linewidth     : 0.4
+grid.linestyle     : -
+axes.axisbelow     : True
+axes.spines.top    : False
+axes.spines.right  : False
+axes.prop_cycle    : cycler('color', ['2E5E9A','D9634C','2A9D8F','903241','E2B85A','8FC1DE'])
+
+lines.linewidth    : 1.0
+lines.markersize   : 3.5
+lines.markeredgewidth : 0.6
+errorbar.capsize   : 2
+
+xtick.major.width  : 0.6
+ytick.major.width  : 0.6
+xtick.major.size   : 2.5
+ytick.major.size   : 2.5
+xtick.direction    : out
+ytick.direction    : out
+
+figure.dpi         : 150
+savefig.dpi        : 300
+savefig.bbox       : tight
+savefig.pad_inches : 0.02
+pdf.fonttype       : 42
+ps.fonttype        : 42

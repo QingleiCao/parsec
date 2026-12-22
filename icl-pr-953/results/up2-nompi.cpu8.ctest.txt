@@ -1,0 +1,362 @@
+Test project ~/py-parsec-deps/unwritten/build/up2-nompi
+        Start   1: launcher:shm
+  1/177 Test   #1: launcher:shm .................................................   Passed    0.00 sec
+        Start   2: parsec_build_tests
+  2/177 Test   #2: parsec_build_tests ...........................................   Passed    9.53 sec
+        Start   3: class/atomics
+  3/177 Test   #3: class/atomics ................................................   Passed    0.03 sec
+        Start   4: class/rwlock
+  4/177 Test   #4: class/rwlock .................................................   Passed    0.02 sec
+        Start   5: class/lifo
+  5/177 Test   #5: class/lifo ...................................................   Passed    1.20 sec
+        Start   6: class/heap
+  6/177 Test   #6: class/heap ...................................................   Passed    0.15 sec
+        Start   7: class/list
+  7/177 Test   #7: class/list ...................................................   Passed    1.27 sec
+        Start   8: class/hash
+  8/177 Test   #8: class/hash ...................................................   Passed    0.25 sec
+        Start   9: class/obj_allocator
+  9/177 Test   #9: class/obj_allocator ..........................................   Passed    2.51 sec
+        Start  10: class/class_init
+ 10/177 Test  #10: class/class_init .............................................   Passed    7.46 sec
+        Start  11: class/future
+ 11/177 Test  #11: class/future .................................................   Passed    0.04 sec
+        Start  12: class/future_datacopy
+ 12/177 Test  #12: class/future_datacopy ........................................   Passed    0.04 sec
+        Start  13: class/private_mempool
+ 13/177 Test  #13: class/private_mempool ........................................   Passed    0.03 sec
+        Start  14: class/atomics:inline
+ 14/177 Test  #14: class/atomics:inline .........................................   Passed    0.04 sec
+        Start  15: class/rwlock:inline
+ 15/177 Test  #15: class/rwlock:inline ..........................................   Passed    0.04 sec
+        Start  16: class/lifo:inline
+ 16/177 Test  #16: class/lifo:inline ............................................   Passed    1.27 sec
+        Start  17: class/list:inline
+ 17/177 Test  #17: class/list:inline ............................................   Passed    1.55 sec
+        Start  18: class/hash:inline
+ 18/177 Test  #18: class/hash:inline ............................................   Passed    0.22 sec
+        Start  19: class/obj_allocator:inline
+ 19/177 Test  #19: class/obj_allocator:inline ...................................   Passed    3.32 sec
+        Start  20: class/class_init:inline
+ 20/177 Test  #20: class/class_init:inline ......................................   Passed    7.11 sec
+        Start  21: api/trim_chores
+ 21/177 Test  #21: api/trim_chores ..............................................   Passed    0.02 sec
+        Start  22: api/init_fini
+ 22/177 Test  #22: api/init_fini ................................................   Passed    0.10 sec
+        Start  23: api/kv_config:config
+ 23/177 Test  #23: api/kv_config:config .........................................   Passed    0.06 sec
+        Start  24: api/kv_config:fallback
+ 24/177 Test  #24: api/kv_config:fallback .......................................   Passed    0.07 sec
+        Start  25: api/kv_config:nullcfg
+ 25/177 Test  #25: api/kv_config:nullcfg ........................................   Passed    0.08 sec
+        Start  26: api/kv_config:badvalue
+ 26/177 Test  #26: api/kv_config:badvalue .......................................   Passed    0.05 sec
+        Start  27: api/kv_config:legacy
+ 27/177 Test  #27: api/kv_config:legacy .........................................   Passed    0.06 sec
+        Start  28: api/kv_config:symbol
+ 28/177 Test  #28: api/kv_config:symbol .........................................   Passed    0.06 sec
+        Start  29: api/kv_config:nowarn
+ 29/177 Test  #29: api/kv_config:nowarn .........................................   Passed    0.05 sec
+        Start  30: api/kv_config:warnkey
+ 30/177 Test  #30: api/kv_config:warnkey ........................................   Passed    0.06 sec
+        Start  31: api/kv_config:warnvalue
+ 31/177 Test  #31: api/kv_config:warnvalue ......................................   Passed    0.08 sec
+        Start  32: api/mca_overlay
+ 32/177 Test  #32: api/mca_overlay ..............................................   Passed    0.03 sec
+        Start  33: api/mca_overlay:nowarn
+ 33/177 Test  #33: api/mca_overlay:nowarn .......................................   Passed    0.03 sec
+        Start  34: api/mca_overlay:warnkey
+ 34/177 Test  #34: api/mca_overlay:warnkey ......................................   Passed    0.03 sec
+        Start  35: api/mca_overlay:warnvalue
+ 35/177 Test  #35: api/mca_overlay:warnvalue ....................................   Passed    0.05 sec
+        Start  36: api/taskpool_config
+ 36/177 Test  #36: api/taskpool_config ..........................................   Passed    0.06 sec
+        Start  37: api/taskpool_config:context
+ 37/177 Test  #37: api/taskpool_config:context ..................................   Passed    0.15 sec
+        Start  38: api/taskpool_config:scheduler
+ 38/177 Test  #38: api/taskpool_config:scheduler ................................   Passed    0.03 sec
+        Start  39: api/taskpool_config:nowarn
+ 39/177 Test  #39: api/taskpool_config:nowarn ...................................   Passed    0.04 sec
+        Start  40: api/taskpool_config:warnkey
+ 40/177 Test  #40: api/taskpool_config:warnkey ..................................   Passed    0.05 sec
+        Start  41: api/taskpool_config:warnvalue
+ 41/177 Test  #41: api/taskpool_config:warnvalue ................................   Passed    0.05 sec
+        Start  42: api/touch
+ 42/177 Test  #42: api/touch ....................................................   Passed    0.04 sec
+        Start  43: api/touch:inline
+ 43/177 Test  #43: api/touch:inline .............................................   Passed    0.03 sec
+        Start  44: api/device_config:off
+ 44/177 Test  #44: api/device_config:off ........................................   Passed    0.08 sec
+        Start  45: api/device_config:one
+ 45/177 Test  #45: api/device_config:one ........................................***Skipped   0.30 sec
+        Start  46: api/compose
+ 46/177 Test  #46: api/compose ..................................................   Passed    0.03 sec
+        Start  47: api/arena_datatype
+ 47/177 Test  #47: api/arena_datatype ...........................................   Passed    0.01 sec
+        Start  48: api/comm_reshape
+ 48/177 Test  #48: api/comm_reshape .............................................   Passed    0.07 sec
+        Start  49: api/taskpool_free_unenqueued
+ 49/177 Test  #49: api/taskpool_free_unenqueued .................................   Passed    0.10 sec
+        Start  50: api/taskpool_wait
+ 50/177 Test  #50: api/taskpool_wait ............................................   Passed    0.76 sec
+        Start  51: api/taskpool_wait_first
+ 51/177 Test  #51: api/taskpool_wait_first ......................................   Passed    0.19 sec
+        Start  52: api/taskpool_wait_first:test
+ 52/177 Test  #52: api/taskpool_wait_first:test .................................   Passed    0.16 sec
+        Start  53: api/taskpool_wait_first:start
+ 53/177 Test  #53: api/taskpool_wait_first:start ................................   Passed    0.31 sec
+        Start  54: api/taskpool_wait_first:start:test
+ 54/177 Test  #54: api/taskpool_wait_first:start:test ...........................   Passed    0.30 sec
+        Start  55: runtime/scheduling:ap
+ 55/177 Test  #55: runtime/scheduling:ap ........................................   Passed    4.56 sec
+        Start  56: runtime/scheduling:gd
+ 56/177 Test  #56: runtime/scheduling:gd ........................................   Passed    2.31 sec
+        Start  57: runtime/scheduling:ip
+ 57/177 Test  #57: runtime/scheduling:ip ........................................   Passed    0.86 sec
+        Start  58: runtime/scheduling:lfq
+ 58/177 Test  #58: runtime/scheduling:lfq .......................................   Passed    0.51 sec
+        Start  59: runtime/scheduling:lhq
+ 59/177 Test  #59: runtime/scheduling:lhq .......................................   Passed    1.32 sec
+        Start  60: runtime/scheduling:ll
+ 60/177 Test  #60: runtime/scheduling:ll ........................................   Passed    0.43 sec
+        Start  61: runtime/scheduling:llp
+ 61/177 Test  #61: runtime/scheduling:llp .......................................   Passed    0.37 sec
+        Start  62: runtime/scheduling:ltq
+ 62/177 Test  #62: runtime/scheduling:ltq .......................................   Passed    0.37 sec
+        Start  63: runtime/scheduling:pbq
+ 63/177 Test  #63: runtime/scheduling:pbq .......................................   Passed    0.35 sec
+        Start  64: runtime/scheduling:rnd
+ 64/177 Test  #64: runtime/scheduling:rnd .......................................   Passed    0.35 sec
+        Start  65: runtime/scheduling:spq
+ 65/177 Test  #65: runtime/scheduling:spq .......................................   Passed    0.36 sec
+        Start  66: runtime/scheduling/llp_order
+ 66/177 Test  #66: runtime/scheduling/llp_order .................................   Passed    0.02 sec
+        Start  67: runtime/scheduling/llp_concurrent_push
+ 67/177 Test  #67: runtime/scheduling/llp_concurrent_push .......................   Passed    0.27 sec
+        Start  68: runtime/nb_tasks/hold_user_trigger
+ 68/177 Test  #68: runtime/nb_tasks/hold_user_trigger ...........................   Passed    0.03 sec
+        Start  69: runtime/nb_tasks/nested_wait_callback
+ 69/177 Test  #69: runtime/nb_tasks/nested_wait_callback ........................   Passed    0.02 sec
+        Start  70: runtime/nb_tasks/nested_wait_other_stream
+ 70/177 Test  #70: runtime/nb_tasks/nested_wait_other_stream ....................   Passed    0.02 sec
+        Start  71: runtime/nb_tasks/nested_wait_other_stream:keep_none
+ 71/177 Test  #71: runtime/nb_tasks/nested_wait_other_stream:keep_none ..........   Passed    0.02 sec
+        Start  72: runtime/nb_tasks/callback_adds_taskpool
+ 72/177 Test  #72: runtime/nb_tasks/callback_adds_taskpool ......................   Passed    0.02 sec
+        Start  73: runtime/nb_tasks/complete_outside_loop
+ 73/177 Test  #73: runtime/nb_tasks/complete_outside_loop .......................   Passed    0.02 sec
+        Start  74: runtime/nb_tasks/recursive_completion
+ 74/177 Test  #74: runtime/nb_tasks/recursive_completion ........................   Passed    0.02 sec
+        Start  75: runtime/nb_tasks/defer_max_param
+ 75/177 Test  #75: runtime/nb_tasks/defer_max_param .............................   Passed    0.02 sec
+        Start  76: runtime/nb_tasks/defer_max_param:off
+ 76/177 Test  #76: runtime/nb_tasks/defer_max_param:off .........................   Passed    0.02 sec
+        Start  77: runtime/nb_tasks/defer_max_param:4
+ 77/177 Test  #77: runtime/nb_tasks/defer_max_param:4 ...........................   Passed    0.02 sec
+        Start  78: runtime/arena_classes
+ 78/177 Test  #78: runtime/arena_classes ........................................   Passed    0.10 sec
+        Start  79: runtime/data_copy_release_race
+ 79/177 Test  #79: runtime/data_copy_release_race ...............................   Passed    1.98 sec
+        Start  80: collections/reduce
+ 80/177 Test  #80: collections/reduce ...........................................   Passed    0.02 sec
+        Start  81: collections/reshape
+ 81/177 Test  #81: collections/reshape ..........................................   Passed    0.04 sec
+        Start  82: collections/reshape:mt
+ 82/177 Test  #82: collections/reshape:mt .......................................   Passed    0.03 sec
+        Start  83: collections/reshape/shape
+ 83/177 Test  #83: collections/reshape/shape ....................................   Passed    0.04 sec
+        Start  84: collections/reshape/shape:mt
+ 84/177 Test  #84: collections/reshape/shape:mt .................................   Passed    0.03 sec
+        Start  85: collections/reshape/input_single_copy
+ 85/177 Test  #85: collections/reshape/input_single_copy ........................   Passed    0.02 sec
+        Start  86: collections/reshape/input_single_copy:mt
+ 86/177 Test  #86: collections/reshape/input_single_copy:mt .....................   Passed    0.02 sec
+        Start  87: collections/reshape/remote_multiple_outs_same_pred_flow
+ 87/177 Test  #87: collections/reshape/remote_multiple_outs_same_pred_flow ......   Passed    0.05 sec
+        Start  88: collections/reshape/remote_multiple_outs_same_pred_flow:mt
+ 88/177 Test  #88: collections/reshape/remote_multiple_outs_same_pred_flow:mt ...   Passed    0.05 sec
+        Start  89: collections/reshape/avoidable
+ 89/177 Test  #89: collections/reshape/avoidable ................................   Passed    0.04 sec
+        Start  90: collections/reshape/writeback
+ 90/177 Test  #90: collections/reshape/writeback ................................   Passed    0.02 sec
+        Start  91: collections/reshape/writeback:mt
+ 91/177 Test  #91: collections/reshape/writeback:mt .............................   Passed    0.02 sec
+        Start  92: collections/reshape/shape_arena_size
+ 92/177 Test  #92: collections/reshape/shape_arena_size .........................   Passed    0.02 sec
+        Start  93: collections/matrix/band
+ 93/177 Test  #93: collections/matrix/band ......................................   Passed    0.07 sec
+        Start  94: dsl/ptg/ptgpp/output_NULL
+ 94/177 Test  #94: dsl/ptg/ptgpp/output_NULL ....................................   Passed    0.01 sec
+        Start  95: dsl/ptg/ptgpp/output_NULL_true
+ 95/177 Test  #95: dsl/ptg/ptgpp/output_NULL_true ...............................   Passed    0.01 sec
+        Start  96: dsl/ptg/ptgpp/output_NULL_false
+ 96/177 Test  #96: dsl/ptg/ptgpp/output_NULL_false ..............................   Passed    0.00 sec
+        Start  97: dsl/ptg/ptgpp/output_NEW
+ 97/177 Test  #97: dsl/ptg/ptgpp/output_NEW .....................................   Passed    0.00 sec
+        Start  98: dsl/ptg/ptgpp/output_NEW_true
+ 98/177 Test  #98: dsl/ptg/ptgpp/output_NEW_true ................................   Passed    0.00 sec
+        Start  99: dsl/ptg/ptgpp/output_NEW_false
+ 99/177 Test  #99: dsl/ptg/ptgpp/output_NEW_false ...............................   Passed    0.00 sec
+        Start 100: dsl/ptg/ptgpp/rw_new
+100/177 Test #100: dsl/ptg/ptgpp/rw_new .........................................   Passed    0.00 sec
+        Start 101: dsl/ptg/ptgpp/rw_new:exit
+101/177 Test #101: dsl/ptg/ptgpp/rw_new:exit ....................................   Passed    0.00 sec
+        Start 102: dsl/ptg/ptgpp/shape_type
+102/177 Test #102: dsl/ptg/ptgpp/shape_type .....................................   Passed    0.00 sec
+        Start 103: dsl/ptg/ptgpp/shape_not_code
+103/177 Test #103: dsl/ptg/ptgpp/shape_not_code .................................   Passed    0.00 sec
+        Start 104: dsl/ptg/ptgpp/auto_removed
+104/177 Test #104: dsl/ptg/ptgpp/auto_removed ...................................   Passed    0.00 sec
+        Start 105: dsl/ptg/ptgpp/forward_RW_NULL
+105/177 Test #105: dsl/ptg/ptgpp/forward_RW_NULL ................................   Passed    0.03 sec
+        Start 106: dsl/ptg/ptgpp/forward_READ_NULL
+106/177 Test #106: dsl/ptg/ptgpp/forward_READ_NULL ..............................   Passed    0.02 sec
+        Start 107: dsl/ptg/ptgpp/write_check
+107/177 Test #107: dsl/ptg/ptgpp/write_check ....................................   Passed    0.02 sec
+        Start 108: dsl/ptg/ptgpp/new_copy
+108/177 Test #108: dsl/ptg/ptgpp/new_copy .......................................   Passed    0.02 sec
+        Start 109: dsl/ptg/ptgpp/new_zero_size
+109/177 Test #109: dsl/ptg/ptgpp/new_zero_size ..................................   Passed    0.02 sec
+        Start 110: dsl/ptg/ptgpp/must_fail_too_many_in_deps
+110/177 Test #110: dsl/ptg/ptgpp/must_fail_too_many_in_deps .....................   Passed    0.02 sec
+        Start 111: dsl/ptg/ptgpp/must_fail_too_many_out_deps
+111/177 Test #111: dsl/ptg/ptgpp/must_fail_too_many_out_deps ....................   Passed    0.01 sec
+        Start 112: dsl/ptg/ptgpp/must_fail_too_many_read_flows
+112/177 Test #112: dsl/ptg/ptgpp/must_fail_too_many_read_flows ..................   Passed    0.01 sec
+        Start 113: dsl/ptg/ptgpp/must_fail_too_many_write_flows
+113/177 Test #113: dsl/ptg/ptgpp/must_fail_too_many_write_flows .................   Passed    0.01 sec
+        Start 114: dsl/ptg/ptgpp/must_fail_too_many_local_vars
+114/177 Test #114: dsl/ptg/ptgpp/must_fail_too_many_local_vars ..................   Passed    0.01 sec
+        Start 115: dsl/ptg/user-defined-functions/udf
+115/177 Test #115: dsl/ptg/user-defined-functions/udf ...........................   Passed    0.02 sec
+        Start 116: dsl/ptg/branching/hashtable
+116/177 Test #116: dsl/ptg/branching/hashtable ..................................   Passed    0.02 sec
+        Start 117: dsl/ptg/branching/idxarray
+117/177 Test #117: dsl/ptg/branching/idxarray ...................................   Passed    0.02 sec
+        Start 118: dsl/ptg/startup1
+118/177 Test #118: dsl/ptg/startup1 .............................................   Passed    0.07 sec
+        Start 119: dsl/ptg/startup2
+119/177 Test #119: dsl/ptg/startup2 .............................................   Passed    0.11 sec
+        Start 120: dsl/ptg/startup3
+120/177 Test #120: dsl/ptg/startup3 .............................................   Passed    0.40 sec
+        Start 121: dsl/ptg/strange
+121/177 Test #121: dsl/ptg/strange ..............................................   Passed    0.13 sec
+        Start 122: dsl/ptg/dynamic_termdet
+122/177 Test #122: dsl/ptg/dynamic_termdet ......................................   Passed    0.03 sec
+        Start 123: dsl/ptg/batch_cpu
+123/177 Test #123: dsl/ptg/batch_cpu ............................................   Passed    0.02 sec
+        Start 124: dsl/ptg/receive_ctx
+124/177 Test #124: dsl/ptg/receive_ctx ..........................................   Passed    0.02 sec
+        Start 125: dsl/ptg/receive_shape
+125/177 Test #125: dsl/ptg/receive_shape ........................................   Passed    0.02 sec
+        Start 126: dsl/dtd/empty
+126/177 Test #126: dsl/dtd/empty ................................................   Passed    0.02 sec
+        Start 127: dsl/dtd/config
+127/177 Test #127: dsl/dtd/config ...............................................   Passed    0.03 sec
+        Start 128: dsl/dtd/config:context
+128/177 Test #128: dsl/dtd/config:context .......................................   Passed    0.03 sec
+        Start 129: dsl/dtd/task_generation
+129/177 Test #129: dsl/dtd/task_generation ......................................   Passed   23.71 sec
+        Start 130: dsl/dtd/task_inserting_task
+130/177 Test #130: dsl/dtd/task_inserting_task ..................................   Passed    0.03 sec
+        Start 131: dsl/dtd/insert_window_stress
+131/177 Test #131: dsl/dtd/insert_window_stress .................................   Passed    0.07 sec
+        Start 132: dsl/dtd/insert_window_two_taskpools
+132/177 Test #132: dsl/dtd/insert_window_two_taskpools ..........................   Passed    0.05 sec
+        Start 133: dsl/dtd/insert_window_one_thread
+133/177 Test #133: dsl/dtd/insert_window_one_thread .............................   Passed    0.02 sec
+        Start 134: dsl/dtd/task_insertion
+134/177 Test #134: dsl/dtd/task_insertion .......................................   Passed    0.63 sec
+        Start 135: dsl/dtd/war
+135/177 Test #135: dsl/dtd/war ..................................................   Passed    0.03 sec
+        Start 136: dsl/dtd/reader_release
+136/177 Test #136: dsl/dtd/reader_release .......................................   Passed    0.14 sec
+        Start 137: dsl/dtd/war_loop:cpu
+137/177 Test #137: dsl/dtd/war_loop:cpu .........................................   Passed    0.05 sec
+        Start 138: dsl/dtd/interleave_actions
+138/177 Test #138: dsl/dtd/interleave_actions ...................................   Passed    0.03 sec
+        Start 139: dsl/dtd/bench_arg_passing
+139/177 Test #139: dsl/dtd/bench_arg_passing ....................................   Passed    0.41 sec
+        Start 140: dsl/dtd/task_class_decl
+140/177 Test #140: dsl/dtd/task_class_decl ......................................   Passed    0.03 sec
+        Start 141: dsl/dtd/allreduce
+141/177 Test #141: dsl/dtd/allreduce ............................................   Passed    0.03 sec
+        Start 142: dsl/dtd/broadcast
+142/177 Test #142: dsl/dtd/broadcast ............................................   Passed    0.03 sec
+        Start 143: dsl/dtd/data_flush
+143/177 Test #143: dsl/dtd/data_flush ...........................................   Passed    0.03 sec
+        Start 144: dsl/dtd/flush_late_users
+144/177 Test #144: dsl/dtd/flush_late_users .....................................   Passed    0.17 sec
+        Start 145: dsl/dtd/global_id_for_dc_assumed
+145/177 Test #145: dsl/dtd/global_id_for_dc_assumed .............................   Passed    0.03 sec
+        Start 146: dsl/dtd/hierarchy
+146/177 Test #146: dsl/dtd/hierarchy ............................................   Passed    0.03 sec
+        Start 147: dsl/dtd/insert_task_interface
+147/177 Test #147: dsl/dtd/insert_task_interface ................................   Passed    0.03 sec
+        Start 148: dsl/dtd/flag_dont_track
+148/177 Test #148: dsl/dtd/flag_dont_track ......................................   Passed    0.03 sec
+        Start 149: dsl/dtd/atomic_write
+149/177 Test #149: dsl/dtd/atomic_write .........................................   Passed    0.11 sec
+        Start 150: dsl/dtd/atomic_write_misuse_combined_access
+150/177 Test #150: dsl/dtd/atomic_write_misuse_combined_access ..................   Passed    0.02 sec
+        Start 151: dsl/dtd/atomic_write_misuse_two_atomic_flows
+151/177 Test #151: dsl/dtd/atomic_write_misuse_two_atomic_flows .................   Passed    0.02 sec
+        Start 152: dsl/dtd/atomic_write_misuse_atomic_pushout
+152/177 Test #152: dsl/dtd/atomic_write_misuse_atomic_pushout ...................   Passed    0.02 sec
+        Start 153: dsl/dtd/atomic_write_misuse_atomic_and_other_flow
+153/177 Test #153: dsl/dtd/atomic_write_misuse_atomic_and_other_flow ............   Passed    0.02 sec
+        Start 154: dsl/dtd/multiple_handle_wait
+154/177 Test #154: dsl/dtd/multiple_handle_wait .................................   Passed    0.74 sec
+        Start 155: dsl/dtd/null_as_tile
+155/177 Test #155: dsl/dtd/null_as_tile .........................................   Passed    0.03 sec
+        Start 156: dsl/dtd/reduce
+156/177 Test #156: dsl/dtd/reduce ...............................................   Passed    0.03 sec
+        Start 157: dsl/dtd/explicit_task_creation
+157/177 Test #157: dsl/dtd/explicit_task_creation ...............................   Passed    0.06 sec
+        Start 158: dsl/dtd/task_class_release
+158/177 Test #158: dsl/dtd/task_class_release ...................................   Passed    0.02 sec
+        Start 159: dsl/dtd/template_counter
+159/177 Test #159: dsl/dtd/template_counter .....................................   Passed    0.03 sec
+        Start 160: dsl/dtd/untie
+160/177 Test #160: dsl/dtd/untie ................................................   Passed    5.96 sec
+        Start 161: dsl/dtd/tp_enqueue_dequeue
+161/177 Test #161: dsl/dtd/tp_enqueue_dequeue ...................................   Passed    0.78 sec
+        Start 162: dsl/dtd/new_tile:cpu
+162/177 Test #162: dsl/dtd/new_tile:cpu .........................................   Passed    0.03 sec
+        Start 163: dsl/dtd/new_copy:cpu
+163/177 Test #163: dsl/dtd/new_copy:cpu .........................................   Passed    0.03 sec
+        Start 164: dsl/dtd/batch_cpu
+164/177 Test #164: dsl/dtd/batch_cpu ............................................   Passed    0.02 sec
+        Start 165: dsl/dtd/batch_cpu:disabled
+165/177 Test #165: dsl/dtd/batch_cpu:disabled ...................................   Passed    0.02 sec
+        Start 166: apps/merge_sort
+166/177 Test #166: apps/merge_sort ..............................................   Passed    0.03 sec
+        Start 167: apps/stencil
+167/177 Test #167: apps/stencil .................................................   Passed    0.03 sec
+        Start 168: dsl/dtd/decl_must_fail:profile_info_on_value
+168/177 Test #168: dsl/dtd/decl_must_fail:profile_info_on_value .................   Passed    0.89 sec
+        Start 169: dsl/dtd/decl_must_fail:profile_info_on_flow
+169/177 Test #169: dsl/dtd/decl_must_fail:profile_info_on_flow ..................   Passed    0.25 sec
+        Start 170: dsl/dtd/decl_must_fail:region_bits_on_flow
+170/177 Test #170: dsl/dtd/decl_must_fail:region_bits_on_flow ...................   Passed    0.12 sec
+        Start 171: dsl/dtd/decl_must_fail:pushout_on_value
+171/177 Test #171: dsl/dtd/decl_must_fail:pushout_on_value ......................   Passed    0.12 sec
+        Start 172: dsl/dtd/decl_must_fail:affinity_on_ref
+172/177 Test #172: dsl/dtd/decl_must_fail:affinity_on_ref .......................   Passed    0.11 sec
+        Start 173: dsl/dtd/decl_must_fail:affinity_on_scratch
+173/177 Test #173: dsl/dtd/decl_must_fail:affinity_on_scratch ...................   Passed    0.12 sec
+        Start 174: dsl/dtd/decl_must_fail:affinity_on_float
+174/177 Test #174: dsl/dtd/decl_must_fail:affinity_on_float .....................   Passed    0.12 sec
+        Start 175: dsl/dtd/decl_must_fail:affinity_on_wide_integer
+175/177 Test #175: dsl/dtd/decl_must_fail:affinity_on_wide_integer ..............   Passed    0.13 sec
+        Start 176: dsl/dtd/decl_must_fail:affinity_on_struct
+176/177 Test #176: dsl/dtd/decl_must_fail:affinity_on_struct ....................   Passed    0.12 sec
+        Start 177: dsl/dtd/decl_must_fail:affinity_on_info
+177/177 Test #177: dsl/dtd/decl_must_fail:affinity_on_info ......................   Passed    0.12 sec
+
+100% tests passed, 0 tests failed out of 177
+
+Total Test time (real) =  92.06 sec
+
+The following tests did not run:
+	 45 - api/device_config:one (Skipped)

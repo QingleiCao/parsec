@@ -1,0 +1,16 @@
+build,variant,runs,aborts,segfaults,other_failures
+up12-debug,gpu,30,0,1,0
+up12-debug,small,30,0,2,0
+up12-debug,nopeer,30,0,0,0
+up1base-debug,gpu,30,0,0,0
+up1base-debug,small,30,0,3,0
+up1base-debug,nopeer,30,0,1,0
+up1-debug,gpu,30,0,1,0
+up1-debug,small,30,0,4,0
+up1-debug,nopeer,30,0,0,0
+up2-debug,gpu,30,0,1,0
+up2-debug,small,30,0,4,0
+up2-debug,nopeer,30,0,0,0
+up2base-debug,gpu,30,0,0,0
+up2base-debug,small,30,0,6,0
+up2base-debug,nopeer,30,1,0,0

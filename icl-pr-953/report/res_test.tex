@@ -1,0 +1,10 @@
+PTG, 1 process, copy by the completing thread & 16 values + 2 loads & passes & 16 values + 2 loads & passes \\
+PTG, 1 process, copy queued & 16 values + 2 loads & passes & 16 values + 2 loads & passes \\
+PTG, 1 process, build without MPI & 16 values + 2 loads & passes & not run & not run \\
+\midrule
+DTD, 2 ranks, one GPU & 48 values + 6 versions & passes & 48 values + 18 versions & passes \\
+DTD, 3 ranks, one GPU & 48 values + 6 versions & passes & 48 values + 18 versions & passes \\
+DTD, 2 ranks, one GPU, copy queued & 48 values + 6 versions & passes & 48 values + 18 versions & passes \\
+DTD, 1 rank, one GPU & passes & passes & passes & passes \\
+DTD, 2 ranks, CPU & passes & passes & passes & passes \\
+DTD, 3 ranks, CPU & passes & passes & passes & passes \\

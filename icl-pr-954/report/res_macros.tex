@@ -1,0 +1,39 @@
+\newcommand{\NREG}{15}
+\newcommand{\NUNREG}{12}
+\newcommand{\NCOUNT}{3}
+\newcommand{\SENTBASE}{6.5}
+\newcommand{\SENTHEAD}{1.5}
+\newcommand{\SENTONE}{1.5}
+\newcommand{\REGA}{+4}
+\newcommand{\REGAWIN}{14}
+\newcommand{\UNREGA}{+40}
+\newcommand{\UNREGAWIN}{12}
+\newcommand{\LOSSA}{-27}
+\newcommand{\LOSSAWIN}{0}
+\newcommand{\BACKA}{+2}
+\newcommand{\BACKAWIN}{7}
+\newcommand{\REGB}{+2}
+\newcommand{\REGBWIN}{12}
+\newcommand{\UNREGB}{+32}
+\newcommand{\UNREGBWIN}{12}
+\newcommand{\LOSSB}{-20}
+\newcommand{\LOSSBWIN}{0}
+\newcommand{\BACKB}{+7}
+\newcommand{\BACKBWIN}{9}
+\newcommand{\REGC}{0}
+\newcommand{\REGCWIN}{8}
+\newcommand{\UNREGC}{+2}
+\newcommand{\UNREGCWIN}{8}
+\newcommand{\LOSSC}{-1}
+\newcommand{\LOSSCWIN}{4}
+\newcommand{\BACKC}{0}
+\newcommand{\BACKCWIN}{7}
+\newcommand{\NOOPA}{+1.2}
+\newcommand{\NOOPCTLA}{-1.0}
+\newcommand{\NOOPB}{+3.0}
+\newcommand{\NOOPCTLB}{+1.0}
+\newcommand{\NOOPTEXT}{with one tile, 4.06 and 4.10\,\textmu s per task on master and with the PR, $+1.2\,\%$ [$-3.5$, $+3.6$] run by run (slower in 9 of 15 runs), against $-1.0\,\%$ (6 of 15) for the control and $0\,\%$ (6 of 12) for the same two libraries with the benchmark that does not register its memory; with three tiles, 5.18 and 5.40\,\textmu s per task on master and with the PR, $+3.0\,\%$ [$+0.4$, $+5.0$] run by run (slower in 12 of 15 runs), against $+1.0\,\%$ (11 of 15) for the control and $-0.1\,\%$ (6 of 12) for the same two libraries with the benchmark that does not register its memory}
+\newcommand{\CPUSTATUS}{no change seen}
+\newcommand{\CPUSUMMARY}{empty tasks, 2 series: the 24 medians differ from master's by $-1.6\,\%$ to $+4.7\,\%$, as those of a control build do}
+\newcommand{\CPUTEXT}{Empty DTD tasks on one core: insertion, execution and flush, with one and three tiles per task, with a window of 8000 tasks and without one. Optimized builds without GPU support, 12 interleaved runs in each of 2 series on one node, the first with the node idle and the second while other jobs used it (Table~\ref{tab:cpu}). The 24 medians of the PR differ from master's by $-1.6\,\%$ to $+4.7\,\%$. For the 20 of them that are longer than 100\,ns per task the change is between $-1.6\,\%$ and $+1.3\,\%$; the other 4 are the execution with a window, 12 to 16\,ns per task, where the largest change is $+0.7$\,ns. No phase is more than 1\,\% slower in both series. The build of \upr{953}, which changes no code that these tasks run, was timed in the same rounds as a control: its medians differ from master's by $-1.9\,\%$ to $+3.6\,\%$. The timings do not separate the PR from that control. A third series, on a node whose 40 hardware threads were all busy (\texttt{b05}), is not used: there one build takes from 443 to 850\,ns per task from one run to the next (execution without a window, one tile, master), so its medians say nothing at this precision. Its file is with the raw data.}
+\newcommand{\DATAROWS}{504}

@@ -1,0 +1,505 @@
+table,item,configuration,build,quantity,value
+new-test,version,"cpu, 1 ranks, job cpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 1 ranks, job cpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 1 ranks, job cpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2 ranks, job cpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3 ranks, job cpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 2q ranks, job cpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 3q ranks, job cpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 1 ranks, job cpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2 ranks, job cpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3 ranks, job cpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 2q ranks, job cpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"cpu, 3q ranks, job cpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuA, run 1",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuA, run 1",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuA, run 1",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuA, run 1",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuA, run 1",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuA, run 1",up1base-debug,wrong values / version checks / load checks,0 / 16 / 4
+new-test,version,"gpu, 2 ranks, job gpuA, run 1",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3 ranks, job gpuA, run 1",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 2q ranks, job gpuA, run 1",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3q ranks, job gpuA, run 1",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 1 ranks, job gpuA, run 2",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuA, run 2",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuA, run 2",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuA, run 2",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuA, run 2",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuA, run 2",up1base-debug,wrong values / version checks / load checks,0 / 16 / 4
+new-test,version,"gpu, 2 ranks, job gpuA, run 2",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3 ranks, job gpuA, run 2",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 2q ranks, job gpuA, run 2",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3q ranks, job gpuA, run 2",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 1 ranks, job gpuA, run 3",up1-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuA, run 3",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuA, run 3",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuA, run 3",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuA, run 3",up1-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuA, run 3",up1base-debug,wrong values / version checks / load checks,0 / 16 / 4
+new-test,version,"gpu, 2 ranks, job gpuA, run 3",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3 ranks, job gpuA, run 3",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 2q ranks, job gpuA, run 3",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 3q ranks, job gpuA, run 3",up1base-debug,wrong values / version checks / load checks,19 / 12 / 6
+new-test,version,"gpu, 1 ranks, job gpuB, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuB, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuB, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuB, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuB, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuB, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuB, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuB, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuB, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuB, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuB, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuB, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuB, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuB, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuB, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuC, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuC, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuC, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuD, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuD, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuD, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuD, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuD, run 1",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuD, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuD, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuD, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuD, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuD, run 2",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuD, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuD, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3 ranks, job gpuD, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2q ranks, job gpuD, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 3q ranks, job gpuD, run 3",up12-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 1 ranks, job gpuE, run 1",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuE, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuE, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuE, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuE, run 1",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuE, run 2",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuE, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuE, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuE, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuE, run 2",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 1 ranks, job gpuE, run 3",up1x-debug,wrong values / version checks / load checks,0 / 0 / 0
+new-test,version,"gpu, 2 ranks, job gpuE, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3 ranks, job gpuE, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 2q ranks, job gpuE, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+new-test,version,"gpu, 3q ranks, job gpuE, run 3",up1x-debug,wrong values / version checks / load checks,25 / 4 / 4
+suite,CPU suite,"debug, paranoid, MPI, CUDA",up1base-debug,tests / pass / skipped / failed,424 / 394 / 28 / 2: dsl/dtd/tile_version (Failed); dsl/dtd/tile_version:mp:2 (Failed)
+suite,"GPU tests, one V100","debug, paranoid, MPI, CUDA",up1base-debug,tests / pass / skipped / failed,127 / 124 / 2 / 1: dsl/dtd/tile_version:gpu (Failed)
+suite,CPU suite,"debug, paranoid, MPI, CUDA",up1-debug,tests / pass / skipped / failed,424 / 396 / 28 / 0
+suite,"GPU tests, one V100","debug, paranoid, MPI, CUDA",up1-debug,tests / pass / skipped / failed,127 / 125 / 2 / 0
+suite,CPU suite,"debug, paranoid, MPI, CUDA",up12-debug,tests / pass / skipped / failed,425 / 397 / 28 / 0
+suite,"GPU tests, one V100","debug, paranoid, MPI, CUDA",up12-debug,tests / pass / skipped / failed,130 / 127 / 2 / 1: runtime/cuda/dtd_gpu_late_successor:gpu:small (SEGFAULT)
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,3 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,6 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,0 / 1 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up1-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up1-debug,segfaults / aborts / other failures of runs,4 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up1-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,2 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),e4db313f1,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),e4db313f1,GB sent from the host to the GPU,6.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),4faba33c0,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),4faba33c0,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),97efbd4db,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),97efbd4db,GB sent from the host to the GPU,6.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),8bd668a17,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),8bd668a17,GB sent from the host to the GPU,1.5
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"4843 [4755, 4966]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,4faba33c0,GFlop/s: median [quartiles],"5053 [5010, 5095]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,e4db313f1u,GFlop/s: median [quartiles],"3066 [2867, 3165]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,4faba33c0u,GFlop/s: median [quartiles],"4364 [3920, 4455]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,8bd668a17,GFlop/s: median [quartiles],"4385 [3932, 4440]"
+gemm-rate-run-by-run,"n = 8192, tile 512",15 runs,4faba33c0 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","+4.3 [+3.6, +5.9], 14"
+gemm-rate-run-by-run,"n = 8192, tile 512",12 runs,4faba33c0u / e4db313f1u,"change in percent: median [quartiles], runs in which the first is faster","+40.3 [+37.6, +50.0], 12"
+gemm-rate-run-by-run,"n = 8192, tile 512",12 runs,e4db313f1u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","-27.4 [-32.0, -24.1], 0"
+gemm-rate-run-by-run,"n = 8192, tile 512",12 runs,4faba33c0u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","+2.0 [-5.2, +9.6], 7"
+gemm-rate,"n = 8192, tile 512","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4934.7
+gemm-rate,"n = 8192, tile 512","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4986.8
+gemm-rate,"n = 8192, tile 512","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4946.2
+gemm-rate,"n = 8192, tile 512","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4854.9
+gemm-rate,"n = 8192, tile 512","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4881.1
+gemm-rate,"n = 8192, tile 512","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4892.9
+gemm-rate,"n = 8192, tile 512","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4970.1
+gemm-rate,"n = 8192, tile 512","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4879.9
+gemm-rate,"n = 8192, tile 512","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4808.5
+gemm-rate,"n = 8192, tile 512","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4741.0
+gemm-rate,"n = 8192, tile 512","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4740.3
+gemm-rate,"n = 8192, tile 512","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4726.3
+gemm-rate,"n = 8192, tile 512","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4729.1
+gemm-rate,"n = 8192, tile 512","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4819.1
+gemm-rate,"n = 8192, tile 512","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4699.6
+gemm-rate,"n = 8192, tile 512","file 1, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",5112.2
+gemm-rate,"n = 8192, tile 512","file 1, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",5118.6
+gemm-rate,"n = 8192, tile 512","file 1, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",5042.1
+gemm-rate,"n = 8192, tile 512","file 2, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",5069.0
+gemm-rate,"n = 8192, tile 512","file 2, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",5067.1
+gemm-rate,"n = 8192, tile 512","file 2, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",5103.6
+gemm-rate,"n = 8192, tile 512","file 2, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",4908.0
+gemm-rate,"n = 8192, tile 512","file 2, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",5085.5
+gemm-rate,"n = 8192, tile 512","file 2, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",5048.6
+gemm-rate,"n = 8192, tile 512","file 3, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",5117.0
+gemm-rate,"n = 8192, tile 512","file 3, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",5020.6
+gemm-rate,"n = 8192, tile 512","file 3, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",4979.0
+gemm-rate,"n = 8192, tile 512","file 3, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",5035.7
+gemm-rate,"n = 8192, tile 512","file 3, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",5005.2
+gemm-rate,"n = 8192, tile 512","file 3, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",5006.0
+gemm-rate,"n = 8192, tile 512","file 2, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",2812.1
+gemm-rate,"n = 8192, tile 512","file 2, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",3357.3
+gemm-rate,"n = 8192, tile 512","file 2, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",2992.4
+gemm-rate,"n = 8192, tile 512","file 2, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",2973.2
+gemm-rate,"n = 8192, tile 512","file 2, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",3099.2
+gemm-rate,"n = 8192, tile 512","file 2, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",2904.6
+gemm-rate,"n = 8192, tile 512","file 3, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",3125.0
+gemm-rate,"n = 8192, tile 512","file 3, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",2972.6
+gemm-rate,"n = 8192, tile 512","file 3, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",2998.3
+gemm-rate,"n = 8192, tile 512","file 3, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",2834.3
+gemm-rate,"n = 8192, tile 512","file 3, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",3143.8
+gemm-rate,"n = 8192, tile 512","file 3, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",3009.3
+gemm-rate,"n = 8192, tile 512","file 2, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",4222.2
+gemm-rate,"n = 8192, tile 512","file 2, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",4244.2
+gemm-rate,"n = 8192, tile 512","file 2, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",3760.6
+gemm-rate,"n = 8192, tile 512","file 2, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",4194.9
+gemm-rate,"n = 8192, tile 512","file 2, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",4453.5
+gemm-rate,"n = 8192, tile 512","file 2, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",4357.2
+gemm-rate,"n = 8192, tile 512","file 3, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",4131.1
+gemm-rate,"n = 8192, tile 512","file 3, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",4507.7
+gemm-rate,"n = 8192, tile 512","file 3, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",4125.0
+gemm-rate,"n = 8192, tile 512","file 3, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",4154.0
+gemm-rate,"n = 8192, tile 512","file 3, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",4386.7
+gemm-rate,"n = 8192, tile 512","file 3, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",4170.1
+gemm-rate,"n = 8192, tile 512","file 1, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",4543.7
+gemm-rate,"n = 8192, tile 512","file 1, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",4395.7
+gemm-rate,"n = 8192, tile 512","file 1, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",4275.8
+gemm-rate,"n = 8192, tile 512","file 2, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",4452.6
+gemm-rate,"n = 8192, tile 512","file 2, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",3872.7
+gemm-rate,"n = 8192, tile 512","file 2, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",4402.6
+gemm-rate,"n = 8192, tile 512","file 2, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",4464.8
+gemm-rate,"n = 8192, tile 512","file 2, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",4064.0
+gemm-rate,"n = 8192, tile 512","file 2, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",4031.6
+gemm-rate,"n = 8192, tile 512","file 3, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",4115.4
+gemm-rate,"n = 8192, tile 512","file 3, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",3973.7
+gemm-rate,"n = 8192, tile 512","file 3, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",4421.2
+gemm-rate,"n = 8192, tile 512","file 3, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",3878.0
+gemm-rate,"n = 8192, tile 512","file 3, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",4400.4
+gemm-rate,"n = 8192, tile 512","file 3, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",4027.1
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"6207 [6061, 6310]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,4faba33c0,GFlop/s: median [quartiles],"6304 [6220, 6413]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,e4db313f1u,GFlop/s: median [quartiles],"4348 [4005, 4591]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,4faba33c0u,GFlop/s: median [quartiles],"5902 [5135, 6001]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,8bd668a17,GFlop/s: median [quartiles],"5310 [5146, 6060]"
+gemm-rate-run-by-run,"n = 8192, tile 1024",15 runs,4faba33c0 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","+1.8 [+0.2, +3.2], 12"
+gemm-rate-run-by-run,"n = 8192, tile 1024",12 runs,4faba33c0u / e4db313f1u,"change in percent: median [quartiles], runs in which the first is faster","+32.0 [+30.7, +40.9], 12"
+gemm-rate-run-by-run,"n = 8192, tile 1024",12 runs,e4db313f1u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","-19.8 [-24.3, -17.1], 0"
+gemm-rate-run-by-run,"n = 8192, tile 1024",12 runs,4faba33c0u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","+7.2 [+1.6, +10.2], 9"
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6179.2
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6318.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6059.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6400.7
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6148.3
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6367.1
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6193.4
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6226.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6225.2
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6152.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6108.5
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6256.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",5995.5
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6253.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6111.0
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",6428.9
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",6332.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",6464.8
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",6515.8
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",6299.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",6270.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",6393.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",6327.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",6283.3
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",6305.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",6200.2
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",6225.5
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",6167.2
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",6234.9
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",6497.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",3933.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",4007.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",4736.8
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",4244.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",4372.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",4594.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",4218.6
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",4260.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",4236.9
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",4061.2
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",3985.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",4537.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",4891.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",5249.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",5437.3
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",5980.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",5995.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",6123.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",5596.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",5567.7
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",6033.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",5820.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",5111.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",5961.5
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",6059.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",5783.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",6096.4
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",5473.4
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",4872.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",5711.1
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",5609.7
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",5463.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",5622.3
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",5079.9
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",5303.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",5940.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",5218.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",5633.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",4732.7
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"7074 [7024, 7102]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,4faba33c0,GFlop/s: median [quartiles],"7077 [7029, 7132]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,e4db313f1u,GFlop/s: median [quartiles],"6678 [6480, 6823]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,4faba33c0u,GFlop/s: median [quartiles],"6923 [6520, 6999]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,8bd668a17,GFlop/s: median [quartiles],"6725 [6531, 7035]"
+gemm-rate-run-by-run,"n = 16384, tile 2048",15 runs,4faba33c0 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","+0.1 [-0.2, +0.7], 8"
+gemm-rate-run-by-run,"n = 16384, tile 2048",12 runs,4faba33c0u / e4db313f1u,"change in percent: median [quartiles], runs in which the first is faster","+1.9 [-0.4, +4.6], 8"
+gemm-rate-run-by-run,"n = 16384, tile 2048",12 runs,e4db313f1u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","-0.7 [-1.9, +1.5], 4"
+gemm-rate-run-by-run,"n = 16384, tile 2048",12 runs,4faba33c0u / 8bd668a17,"change in percent: median [quartiles], runs in which the first is faster","+0.2 [-1.1, +2.5], 7"
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7122.3
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7084.7
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7085.5
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7127.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7093.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7080.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",7065.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7063.6
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",7032.5
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7104.8
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7002.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7022.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6985.0
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7086.1
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6991.2
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",7169.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",7080.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",7121.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",7077.5
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",7079.7
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",7089.7
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",7112.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",7041.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",7028.1
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",4faba33c0,"GFlop/s, median of passes 3 to 6",7171.8
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",4faba33c0,"GFlop/s, median of passes 3 to 6",7057.9
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",4faba33c0,"GFlop/s, median of passes 3 to 6",7013.0
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",4faba33c0,"GFlop/s, median of passes 3 to 6",7004.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",4faba33c0,"GFlop/s, median of passes 3 to 6",7002.9
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",4faba33c0,"GFlop/s, median of passes 3 to 6",7086.8
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",6687.1
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",6860.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",6815.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",6558.5
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",6792.6
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",6515.9
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",e4db313f1u,"GFlop/s, median of passes 3 to 6",6418.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",e4db313f1u,"GFlop/s, median of passes 3 to 6",6597.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",e4db313f1u,"GFlop/s, median of passes 3 to 6",6746.9
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",e4db313f1u,"GFlop/s, median of passes 3 to 6",6455.0
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",e4db313f1u,"GFlop/s, median of passes 3 to 6",6855.2
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",e4db313f1u,"GFlop/s, median of passes 3 to 6",6567.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",6995.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",6587.7
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",6788.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",7008.4
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",6963.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",6583.9
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",4faba33c0u,"GFlop/s, median of passes 3 to 6",6497.2
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",4faba33c0u,"GFlop/s, median of passes 3 to 6",6774.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",4faba33c0u,"GFlop/s, median of passes 3 to 6",6193.2
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",4faba33c0u,"GFlop/s, median of passes 3 to 6",6962.3
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",4faba33c0u,"GFlop/s, median of passes 3 to 6",6783.3
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",4faba33c0u,"GFlop/s, median of passes 3 to 6",6787.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",6799.9
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",7023.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",7080.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",6764.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",6659.5
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",6621.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",6461.5
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",6790.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",6644.0
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",8bd668a17,"GFlop/s, median of passes 3 to 6",6780.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",8bd668a17,"GFlop/s, median of passes 3 to 6",6659.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",8bd668a17,"GFlop/s, median of passes 3 to 6",6782.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",8bd668a17,"GFlop/s, median of passes 3 to 6",6949.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",8bd668a17,"GFlop/s, median of passes 3 to 6",6872.3
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",8bd668a17,"GFlop/s, median of passes 3 to 6",6777.3
+empty-gpu-task,noop1-us,all runs,e4db313f1,microseconds per task: median [quartiles],"4.06 [3.96, 4.13]"
+empty-gpu-task,noop1-us,all runs,4faba33c0,microseconds per task: median [quartiles],"4.10 [3.96, 4.24]"
+empty-gpu-task,noop1-us,all runs,e4db313f1u,microseconds per task: median [quartiles],"4.19 [4.03, 4.40]"
+empty-gpu-task,noop1-us,all runs,4faba33c0u,microseconds per task: median [quartiles],"4.14 [3.98, 4.29]"
+empty-gpu-task,noop1-us,all runs,8bd668a17,microseconds per task: median [quartiles],"4.10 [3.95, 4.22]"
+empty-gpu-task,noop3-us,all runs,e4db313f1,microseconds per task: median [quartiles],"5.18 [5.04, 5.41]"
+empty-gpu-task,noop3-us,all runs,4faba33c0,microseconds per task: median [quartiles],"5.40 [5.21, 5.61]"
+empty-gpu-task,noop3-us,all runs,e4db313f1u,microseconds per task: median [quartiles],"5.50 [5.26, 5.67]"
+empty-gpu-task,noop3-us,all runs,4faba33c0u,microseconds per task: median [quartiles],"5.46 [5.29, 5.69]"
+empty-gpu-task,noop3-us,all runs,8bd668a17,microseconds per task: median [quartiles],"5.34 [5.12, 5.58]"
+empty-gpu-task-run-by-run,noop1-us,15 runs,4faba33c0 / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is slower","+1.2 [-3.5, +3.6], 9"
+empty-gpu-task-run-by-run,noop1-us,15 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is slower","-1.0 [-3.1, +1.8], 6"
+empty-gpu-task-run-by-run,noop1-us,12 runs,4faba33c0u / e4db313f1u,"change of the time per task in percent: median [quartiles], runs in which the first is slower","-0.0 [-0.9, +3.6], 6"
+empty-gpu-task-run-by-run,noop3-us,15 runs,4faba33c0 / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is slower","+3.0 [+0.4, +5.0], 12"
+empty-gpu-task-run-by-run,noop3-us,15 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is slower","+1.0 [-1.5, +8.3], 11"
+empty-gpu-task-run-by-run,noop3-us,12 runs,4faba33c0u / e4db313f1u,"change of the time per task in percent: median [quartiles], runs in which the first is slower","-0.1 [-2.7, +5.4], 6"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","2084.95 / 2087.50, +0.1"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","2205.15 / 2232.40, +1.2"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","11.70 / 11.80, +0.9"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","13.90 / 14.55, +4.7"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","1715.80 / 1709.95, -0.3"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","2165.75 / 2194.55, +1.3"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","7181.00 / 7184.25, +0.0"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","7591.70 / 7592.65, +0.0"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","12.35 / 12.45, +0.8"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","16.05 / 16.40, +2.2"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","5787.00 / 5770.20, -0.3"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","6768.00 / 6790.65, +0.3"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","1738.75 / 1734.50, -0.2"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","1805.25 / 1798.55, -0.4"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","442.90 / 448.40, +1.2"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","448.10 / 451.65, +0.8"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","2688.55 / 2676.45, -0.5"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","2800.95 / 2782.50, -0.7"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","5731.75 / 5737.90, +0.1"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","5761.25 / 5822.90, +1.1"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","1860.50 / 1832.25, -1.5"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","1888.15 / 1858.65, -1.6"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","8659.80 / 8625.75, -0.4"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / PR, and the change in percent","8843.80 / 8827.80, -0.2"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","2084.95 / 2093.50, +0.4"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","2205.15 / 2230.90, +1.2"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","11.70 / 11.70, +0.0"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","13.90 / 14.40, +3.6"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","1715.80 / 1719.75, +0.2"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","2165.75 / 2197.45, +1.5"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","7181.00 / 7205.70, +0.3"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","7591.70 / 7636.80, +0.6"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","12.35 / 12.45, +0.8"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","16.05 / 16.35, +1.9"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","5787.00 / 5791.45, +0.1"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","6768.00 / 6831.90, +0.9"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","1738.75 / 1749.75, +0.6"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","1805.25 / 1811.95, +0.4"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","442.90 / 436.80, -1.4"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","448.10 / 439.60, -1.9"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","2688.55 / 2678.55, -0.4"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","2800.95 / 2800.65, -0.0"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","5731.75 / 5766.20, +0.6"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","5761.25 / 5801.70, +0.7"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","1860.50 / 1859.25, -0.1"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","1888.15 / 1884.35, -0.2"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","8659.80 / 8595.55, -0.7"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / ICLDisco/parsec PR 953, and the change in percent","8843.80 / 8809.25, -0.4"

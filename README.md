@@ -11,3 +11,11 @@ This branch holds only reports. It shares no history with the code branches.
 | [#67](https://github.com/QingleiCao/parsec/pull/67) | [pr-67/parsec-pr67-technical-report.pdf](pr-67/parsec-pr67-technical-report.pdf) |
 | [#68](https://github.com/QingleiCao/parsec/pull/68) | [pr-68/parsec-pr68-technical-report.pdf](pr-68/parsec-pr68-technical-report.pdf) |
 | [#69](https://github.com/QingleiCao/parsec/pull/69) | [pr-69/parsec-pr69-technical-report.pdf](pr-69/parsec-pr69-technical-report.pdf) |
+| [#72](https://github.com/QingleiCao/parsec/pull/72) | Closed, replaced by ICLDisco/parsec#953 and ICLDisco/parsec#954. Archived report: [pr-72/parsec-pr72-technical-report.pdf](pr-72/parsec-pr72-technical-report.pdf) |
+
+## Reports for pull requests opened upstream from this fork
+
+| PR | Current report |
+|---|---|
+| [ICLDisco/parsec#953](https://github.com/ICLDisco/parsec/pull/953) | [icl-pr-953/parsec-icl-pr953-technical-report.pdf](icl-pr-953/parsec-icl-pr953-technical-report.pdf) |
+| [ICLDisco/parsec#954](https://github.com/ICLDisco/parsec/pull/954) | [icl-pr-954/parsec-icl-pr954-technical-report.pdf](icl-pr-954/parsec-icl-pr954-technical-report.pdf) |
