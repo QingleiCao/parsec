@@ -11,6 +11,36 @@ if(missing)
     message(FATAL_ERROR "Script called incorrectly, you need to set -Dsource=xyz.l and -Dsrcdir=\${PROJECT_SOURCE_DIR}")
   endif()
 
+  # The archive records the SHA-256 of the sources its files were generated from: refuse files
+  # made from another version of the source. This also covers trees without git metadata (a
+  # release tarball), where the check below cannot run.
+  if(pregen_archive AND topdir)
+    file(RELATIVE_PATH relsource ${topdir} ${srcdir}/${source})
+    string(MAKE_C_IDENTIFIER ${relsource} checkid)   # one directory per source: checks run in parallel
+    set(checkdir ${CMAKE_CURRENT_BINARY_DIR}/pregen_flex_bison_check_${checkid})
+    file(REMOVE_RECURSE ${checkdir})
+    file(MAKE_DIRECTORY ${checkdir})
+    # An archive made before the record existed has none: then nothing matches, as for a stale one.
+    execute_process(COMMAND ${CMAKE_COMMAND} -E tar xf ${pregen_archive} -- pregen_flex_bison.sha256
+      WORKING_DIRECTORY ${checkdir} RESULT_VARIABLE ret OUTPUT_QUIET ERROR_QUIET)
+    set(recorded "")
+    if(EXISTS ${checkdir}/pregen_flex_bison.sha256)
+      file(STRINGS ${checkdir}/pregen_flex_bison.sha256 lines)
+      foreach(line IN LISTS lines)
+        if(line MATCHES "^([0-9a-f]+)  (.+)$" AND CMAKE_MATCH_2 STREQUAL relsource)
+          set(recorded ${CMAKE_MATCH_1})
+        endif()
+      endforeach()
+    endif()
+    file(REMOVE_RECURSE ${checkdir})
+    file(SHA256 ${srcdir}/${source} current)
+    if(NOT recorded STREQUAL current)
+      message(FATAL_ERROR "The pre-generated files in ${pregen_archive} were not made from this ${relsource}: "
+        "using them would build a parser of another grammar. Install bison 3 or later and flex 2.6 or later, "
+        "so that the build generates them, or regenerate the archive with the target parsec_pregen_flex_bison.")
+    endif()
+  endif()
+
   execute_process(
     COMMAND git status --porcelain -- ${source}
     WORKING_DIRECTORY ${srcdir}
@@ -91,8 +121,22 @@ if(archive)
 
     message(WARNING "No modified .y/.l files. The archive has been created (for when a dev forgot to update the archive in a prior commit). Should you -really- commit the resulting archive? You can revert changes to the worktree with `git checkout -- ${archive_rp}`")
   endif()
+  # Record what each generated file was made from, for the check of the missing tool mode.
+  set(manifest "")
+  set(sources "")
+  foreach(file IN LISTS generated_files)
+    string(REGEX REPLACE "\\.(l|y)\\.[ch]$" ".\\1" source ${file})
+    list(APPEND sources ${source})
+  endforeach()
+  list(REMOVE_DUPLICATES sources)
+  list(SORT sources)
+  foreach(source IN LISTS sources)
+    file(SHA256 ${srcdir}/${source} hash)
+    string(APPEND manifest "${hash}  ${source}\n")
+  endforeach()
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/pregen_flex_bison.sha256 "${manifest}")
   file(ARCHIVE_CREATE
     OUTPUT ${archive}
-    PATHS ${generated_files})
+    PATHS ${generated_files} pregen_flex_bison.sha256)
 endif(archive)
 
