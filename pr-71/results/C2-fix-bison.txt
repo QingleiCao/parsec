@@ -1,7 +1,0 @@
-C2-fix-bison: -- Found BISON: /apps/spacks/2026-06-09/opt/spack/linux-x86_64/bison-3.8.2-bkbic6nwgnd337nq4cgiqd7orxahstp2/bin/bison (found suitable version "3.8.2", minimum required is "3")
-C2-fix-bison: -- Found FLEX: /usr/bin/flex (found suitable version "2.6.4", minimum required is "2.6")
-C2-fix-bison: -- Performing Test PARSEC_FLEX_FLAG_Wno_misleading_indentation
-C2-fix-bison: -- Performing Test PARSEC_FLEX_FLAG_Wno_misleading_indentation - Success
-C2-fix-bison: -- Performing Test PARSEC_FLEX_FLAG_Wno_sign_compare
-C2-fix-bison: -- Performing Test PARSEC_FLEX_FLAG_Wno_sign_compare - Success
-C2-fix-bison: 0 of 3 runs failed (505a63120)

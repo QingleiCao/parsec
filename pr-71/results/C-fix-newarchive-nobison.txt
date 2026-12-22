@@ -1,6 +1,0 @@
-C-fix-newarchive-nobison: -- Found FLEX: /usr/bin/flex (found suitable version "2.6.4", minimum required is "2.6")
-C-fix-newarchive-nobison: -- Performing Test PARSEC_FLEX_FLAG_Wno_misleading_indentation
-C-fix-newarchive-nobison: -- Performing Test PARSEC_FLEX_FLAG_Wno_misleading_indentation - Success
-C-fix-newarchive-nobison: -- Performing Test PARSEC_FLEX_FLAG_Wno_sign_compare
-C-fix-newarchive-nobison: -- Performing Test PARSEC_FLEX_FLAG_Wno_sign_compare - Success
-C-fix-newarchive-nobison: 0 of 3 runs failed (505a63120)
