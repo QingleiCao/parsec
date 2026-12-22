@@ -1,9 +1,10 @@
 #!/bin/bash
-# which.sh BUILD: which routine makes the copy in each mode of gpu_writeback_version (breakpoint hit counts)
+# which2.sh BUILD: as which.sh, for the head 1bef44225 of ICLDisco/parsec#953: the function that counts a write-back is
+# parsec_data_mark_modified_from_copy(), and parsec_data_mark_modified() counts a write of the application
 source $HOME/py-parsec-deps/pypi-0.1.0/run/env.sh
 for x in $(compgen -e | grep -E '^(SLURM|PMIX|PMI)_'); do unset $x; done
 export PARSEC_MCA_device_cuda_memory_use=20 DEBUGINFOD_URLS=
-B=${1:-rework-debug}
+B=${1:-up3-debug}
 cat > /tmp/which.$$.gdb <<'G'
 set pagination off
 set breakpoint pending on
@@ -20,10 +21,16 @@ silent
 printf "HIT inline copy pin_dst=%d\n", pin_dst
 continue
 end
-break parsec_reshape_copy_written_back
+break parsec_data_mark_modified_from_copy
 commands
 silent
 echo HIT written_back\n
+continue
+end
+break parsec_data_mark_modified
+commands
+silent
+echo HIT application_write\n
 continue
 end
 run

@@ -1,0 +1,10 @@
+% the reading of the GPU timings (Table tab:gpu); the numbers come from res_macros.tex, and make_953.py checks that
+% the quartiles of every change of the PR against master include zero
+\newcommand{\GPUSTATUS}{no clear change}
+\newcommand{\GPUSUMMARY}{one V100, \NREG{} runs, change in the median run against master: GEMM $\PGA\,\%$, $\PGB\,\%$ and $\PGC\,\%$ (tiles 512, 1024, 2048), where a control build is at $\CGA\,\%$, $\CGB\,\%$ and $\CGC\,\%$; empty GPU tasks $\PNA\,\%$ and $\PNB\,\%$ in time. The quartiles of every change include zero, and the benchmarks run no code that the PR adds}
+\newcommand{\GPUTEXT}{The GEMM rate of the PR differs from master's by $\PGA\,\%$, $\PGB\,\%$ and $\PGC\,\%$ in the median run (tiles 512, 1024 and 2048), and that of the control by $\CGA\,\%$, $\CGB\,\%$ and $\CGC\,\%$.
+The quartiles of every change include zero.
+Among the GEMM rates the largest change is for tile 1024: the PR is slower than master in \PGBL{} of \NREG{} runs, the control in \CGBL{}, and against the control the PR is at $\XGB\,\%$, slower in \XGBL{} runs.
+For tile 2048 the PR is faster than master in \PGCW{} runs.
+The time of an empty GPU task changes by $\PNA\,\%$ (one tile) and $\PNB\,\%$ (three tiles), and by $\CNA\,\%$ and $\CNB\,\%$ for the control; with three tiles the PR is slower than master in \PNBL{} runs, and so is the control in \CNBL{}.
+No work of the PR is on these paths, so the code it adds does not explain these differences. An effect of the build itself, such as where the code is placed, was not looked into. On this shared node the measure does not resolve a change of about one percent, in either direction, and does not exclude one.}

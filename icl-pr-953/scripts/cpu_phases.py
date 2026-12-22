@@ -13,9 +13,9 @@ def read(f, labels):
         if x["commit"] in labels: d[x["window"], x["mode"], x["phase"], x["commit"]].append(float(x["ns"]))
     n = min(len(v) for v in d.values())     # complete rounds only
     return {k: v[:n] for k, v in d.items()}, n
-def load(R, labels):
+def load(R, labels, series=None):
     r = {}
-    for tag, node, title in SERIES:
+    for tag, node, title in (series or SERIES):
         f = os.path.join(R, f"compare-{tag}-{node}.csv")
         if os.path.exists(f): r[title] = read(f, labels)
     return r
@@ -39,8 +39,8 @@ def changes(r, BASE, HEAD):
         for w, wn, m, mn, p in PH:
             ma, mb = st.median(d[w, m, p, BASE]), st.median(d[w, m, p, HEAD]); out[node].append((100 * (mb / ma - 1), mb - ma, ma, mb))
     return out
-def summary(R, BASE, HEAD, name, data, other=None, other_name="", touches=True):
-    labels = [BASE, HEAD] + ([other] if other else []); r = load(R, labels)
+def summary(R, BASE, HEAD, name, data, other=None, other_name="", touches=True, series=None, how="the first with the node idle and the second while other jobs used it"):
+    labels = [BASE, HEAD] + ([other] if other else []); r = load(R, labels, series)
     if not r: return ("Not run.", r"\textbf{not run}", "empty DTD tasks were not timed on this base", ["not run"])
     nodes = list(r); ch = changes(r, BASE, HEAD); rows = []
     for i, (w, wn, m, mn, p) in enumerate(PH):
@@ -59,7 +59,7 @@ def summary(R, BASE, HEAD, name, data, other=None, other_name="", touches=True):
     both = [i for i in range(len(PH)) if all(ch[n][i][0] > 1.0 for n in nodes)]
     runs = sorted({r[n][1] for n in nodes}); nr = f"{runs[0]}" if len(runs) == 1 else f"{runs[0]} and {runs[-1]}"
     text = (f"Empty DTD tasks on one core: insertion, execution and flush, with one and three tiles per task, with a window of 8000 tasks and without one. "
-            f"Optimized builds without GPU support, {nr} interleaved runs in each of {len(nodes)} series on one node, the first with the node idle and the second while other jobs used it (Table~\\ref{{tab:cpu}}). "
+            f"Optimized builds without GPU support, {nr} interleaved runs in each of {len(nodes)} series on one node, {how} (Table~\\ref{{tab:cpu}}). "
             f"The {len(allc)} medians of the {name} differ from master's by ${lo:+.1f}\\,\\%$ to ${hi:+.1f}\\,\\%$. "
             f"For the {len(big)} of them that are longer than 100\\,ns per task the change is between ${min(big):+.1f}\\,\\%$ and ${max(big):+.1f}\\,\\%$; "
             f"the other {len(small)} are the execution with a window, {min(c[2] for c in small):.0f} to {max(c[2] for c in small):.0f}\\,ns per task, where the largest change is ${max(c[1] for c in small):+.1f}$\\,ns. ")

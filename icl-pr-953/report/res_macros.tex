@@ -1,10 +1,57 @@
-\newcommand{\NREG}{15}
+\newcommand{\NREG}{23}
 \newcommand{\NCOUNT}{3}
 \newcommand{\SENTBASE}{6.5}
 \newcommand{\SENTHEAD}{6.5}
-\newcommand{\GEMMWORST}{0.8}
-\newcommand{\NOOPWORST}{1.0}
+\newcommand{\NVER}{3}
+\newcommand{\STUBAPI}{4}
+\newcommand{\STUBVAL}{16}
+\newcommand{\STUBLOADS}{1}
+\newcommand{\PGA}{-0.4}
+\newcommand{\PGAW}{11}
+\newcommand{\PGAL}{12}
+\newcommand{\CGA}{+0.8}
+\newcommand{\CGAW}{16}
+\newcommand{\CGAL}{7}
+\newcommand{\XGA}{-0.6}
+\newcommand{\XGAW}{7}
+\newcommand{\XGAL}{16}
+\newcommand{\PGB}{-1.2}
+\newcommand{\PGBW}{6}
+\newcommand{\PGBL}{17}
+\newcommand{\CGB}{-0.7}
+\newcommand{\CGBW}{10}
+\newcommand{\CGBL}{13}
+\newcommand{\XGB}{-0.5}
+\newcommand{\XGBW}{8}
+\newcommand{\XGBL}{15}
+\newcommand{\PGC}{+0.4}
+\newcommand{\PGCW}{16}
+\newcommand{\PGCL}{7}
+\newcommand{\CGC}{-0.1}
+\newcommand{\CGCW}{11}
+\newcommand{\CGCL}{12}
+\newcommand{\XGC}{+0.2}
+\newcommand{\XGCW}{18}
+\newcommand{\XGCL}{5}
+\newcommand{\PNA}{-0.1}
+\newcommand{\PNAW}{12}
+\newcommand{\PNAL}{11}
+\newcommand{\CNA}{+0.2}
+\newcommand{\CNAW}{11}
+\newcommand{\CNAL}{12}
+\newcommand{\XNA}{-1.2}
+\newcommand{\XNAW}{14}
+\newcommand{\XNAL}{9}
+\newcommand{\PNB}{+1.9}
+\newcommand{\PNBW}{7}
+\newcommand{\PNBL}{16}
+\newcommand{\CNB}{+1.0}
+\newcommand{\CNBW}{7}
+\newcommand{\CNBL}{16}
+\newcommand{\XNB}{+0.6}
+\newcommand{\XNBW}{10}
+\newcommand{\XNBL}{13}
 \newcommand{\CPUSTATUS}{no change seen}
-\newcommand{\CPUSUMMARY}{empty tasks, 2 series: the 24 medians differ from master's by $-1.9\,\%$ to $+3.6\,\%$, as those of a control build do}
-\newcommand{\CPUTEXT}{Empty DTD tasks on one core: insertion, execution and flush, with one and three tiles per task, with a window of 8000 tasks and without one. Optimized builds without GPU support, 12 interleaved runs in each of 2 series on one node, the first with the node idle and the second while other jobs used it (Table~\ref{tab:cpu}). The 24 medians of the PR differ from master's by $-1.9\,\%$ to $+3.6\,\%$. For the 20 of them that are longer than 100\,ns per task the change is between $-1.9\,\%$ and $+1.5\,\%$; the other 4 are the execution with a window, 12 to 16\,ns per task, where the largest change is $+0.5$\,ns. No phase is more than 1\,\% slower in both series. The PR changes no code that these tasks run, so these differences show what the measure can resolve; the build of \upr{954}, timed in the same rounds, differs from master by $-1.6\,\%$ to $+4.7\,\%$. A third series, on a node whose 40 hardware threads were all busy (\texttt{b05}), is not used: there one build takes from 443 to 850\,ns per task from one run to the next (execution without a window, one tile, master), so its medians say nothing at this precision. Its file is with the raw data.}
-\newcommand{\DATAROWS}{371}
+\newcommand{\CPUSUMMARY}{empty tasks, 2 series: the 24 medians differ from master's by $-1.9\,\%$ to $+0.8\,\%$, as those of a control build do}
+\newcommand{\CPUTEXT}{Empty DTD tasks on one core: insertion, execution and flush, with one and three tiles per task, with a window of 8000 tasks and without one. Optimized builds without GPU support, 12 interleaved runs in each of 2 series on one node, one after the other, while another job held two cores of the node (load average 5.5 to 1.2) (Table~\ref{tab:cpu}). The 24 medians of the PR differ from master's by $-1.9\,\%$ to $+0.8\,\%$. For the 20 of them that are longer than 100\,ns per task the change is between $-1.0\,\%$ and $+0.8\,\%$; the other 4 are the execution with a window, 12 to 13\,ns per task, where the largest change is $+0.1$\,ns. No phase is more than 1\,\% slower in both series. The PR changes no code that these tasks run, so these differences show what the measure can resolve; the build of \upr{954}, timed in the same rounds, differs from master by $-3.1\,\%$ to $+1.7\,\%$.}
+\newcommand{\DATAROWS}{678}

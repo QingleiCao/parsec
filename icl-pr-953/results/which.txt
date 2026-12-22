@@ -1,18 +1,18 @@
-== up2-debug mode 'default'
+== up3-debug mode 'default'
 gdb exit 0
+      8 HIT application_write
      16 HIT inline copy pin_dst=1
      16 HIT written_back
-[Inferior 1 (process 590251) exited normally]
-== up2-debug mode '--mca runtime_comm_thread_multiple 0'
+== up3-debug mode '--mca runtime_comm_thread_multiple 0'
 gdb exit 0
+      8 HIT application_write
      16 HIT queued copy, action 1 (DEP_MEMCPY is 1), thread 1
      16 HIT written_back
-[Inferior 1 (process 590286) exited normally]
-== up2-nompi mode 'default'
+== up3-nompi mode 'default'
 gdb exit 0
+      8 HIT application_write
      16 HIT written_back
-[Inferior 1 (process 590328) exited normally]
-== up2-nompi mode '--mca runtime_comm_thread_multiple 0'
+== up3-nompi mode '--mca runtime_comm_thread_multiple 0'
 gdb exit 0
+      8 HIT application_write
      16 HIT written_back
-[Inferior 1 (process 590358) exited normally]

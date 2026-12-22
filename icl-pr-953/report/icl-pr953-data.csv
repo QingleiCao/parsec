@@ -1,49 +1,19 @@
 table,item,configuration,build,quantity,value
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuE, run 1",up1x-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuE, run 1",up1x-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuE, run 1",up1x-debug,old values / version checks / load checks,0 / 0 / 0
@@ -59,23 +29,14 @@ new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuE, run 3",up1x-debug
 new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuE, run 3",up1x-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuE, run 3",up1x-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuE, run 3",up1x-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 1",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 1",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 1",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 1",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 2",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 2",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 2",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 2",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 3",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuA, run 3",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 3",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuA, run 3",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuB, run 1",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuB, run 1",up1x-debug,old values / version checks / load checks,16 / 0 / 2
@@ -83,19 +44,6 @@ new-tests,gpu_writeback_version,"gpu, default copy, job gpuB, run 2",up1x-debug,
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuB, run 2",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuB, run 3",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuB, run 3",up1x-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuC, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuC, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuC, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 1",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 1",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 1",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 1",up2base-debug,old values / version checks / load checks,48 / 6 / 0
@@ -103,20 +51,6 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 1",up2base-d
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 1",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 1",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 1",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 1",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 2",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 2",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 2",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 2",up2base-debug,old values / version checks / load checks,48 / 6 / 0
@@ -124,20 +58,6 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 2",up2base-d
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 2",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 2",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 2",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 2",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 3",up2-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 3",up2base-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 3",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 3",up2base-debug,old values / version checks / load checks,48 / 6 / 0
@@ -145,13 +65,6 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 3",up2base-d
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 3",up2base-debug,old values / version checks / load checks,48 / 6 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 3",up2base-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 3",up2base-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, queued copy, job gpuD, run 3",up12-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 1",up1x-debug,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuE, run 1",up1x-debug,old values / version checks / load checks,48 / 18 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuE, run 1",up1x-debug,old values / version checks / load checks,48 / 18 / 0
@@ -159,8 +72,6 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuE, run 1",up1x-debu
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuE, run 1",up1x-debug,old values / version checks / load checks,48 / 18 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 1",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuE, run 1",up1x-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 1",up2-nompi,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 1",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 1",up2base-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 1",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 2",up1x-debug,old values / version checks / load checks,0 / 0 / 0
@@ -170,8 +81,6 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuE, run 2",up1x-debu
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuE, run 2",up1x-debug,old values / version checks / load checks,48 / 18 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 2",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuE, run 2",up1x-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 2",up2-nompi,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 2",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 2",up2base-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 2",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 3",up1x-debug,old values / version checks / load checks,0 / 0 / 0
@@ -181,192 +90,590 @@ new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuE, run 3",up1x-debu
 new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuE, run 3",up1x-debug,old values / version checks / load checks,48 / 18 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 3",up1x-debug,old values / version checks / load checks,16 / 0 / 2
 new-tests,gpu_writeback_version,"gpu, queued copy, job gpuE, run 3",up1x-debug,old values / version checks / load checks,16 / 0 / 2
-new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 3",up2-nompi,old values / version checks / load checks,0 / 0 / 0
-new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 3",up2-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuE, run 3",up2base-nompi,old values / version checks / load checks,0 / 0 / 0
 new-tests,gpu_writeback_version,"gpu, default copy, job gpuE, run 3",up2base-nompi,old values / version checks / load checks,16 / 0 / 2
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 1",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 2",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuF, run 3",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuF, run 1",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 1",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 1",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuF, run 2",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 2",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 2",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuF, run 3",up3-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuF, run 3",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuF, run 3",up3-nompi,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 1 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2q ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3q ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 1 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2q ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3q ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 1 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 2q ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"cpu, 3q ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 1 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3 ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 2q ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"cpu, 3q ranks, job cpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 1 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2q ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3q ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuG, run 1",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 1 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2q ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3q ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuG, run 2",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 1 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 2q ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_version (the test of ICLDisco/parsec PR 954),"gpu, 3q ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 1 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3 ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 2q ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,dtd_test_tile_remote_writer,"gpu, 3q ranks, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, default copy, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+new-tests,gpu_writeback_version,"gpu, queued copy, job gpuG, run 3",up32-debug,old values / version checks / load checks,0 / 0 / 0
+tests-with-the-function-disabled,api/data_mark_modified,"cpu, 1, run 1",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 4 / 2 FAILED: host owns the new version|2 FAILED: one version per application write|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, default, run 1",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, queued, run 1",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
+tests-with-the-function-disabled,api/data_mark_modified,"cpu, 1, run 2",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 4 / 2 FAILED: host owns the new version|2 FAILED: one version per application write|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, default, run 2",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, queued, run 2",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
+tests-with-the-function-disabled,api/data_mark_modified,"cpu, 1, run 3",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 4 / 2 FAILED: host owns the new version|2 FAILED: one version per application write|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, default, run 3",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
+tests-with-the-function-disabled,gpu_writeback_version,"gpu, queued, run 3",up3stub-debug,exit code / failed checks (api) or old values (ptg) / messages,1 / 16 / TEST FAILED: after application writes the device loaded 0 tiles; not 8|
 suite,CPU suite,"debug, paranoid, CUDA, MPI",up2base-debug,tests / pass / skipped / failed or not run,423 / 395 / 28 / 0
 suite,"GPU tests, one V100","debug, paranoid, CUDA, MPI",up2base-debug,tests / pass / skipped / failed or not run,129 / 124 / 2 / 3: runtime/cuda/gpu_writeback_version:gpu (Failed); runtime/cuda/gpu_writeback_version:gpu:queued (Failed); dsl/dtd/tile_remote_writer:mp:gpu (Failed)
-suite,CPU suite,"debug, paranoid, CUDA, MPI",up2-debug,tests / pass / skipped / failed or not run,423 / 395 / 28 / 0
-suite,"GPU tests, one V100","debug, paranoid, CUDA, MPI",up2-debug,tests / pass / skipped / failed or not run,129 / 127 / 2 / 0
 suite,CPU suite,"debug, paranoid, CUDA, no MPI",up2base-nompi,tests / pass / skipped / failed or not run,177 / 176 / 1 / 0
 suite,"GPU tests, one V100","debug, paranoid, CUDA, no MPI",up2base-nompi,tests / pass / skipped / failed or not run,58 / 54 / 2 / 2: launcher:cuda (Not Run); runtime/cuda/gpu_writeback_version:gpu (Failed)
-suite,CPU suite,"debug, paranoid, CUDA, no MPI",up2-nompi,tests / pass / skipped / failed or not run,177 / 176 / 1 / 0
-suite,"GPU tests, one V100","debug, paranoid, CUDA, no MPI",up2-nompi,tests / pass / skipped / failed or not run,58 / 55 / 2 / 1: launcher:cuda (Not Run)
-suite,CPU suite,"debug, paranoid, CUDA, MPI",up12-debug,tests / pass / skipped / failed or not run,425 / 397 / 28 / 0
-suite,"GPU tests, one V100","debug, paranoid, CUDA, MPI",up12-debug,tests / pass / skipped / failed or not run,130 / 127 / 2 / 1: runtime/cuda/dtd_gpu_late_successor:gpu:small (SEGFAULT)
+suite,CPU suite,"debug, paranoid, CUDA, MPI",up3-debug,tests / pass / skipped / failed or not run,424 / 396 / 28 / 0
+suite,"GPU tests, one V100","debug, paranoid, CUDA, MPI",up3-debug,tests / pass / skipped / failed or not run,129 / 127 / 2 / 0
+suite,CPU suite,"debug, paranoid, CUDA, no MPI",up3-nompi,tests / pass / skipped / failed or not run,178 / 177 / 1 / 0
+suite,"GPU tests, one V100","debug, paranoid, CUDA, no MPI",up3-nompi,tests / pass / skipped / failed or not run,58 / 55 / 2 / 1: launcher:cuda (Not Run)
+suite,CPU suite,"debug, paranoid, CUDA, MPI",up32-debug,tests / pass / skipped / failed or not run,426 / 398 / 28 / 0
+suite,"GPU tests, one V100","debug, paranoid, CUDA, MPI",up32-debug,tests / pass / skipped / failed or not run,130 / 128 / 2 / 0
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,3 / 0 / 0 of 30
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up1base-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,6 / 0 / 0 of 30
 late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up2base-debug,segfaults / aborts / other failures of runs,0 / 1 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up2-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up2-debug,segfaults / aborts / other failures of runs,4 / 0 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up2-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,2 / 0 / 0 of 30
-late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up12-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
-copy-path,gpu_writeback_version under gdb,up2-debug mode 'default',up2-debug,breakpoint hits: inline copy pin_dst=1,16
-copy-path,gpu_writeback_version under gdb,up2-debug mode 'default',up2-debug,breakpoint hits: written_back,16
-copy-path,gpu_writeback_version under gdb,up2-debug mode '--mca runtime_comm_thread_multiple 0',up2-debug,"breakpoint hits: queued copy, action 1 (DEP_MEMCPY is 1), thread 1",16
-copy-path,gpu_writeback_version under gdb,up2-debug mode '--mca runtime_comm_thread_multiple 0',up2-debug,breakpoint hits: written_back,16
-copy-path,gpu_writeback_version under gdb,up2-nompi mode 'default',up2-nompi,breakpoint hits: written_back,16
-copy-path,gpu_writeback_version under gdb,up2-nompi mode '--mca runtime_comm_thread_multiple 0',up2-nompi,breakpoint hits: written_back,16
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up3-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up3-debug,segfaults / aborts / other failures of runs,2 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up3-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu,"one V100, debug build",up32-debug,segfaults / aborts / other failures of runs,1 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:small,"one V100, debug build",up32-debug,segfaults / aborts / other failures of runs,3 / 0 / 0 of 30
+late-successor,runtime/cuda/dtd_gpu_late_successor:gpu:nopeer,"one V100, debug build",up32-debug,segfaults / aborts / other failures of runs,0 / 0 / 0 of 30
+copy-path,gpu_writeback_version under gdb,up3-debug mode 'default',up3-debug,breakpoint hits: application_write,8
+copy-path,gpu_writeback_version under gdb,up3-debug mode 'default',up3-debug,breakpoint hits: inline copy pin_dst=1,16
+copy-path,gpu_writeback_version under gdb,up3-debug mode 'default',up3-debug,breakpoint hits: written_back,16
+copy-path,gpu_writeback_version under gdb,up3-debug mode '--mca runtime_comm_thread_multiple 0',up3-debug,breakpoint hits: application_write,8
+copy-path,gpu_writeback_version under gdb,up3-debug mode '--mca runtime_comm_thread_multiple 0',up3-debug,"breakpoint hits: queued copy, action 1 (DEP_MEMCPY is 1), thread 1",16
+copy-path,gpu_writeback_version under gdb,up3-debug mode '--mca runtime_comm_thread_multiple 0',up3-debug,breakpoint hits: written_back,16
+copy-path,gpu_writeback_version under gdb,up3-nompi mode 'default',up3-nompi,breakpoint hits: application_write,8
+copy-path,gpu_writeback_version under gdb,up3-nompi mode 'default',up3-nompi,breakpoint hits: written_back,16
+copy-path,gpu_writeback_version under gdb,up3-nompi mode '--mca runtime_comm_thread_multiple 0',up3-nompi,breakpoint hits: application_write,8
+copy-path,gpu_writeback_version under gdb,up3-nompi mode '--mca runtime_comm_thread_multiple 0',up3-nompi,breakpoint hits: written_back,16
+benchmark-calls,gemm-cuda-1bef44225 -M 8192 -N 8192 -K 8192 -m 1024 -n 1024 -k 1024 -t 1,optimized build under gdb,1bef44225,calls of parsec_data_mark_modified_from_copy,0
+benchmark-calls,gemm-cuda-1bef44225 -M 8192 -N 8192 -K 8192 -m 1024 -n 1024 -k 1024 -t 1,optimized build under gdb,1bef44225,calls of parsec_data_mark_modified,0
+benchmark-calls,gemm-cuda-1bef44225 -M 8192 -N 8192 -K 8192 -m 1024 -n 1024 -k 1024 -t 1,optimized build under gdb,1bef44225,calls of parsec_dtd_data_flush_all,9
+benchmark-calls,noop-cuda-1bef44225 8 50000 256 3 8192,optimized build under gdb,1bef44225,calls of parsec_data_mark_modified_from_copy,0
+benchmark-calls,noop-cuda-1bef44225 8 50000 256 3 8192,optimized build under gdb,1bef44225,calls of parsec_data_mark_modified,0
+benchmark-calls,noop-cuda-1bef44225 8 50000 256 3 8192,optimized build under gdb,1bef44225,calls of parsec_dtd_data_flush_all,1
 bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),e4db313f1,GB sent from the host to the GPU,1.5
 bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),e4db313f1,GB sent from the host to the GPU,6.5
-bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),97efbd4db,GB sent from the host to the GPU,1.5
-bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),97efbd4db,GB sent from the host to the GPU,6.5
-gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"4843 [4755, 4966]"
-gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"4849 [4776, 4952]"
-gemm-rate-run-by-run,"n = 8192, tile 512",15 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the PR is faster","+0.8 [-0.5, +1.3], 10"
-gemm-rate,"n = 8192, tile 512","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4934.7
-gemm-rate,"n = 8192, tile 512","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4986.8
-gemm-rate,"n = 8192, tile 512","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4946.2
-gemm-rate,"n = 8192, tile 512","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4854.9
-gemm-rate,"n = 8192, tile 512","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4881.1
-gemm-rate,"n = 8192, tile 512","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4892.9
-gemm-rate,"n = 8192, tile 512","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4970.1
-gemm-rate,"n = 8192, tile 512","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4879.9
-gemm-rate,"n = 8192, tile 512","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4808.5
-gemm-rate,"n = 8192, tile 512","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4741.0
-gemm-rate,"n = 8192, tile 512","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4740.3
-gemm-rate,"n = 8192, tile 512","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4726.3
-gemm-rate,"n = 8192, tile 512","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4729.1
-gemm-rate,"n = 8192, tile 512","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4819.1
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",1 pass(es),1bef44225,GB sent from the host to the GPU,1.5
+bytes,"dtd_test_simple_gemm, n = 8192, tile 1024",6 pass(es),1bef44225,GB sent from the host to the GPU,6.5
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"4800 [4704, 4861]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,1bef44225,GFlop/s: median [quartiles],"4777 [4712, 4890]"
+gemm-rate-all-runs,"n = 8192, tile 512",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"4823 [4741, 4890]"
+gemm-rate-run-by-run,"n = 8192, tile 512",23 runs,1bef44225 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","-0.4 [-1.0, +1.2], 11"
+gemm-rate-run-by-run,"n = 8192, tile 512",23 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","+0.8 [-1.0, +1.8], 16"
+gemm-rate-run-by-run,"n = 8192, tile 512",23 runs,1bef44225 / 97efbd4db,"change in percent: median [quartiles], runs in which the first is faster","-0.6 [-2.3, +0.9], 7"
+gemm-rate,"n = 8192, tile 512","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4827.8
+gemm-rate,"n = 8192, tile 512","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4791.6
+gemm-rate,"n = 8192, tile 512","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4770.2
+gemm-rate,"n = 8192, tile 512","file 1, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4740.7
+gemm-rate,"n = 8192, tile 512","file 1, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4693.1
+gemm-rate,"n = 8192, tile 512","file 1, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4782.8
+gemm-rate,"n = 8192, tile 512","file 1, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",4644.9
+gemm-rate,"n = 8192, tile 512","file 1, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",4809.5
+gemm-rate,"n = 8192, tile 512","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4957.8
+gemm-rate,"n = 8192, tile 512","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4798.5
+gemm-rate,"n = 8192, tile 512","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4966.5
+gemm-rate,"n = 8192, tile 512","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4854.0
+gemm-rate,"n = 8192, tile 512","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4853.3
+gemm-rate,"n = 8192, tile 512","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4794.8
+gemm-rate,"n = 8192, tile 512","file 2, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",4771.6
+gemm-rate,"n = 8192, tile 512","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",4798.5
+gemm-rate,"n = 8192, tile 512","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",4758.4
+gemm-rate,"n = 8192, tile 512","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",4846.6
+gemm-rate,"n = 8192, tile 512","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",4738.2
+gemm-rate,"n = 8192, tile 512","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",4698.7
 gemm-rate,"n = 8192, tile 512","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",4699.6
-gemm-rate,"n = 8192, tile 512","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4999.4
-gemm-rate,"n = 8192, tile 512","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",5028.9
-gemm-rate,"n = 8192, tile 512","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4983.5
-gemm-rate,"n = 8192, tile 512","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4903.3
-gemm-rate,"n = 8192, tile 512","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",4273.0
-gemm-rate,"n = 8192, tile 512","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4637.9
-gemm-rate,"n = 8192, tile 512","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",4854.7
-gemm-rate,"n = 8192, tile 512","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",4857.0
-gemm-rate,"n = 8192, tile 512","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",4795.8
-gemm-rate,"n = 8192, tile 512","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4781.7
-gemm-rate,"n = 8192, tile 512","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",4762.7
-gemm-rate,"n = 8192, tile 512","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4745.2
-gemm-rate,"n = 8192, tile 512","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",4844.1
-gemm-rate,"n = 8192, tile 512","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",4996.9
-gemm-rate,"n = 8192, tile 512","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",4869.4
-gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"6207 [6061, 6310]"
-gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"6203 [6086, 6358]"
-gemm-rate-run-by-run,"n = 8192, tile 1024",15 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the PR is faster","-0.3 [-0.8, +1.4], 7"
-gemm-rate,"n = 8192, tile 1024","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6179.2
-gemm-rate,"n = 8192, tile 1024","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6318.1
-gemm-rate,"n = 8192, tile 1024","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6059.5
-gemm-rate,"n = 8192, tile 1024","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6400.7
-gemm-rate,"n = 8192, tile 1024","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6148.3
-gemm-rate,"n = 8192, tile 1024","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6367.1
-gemm-rate,"n = 8192, tile 1024","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6193.4
-gemm-rate,"n = 8192, tile 1024","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6226.0
-gemm-rate,"n = 8192, tile 1024","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6225.2
-gemm-rate,"n = 8192, tile 1024","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6152.1
-gemm-rate,"n = 8192, tile 1024","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6108.5
-gemm-rate,"n = 8192, tile 1024","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6256.0
-gemm-rate,"n = 8192, tile 1024","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",5995.5
-gemm-rate,"n = 8192, tile 1024","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6253.0
-gemm-rate,"n = 8192, tile 1024","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6111.0
-gemm-rate,"n = 8192, tile 1024","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6379.2
-gemm-rate,"n = 8192, tile 1024","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6253.8
-gemm-rate,"n = 8192, tile 1024","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6291.0
-gemm-rate,"n = 8192, tile 1024","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6350.7
-gemm-rate,"n = 8192, tile 1024","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6114.9
-gemm-rate,"n = 8192, tile 1024","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6107.5
-gemm-rate,"n = 8192, tile 1024","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",6194.9
-gemm-rate,"n = 8192, tile 1024","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6289.3
-gemm-rate,"n = 8192, tile 1024","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6203.5
-gemm-rate,"n = 8192, tile 1024","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6202.6
-gemm-rate,"n = 8192, tile 1024","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6209.0
-gemm-rate,"n = 8192, tile 1024","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6165.4
-gemm-rate,"n = 8192, tile 1024","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",6080.3
-gemm-rate,"n = 8192, tile 1024","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6206.8
-gemm-rate,"n = 8192, tile 1024","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6093.0
-gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"7074 [7024, 7102]"
-gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"7047 [7015, 7083]"
-gemm-rate-run-by-run,"n = 16384, tile 2048",15 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the PR is faster","-0.3 [-0.4, +0.3], 5"
-gemm-rate,"n = 16384, tile 2048","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7122.3
-gemm-rate,"n = 16384, tile 2048","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7084.7
-gemm-rate,"n = 16384, tile 2048","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7085.5
-gemm-rate,"n = 16384, tile 2048","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7127.3
-gemm-rate,"n = 16384, tile 2048","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7093.9
-gemm-rate,"n = 16384, tile 2048","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7080.2
-gemm-rate,"n = 16384, tile 2048","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",7065.9
-gemm-rate,"n = 16384, tile 2048","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7063.6
-gemm-rate,"n = 16384, tile 2048","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",7032.5
-gemm-rate,"n = 16384, tile 2048","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7104.8
-gemm-rate,"n = 16384, tile 2048","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7002.4
-gemm-rate,"n = 16384, tile 2048","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7022.6
-gemm-rate,"n = 16384, tile 2048","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6985.0
-gemm-rate,"n = 16384, tile 2048","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7086.1
-gemm-rate,"n = 16384, tile 2048","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6991.2
-gemm-rate,"n = 16384, tile 2048","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7091.3
-gemm-rate,"n = 16384, tile 2048","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7105.8
-gemm-rate,"n = 16384, tile 2048","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",7042.6
-gemm-rate,"n = 16384, tile 2048","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7106.1
-gemm-rate,"n = 16384, tile 2048","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7075.5
-gemm-rate,"n = 16384, tile 2048","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6977.9
-gemm-rate,"n = 16384, tile 2048","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",7048.7
-gemm-rate,"n = 16384, tile 2048","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",7036.6
-gemm-rate,"n = 16384, tile 2048","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",7026.7
-gemm-rate,"n = 16384, tile 2048","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7075.1
-gemm-rate,"n = 16384, tile 2048","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7025.7
-gemm-rate,"n = 16384, tile 2048","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",7022.7
-gemm-rate,"n = 16384, tile 2048","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",7029.1
-gemm-rate,"n = 16384, tile 2048","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6982.7
-gemm-rate,"n = 16384, tile 2048","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",7041.6
-empty-gpu-task-run-by-run,noop1-us,15 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the PR is faster","-1.0 [-3.1, +1.8], 9"
-empty-gpu-task,noop1-us,all runs,e4db313f1,microseconds per task: median [quartiles],"4.06 [3.96, 4.13]"
-empty-gpu-task,noop1-us,all runs,97efbd4db,microseconds per task: median [quartiles],"4.11 [3.97, 4.26]"
-empty-gpu-task-run-by-run,noop3-us,15 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the PR is faster","+1.0 [-1.5, +8.3], 4"
-empty-gpu-task,noop3-us,all runs,e4db313f1,microseconds per task: median [quartiles],"5.18 [5.04, 5.41]"
-empty-gpu-task,noop3-us,all runs,97efbd4db,microseconds per task: median [quartiles],"5.39 [5.10, 5.57]"
-empty-cpu-task,"window 8000, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","2084.95 / 2093.50, +0.4"
-empty-cpu-task,"window 8000, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","2205.15 / 2230.90, +1.2"
-empty-cpu-task,"window 8000, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","11.70 / 11.70, +0.0"
-empty-cpu-task,"window 8000, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","13.90 / 14.40, +3.6"
-empty-cpu-task,"window 8000, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","1715.80 / 1719.75, +0.2"
-empty-cpu-task,"window 8000, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","2165.75 / 2197.45, +1.5"
-empty-cpu-task,"window 8000, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","7181.00 / 7205.70, +0.3"
-empty-cpu-task,"window 8000, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","7591.70 / 7636.80, +0.6"
-empty-cpu-task,"window 8000, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","12.35 / 12.45, +0.8"
-empty-cpu-task,"window 8000, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","16.05 / 16.35, +1.9"
-empty-cpu-task,"window 8000, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","5787.00 / 5791.45, +0.1"
-empty-cpu-task,"window 8000, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","6768.00 / 6831.90, +0.9"
-empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","1738.75 / 1749.75, +0.6"
-empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","1805.25 / 1811.95, +0.4"
-empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","442.90 / 436.80, -1.4"
-empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","448.10 / 439.60, -1.9"
-empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","2688.55 / 2678.55, -0.4"
-empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","2800.95 / 2800.65, -0.0"
-empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","5731.75 / 5766.20, +0.6"
-empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","5761.25 / 5801.70, +0.7"
-empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","1860.50 / 1859.25, -0.1"
-empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","1888.15 / 1884.35, -0.2"
-empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","8659.80 / 8595.55, -0.7"
-empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 97efbd4db,"ns per task, median: baseline / PR, and the change in percent","8843.80 / 8809.25, -0.4"
-empty-cpu-task,"window 8000, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2084.95 / 2087.50, +0.1"
-empty-cpu-task,"window 8000, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2205.15 / 2232.40, +1.2"
-empty-cpu-task,"window 8000, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","11.70 / 11.80, +0.9"
-empty-cpu-task,"window 8000, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","13.90 / 14.55, +4.7"
-empty-cpu-task,"window 8000, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1715.80 / 1709.95, -0.3"
-empty-cpu-task,"window 8000, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2165.75 / 2194.55, +1.3"
-empty-cpu-task,"window 8000, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","7181.00 / 7184.25, +0.0"
-empty-cpu-task,"window 8000, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","7591.70 / 7592.65, +0.0"
-empty-cpu-task,"window 8000, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","12.35 / 12.45, +0.8"
-empty-cpu-task,"window 8000, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","16.05 / 16.40, +2.2"
-empty-cpu-task,"window 8000, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5787.00 / 5770.20, -0.3"
-empty-cpu-task,"window 8000, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","6768.00 / 6790.65, +0.3"
-empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1738.75 / 1734.50, -0.2"
-empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1805.25 / 1798.55, -0.4"
-empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","442.90 / 448.40, +1.2"
-empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","448.10 / 451.65, +0.8"
-empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2688.55 / 2676.45, -0.5"
-empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2800.95 / 2782.50, -0.7"
-empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5731.75 / 5737.90, +0.1"
-empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5761.25 / 5822.90, +1.1"
-empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1860.50 / 1832.25, -1.5"
-empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1888.15 / 1858.65, -1.6"
-empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, idle, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","8659.80 / 8625.75, -0.4"
-empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, shared, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","8843.80 / 8827.80, -0.2"
+gemm-rate,"n = 8192, tile 512","file 3, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",4739.9
+gemm-rate,"n = 8192, tile 512","file 3, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",4819.7
+gemm-rate,"n = 8192, tile 512","file 1, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",4743.2
+gemm-rate,"n = 8192, tile 512","file 1, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",4744.1
+gemm-rate,"n = 8192, tile 512","file 1, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",4721.1
+gemm-rate,"n = 8192, tile 512","file 1, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",4769.6
+gemm-rate,"n = 8192, tile 512","file 1, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",4670.9
+gemm-rate,"n = 8192, tile 512","file 1, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",4765.1
+gemm-rate,"n = 8192, tile 512","file 1, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",4789.5
+gemm-rate,"n = 8192, tile 512","file 1, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",4707.3
+gemm-rate,"n = 8192, tile 512","file 2, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",4888.5
+gemm-rate,"n = 8192, tile 512","file 2, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",4690.8
+gemm-rate,"n = 8192, tile 512","file 2, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",4694.3
+gemm-rate,"n = 8192, tile 512","file 2, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",4830.6
+gemm-rate,"n = 8192, tile 512","file 2, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",4961.3
+gemm-rate,"n = 8192, tile 512","file 2, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",4800.4
+gemm-rate,"n = 8192, tile 512","file 2, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",4877.2
+gemm-rate,"n = 8192, tile 512","file 3, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",4764.0
+gemm-rate,"n = 8192, tile 512","file 3, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",4778.9
+gemm-rate,"n = 8192, tile 512","file 3, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",4808.8
+gemm-rate,"n = 8192, tile 512","file 3, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",4757.0
+gemm-rate,"n = 8192, tile 512","file 3, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",4941.8
+gemm-rate,"n = 8192, tile 512","file 3, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",4755.1
+gemm-rate,"n = 8192, tile 512","file 3, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",4796.2
+gemm-rate,"n = 8192, tile 512","file 3, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",4848.6
+gemm-rate,"n = 8192, tile 512","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4852.2
+gemm-rate,"n = 8192, tile 512","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",4830.8
+gemm-rate,"n = 8192, tile 512","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4861.6
+gemm-rate,"n = 8192, tile 512","file 1, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",4793.0
+gemm-rate,"n = 8192, tile 512","file 1, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",4780.8
+gemm-rate,"n = 8192, tile 512","file 1, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",4721.8
+gemm-rate,"n = 8192, tile 512","file 1, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",5025.9
+gemm-rate,"n = 8192, tile 512","file 1, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",4733.5
+gemm-rate,"n = 8192, tile 512","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4822.3
+gemm-rate,"n = 8192, tile 512","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",4834.4
+gemm-rate,"n = 8192, tile 512","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4764.2
+gemm-rate,"n = 8192, tile 512","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",4792.0
+gemm-rate,"n = 8192, tile 512","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",4867.0
+gemm-rate,"n = 8192, tile 512","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",5021.0
+gemm-rate,"n = 8192, tile 512","file 2, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",4818.6
+gemm-rate,"n = 8192, tile 512","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",4876.3
+gemm-rate,"n = 8192, tile 512","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",4842.4
+gemm-rate,"n = 8192, tile 512","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",4825.3
+gemm-rate,"n = 8192, tile 512","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",4773.9
+gemm-rate,"n = 8192, tile 512","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",4737.7
+gemm-rate,"n = 8192, tile 512","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",4825.9
+gemm-rate,"n = 8192, tile 512","file 3, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",4814.1
+gemm-rate,"n = 8192, tile 512","file 3, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",4770.0
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"6174 [6066, 6286]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,1bef44225,GFlop/s: median [quartiles],"6117 [6027, 6193]"
+gemm-rate-all-runs,"n = 8192, tile 1024",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"6142 [6015, 6274]"
+gemm-rate-run-by-run,"n = 8192, tile 1024",23 runs,1bef44225 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","-1.2 [-2.8, +0.1], 6"
+gemm-rate-run-by-run,"n = 8192, tile 1024",23 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","-0.7 [-2.1, +1.0], 10"
+gemm-rate-run-by-run,"n = 8192, tile 1024",23 runs,1bef44225 / 97efbd4db,"change in percent: median [quartiles], runs in which the first is faster","-0.5 [-2.3, +1.3], 8"
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6098.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",5990.9
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6221.5
+gemm-rate,"n = 8192, tile 1024","file 1, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6340.4
+gemm-rate,"n = 8192, tile 1024","file 1, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6224.6
+gemm-rate,"n = 8192, tile 1024","file 1, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6218.3
+gemm-rate,"n = 8192, tile 1024","file 1, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",6113.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",6188.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6321.7
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6149.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6166.7
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6195.4
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6308.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6204.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",6250.7
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",6180.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",6163.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6386.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",6095.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6133.6
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6034.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",6116.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",6119.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",6069.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",6286.6
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",6098.7
+gemm-rate,"n = 8192, tile 1024","file 1, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",6135.2
+gemm-rate,"n = 8192, tile 1024","file 1, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",6052.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",5999.2
+gemm-rate,"n = 8192, tile 1024","file 1, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",6038.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",6064.4
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",5980.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",6065.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",6172.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",6230.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",6099.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",6163.2
+gemm-rate,"n = 8192, tile 1024","file 2, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",6197.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",6199.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",6089.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",6070.7
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",6088.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",6124.2
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",5944.3
+gemm-rate,"n = 8192, tile 1024","file 3, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",6133.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",6125.8
+gemm-rate,"n = 8192, tile 1024","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6101.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6296.7
+gemm-rate,"n = 8192, tile 1024","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",5898.7
+gemm-rate,"n = 8192, tile 1024","file 1, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",6137.9
+gemm-rate,"n = 8192, tile 1024","file 1, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6172.0
+gemm-rate,"n = 8192, tile 1024","file 1, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6175.1
+gemm-rate,"n = 8192, tile 1024","file 1, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",6018.9
+gemm-rate,"n = 8192, tile 1024","file 1, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",6224.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6187.7
+gemm-rate,"n = 8192, tile 1024","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6219.6
+gemm-rate,"n = 8192, tile 1024","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6302.3
+gemm-rate,"n = 8192, tile 1024","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",6089.9
+gemm-rate,"n = 8192, tile 1024","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6023.0
+gemm-rate,"n = 8192, tile 1024","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6218.5
+gemm-rate,"n = 8192, tile 1024","file 2, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",6025.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",6058.6
+gemm-rate,"n = 8192, tile 1024","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",6232.1
+gemm-rate,"n = 8192, tile 1024","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6182.4
+gemm-rate,"n = 8192, tile 1024","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",6161.3
+gemm-rate,"n = 8192, tile 1024","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6139.8
+gemm-rate,"n = 8192, tile 1024","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6092.0
+gemm-rate,"n = 8192, tile 1024","file 3, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",6011.3
+gemm-rate,"n = 8192, tile 1024","file 3, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",6103.8
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,e4db313f1,GFlop/s: median [quartiles],"7032 [6995, 7071]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,1bef44225,GFlop/s: median [quartiles],"7055 [7021, 7085]"
+gemm-rate-all-runs,"n = 16384, tile 2048",passes 3 to 6 of all runs,97efbd4db,GFlop/s: median [quartiles],"7034 [7001, 7067]"
+gemm-rate-run-by-run,"n = 16384, tile 2048",23 runs,1bef44225 / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","+0.4 [-0.1, +0.7], 16"
+gemm-rate-run-by-run,"n = 16384, tile 2048",23 runs,97efbd4db / e4db313f1,"change in percent: median [quartiles], runs in which the first is faster","-0.1 [-0.5, +0.4], 11"
+gemm-rate-run-by-run,"n = 16384, tile 2048",23 runs,1bef44225 / 97efbd4db,"change in percent: median [quartiles], runs in which the first is faster","+0.2 [+0.1, +0.7], 18"
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7050.2
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7064.2
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7024.2
+gemm-rate,"n = 16384, tile 2048","file 1, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",7000.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",6976.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6998.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",6983.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",7027.8
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7083.7
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7034.6
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",6964.1
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",7038.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7040.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",7024.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",7064.1
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",e4db313f1,"GFlop/s, median of passes 3 to 6",7147.1
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",e4db313f1,"GFlop/s, median of passes 3 to 6",7064.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",e4db313f1,"GFlop/s, median of passes 3 to 6",7039.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",e4db313f1,"GFlop/s, median of passes 3 to 6",7064.8
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",e4db313f1,"GFlop/s, median of passes 3 to 6",7033.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",e4db313f1,"GFlop/s, median of passes 3 to 6",6989.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 7",e4db313f1,"GFlop/s, median of passes 3 to 6",7038.3
+gemm-rate,"n = 16384, tile 2048","file 3, round 8",e4db313f1,"GFlop/s, median of passes 3 to 6",6979.3
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",7074.4
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",7050.5
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",7072.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",6987.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",7030.3
+gemm-rate,"n = 16384, tile 2048","file 1, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",7061.1
+gemm-rate,"n = 16384, tile 2048","file 1, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",7051.3
+gemm-rate,"n = 16384, tile 2048","file 1, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",7040.8
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",7091.3
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",7081.4
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",7053.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",7077.0
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",7076.4
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",7066.8
+gemm-rate,"n = 16384, tile 2048","file 2, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",7024.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",1bef44225,"GFlop/s, median of passes 3 to 6",7107.4
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",1bef44225,"GFlop/s, median of passes 3 to 6",7067.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",1bef44225,"GFlop/s, median of passes 3 to 6",7070.8
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",1bef44225,"GFlop/s, median of passes 3 to 6",7022.1
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",1bef44225,"GFlop/s, median of passes 3 to 6",7029.5
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",1bef44225,"GFlop/s, median of passes 3 to 6",7043.2
+gemm-rate,"n = 16384, tile 2048","file 3, round 7",1bef44225,"GFlop/s, median of passes 3 to 6",7033.0
+gemm-rate,"n = 16384, tile 2048","file 3, round 8",1bef44225,"GFlop/s, median of passes 3 to 6",7026.8
+gemm-rate,"n = 16384, tile 2048","file 1, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7011.7
+gemm-rate,"n = 16384, tile 2048","file 1, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7072.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",7018.0
+gemm-rate,"n = 16384, tile 2048","file 1, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",7048.6
+gemm-rate,"n = 16384, tile 2048","file 1, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6993.5
+gemm-rate,"n = 16384, tile 2048","file 1, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",6937.9
+gemm-rate,"n = 16384, tile 2048","file 1, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",6979.3
+gemm-rate,"n = 16384, tile 2048","file 1, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",7018.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7048.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7071.7
+gemm-rate,"n = 16384, tile 2048","file 2, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",7055.6
+gemm-rate,"n = 16384, tile 2048","file 2, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",7062.4
+gemm-rate,"n = 16384, tile 2048","file 2, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",7041.9
+gemm-rate,"n = 16384, tile 2048","file 2, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",7049.2
+gemm-rate,"n = 16384, tile 2048","file 2, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",7017.3
+gemm-rate,"n = 16384, tile 2048","file 3, round 1",97efbd4db,"GFlop/s, median of passes 3 to 6",7055.2
+gemm-rate,"n = 16384, tile 2048","file 3, round 2",97efbd4db,"GFlop/s, median of passes 3 to 6",7058.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 3",97efbd4db,"GFlop/s, median of passes 3 to 6",6999.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 4",97efbd4db,"GFlop/s, median of passes 3 to 6",7008.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 5",97efbd4db,"GFlop/s, median of passes 3 to 6",6998.6
+gemm-rate,"n = 16384, tile 2048","file 3, round 6",97efbd4db,"GFlop/s, median of passes 3 to 6",7031.5
+gemm-rate,"n = 16384, tile 2048","file 3, round 7",97efbd4db,"GFlop/s, median of passes 3 to 6",7047.7
+gemm-rate,"n = 16384, tile 2048","file 3, round 8",97efbd4db,"GFlop/s, median of passes 3 to 6",7082.0
+empty-gpu-task-run-by-run,noop1-us,23 runs,1bef44225 / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is faster","-0.1 [-2.0, +1.1], 12"
+empty-gpu-task-run-by-run,noop1-us,23 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is faster","+0.2 [-1.8, +2.8], 11"
+empty-gpu-task-run-by-run,noop1-us,23 runs,1bef44225 / 97efbd4db,"change of the time per task in percent: median [quartiles], runs in which the first is faster","-1.2 [-3.6, +2.6], 14"
+empty-gpu-task,noop1-us,all runs,e4db313f1,microseconds per task: median [quartiles],"4.21 [4.11, 4.33]"
+empty-gpu-task,noop1-us,"file 1, round 1",e4db313f1,microseconds per task,4.172
+empty-gpu-task,noop1-us,"file 1, round 2",e4db313f1,microseconds per task,4.169
+empty-gpu-task,noop1-us,"file 1, round 3",e4db313f1,microseconds per task,4.27
+empty-gpu-task,noop1-us,"file 1, round 4",e4db313f1,microseconds per task,4.175
+empty-gpu-task,noop1-us,"file 1, round 5",e4db313f1,microseconds per task,4.397
+empty-gpu-task,noop1-us,"file 1, round 6",e4db313f1,microseconds per task,4.195
+empty-gpu-task,noop1-us,"file 1, round 7",e4db313f1,microseconds per task,4.316
+empty-gpu-task,noop1-us,"file 1, round 8",e4db313f1,microseconds per task,4.072
+empty-gpu-task,noop1-us,"file 2, round 1",e4db313f1,microseconds per task,4.055
+empty-gpu-task,noop1-us,"file 2, round 2",e4db313f1,microseconds per task,4.121
+empty-gpu-task,noop1-us,"file 2, round 3",e4db313f1,microseconds per task,4.349
+empty-gpu-task,noop1-us,"file 2, round 4",e4db313f1,microseconds per task,4.77
+empty-gpu-task,noop1-us,"file 2, round 5",e4db313f1,microseconds per task,4.07
+empty-gpu-task,noop1-us,"file 2, round 6",e4db313f1,microseconds per task,4.21
+empty-gpu-task,noop1-us,"file 2, round 7",e4db313f1,microseconds per task,3.966
+empty-gpu-task,noop1-us,"file 3, round 1",e4db313f1,microseconds per task,4.202
+empty-gpu-task,noop1-us,"file 3, round 2",e4db313f1,microseconds per task,4.163
+empty-gpu-task,noop1-us,"file 3, round 3",e4db313f1,microseconds per task,4.239
+empty-gpu-task,noop1-us,"file 3, round 4",e4db313f1,microseconds per task,4.19
+empty-gpu-task,noop1-us,"file 3, round 5",e4db313f1,microseconds per task,4.224
+empty-gpu-task,noop1-us,"file 3, round 6",e4db313f1,microseconds per task,4.441
+empty-gpu-task,noop1-us,"file 3, round 7",e4db313f1,microseconds per task,4.411
+empty-gpu-task,noop1-us,"file 3, round 8",e4db313f1,microseconds per task,4.211
+empty-gpu-task,noop1-us,all runs,1bef44225,microseconds per task: median [quartiles],"4.18 [4.06, 4.26]"
+empty-gpu-task,noop1-us,"file 1, round 1",1bef44225,microseconds per task,4.19
+empty-gpu-task,noop1-us,"file 1, round 2",1bef44225,microseconds per task,4.09
+empty-gpu-task,noop1-us,"file 1, round 3",1bef44225,microseconds per task,4.264
+empty-gpu-task,noop1-us,"file 1, round 4",1bef44225,microseconds per task,4.322
+empty-gpu-task,noop1-us,"file 1, round 5",1bef44225,microseconds per task,4.391
+empty-gpu-task,noop1-us,"file 1, round 6",1bef44225,microseconds per task,3.86
+empty-gpu-task,noop1-us,"file 1, round 7",1bef44225,microseconds per task,3.839
+empty-gpu-task,noop1-us,"file 1, round 8",1bef44225,microseconds per task,4.21
+empty-gpu-task,noop1-us,"file 2, round 1",1bef44225,microseconds per task,4.07
+empty-gpu-task,noop1-us,"file 2, round 2",1bef44225,microseconds per task,4.04
+empty-gpu-task,noop1-us,"file 2, round 3",1bef44225,microseconds per task,4.063
+empty-gpu-task,noop1-us,"file 2, round 4",1bef44225,microseconds per task,4.03
+empty-gpu-task,noop1-us,"file 2, round 5",1bef44225,microseconds per task,4.182
+empty-gpu-task,noop1-us,"file 2, round 6",1bef44225,microseconds per task,4.212
+empty-gpu-task,noop1-us,"file 2, round 7",1bef44225,microseconds per task,4.229
+empty-gpu-task,noop1-us,"file 3, round 1",1bef44225,microseconds per task,4.193
+empty-gpu-task,noop1-us,"file 3, round 2",1bef44225,microseconds per task,4.129
+empty-gpu-task,noop1-us,"file 3, round 3",1bef44225,microseconds per task,4.208
+empty-gpu-task,noop1-us,"file 3, round 4",1bef44225,microseconds per task,4.314
+empty-gpu-task,noop1-us,"file 3, round 5",1bef44225,microseconds per task,4.251
+empty-gpu-task,noop1-us,"file 3, round 6",1bef44225,microseconds per task,4.179
+empty-gpu-task,noop1-us,"file 3, round 7",1bef44225,microseconds per task,4.444
+empty-gpu-task,noop1-us,"file 3, round 8",1bef44225,microseconds per task,4.259
+empty-gpu-task,noop1-us,all runs,97efbd4db,microseconds per task: median [quartiles],"4.20 [4.11, 4.35]"
+empty-gpu-task,noop1-us,"file 1, round 1",97efbd4db,microseconds per task,4.345
+empty-gpu-task,noop1-us,"file 1, round 2",97efbd4db,microseconds per task,4.305
+empty-gpu-task,noop1-us,"file 1, round 3",97efbd4db,microseconds per task,4.315
+empty-gpu-task,noop1-us,"file 1, round 4",97efbd4db,microseconds per task,4.207
+empty-gpu-task,noop1-us,"file 1, round 5",97efbd4db,microseconds per task,4.279
+empty-gpu-task,noop1-us,"file 1, round 6",97efbd4db,microseconds per task,4.34
+empty-gpu-task,noop1-us,"file 1, round 7",97efbd4db,microseconds per task,4.207
+empty-gpu-task,noop1-us,"file 1, round 8",97efbd4db,microseconds per task,4.235
+empty-gpu-task,noop1-us,"file 2, round 1",97efbd4db,microseconds per task,4.145
+empty-gpu-task,noop1-us,"file 2, round 2",97efbd4db,microseconds per task,4.049
+empty-gpu-task,noop1-us,"file 2, round 3",97efbd4db,microseconds per task,4.378
+empty-gpu-task,noop1-us,"file 2, round 4",97efbd4db,microseconds per task,4.177
+empty-gpu-task,noop1-us,"file 2, round 5",97efbd4db,microseconds per task,4.049
+empty-gpu-task,noop1-us,"file 2, round 6",97efbd4db,microseconds per task,4.182
+empty-gpu-task,noop1-us,"file 2, round 7",97efbd4db,microseconds per task,4.364
+empty-gpu-task,noop1-us,"file 3, round 1",97efbd4db,microseconds per task,4.19
+empty-gpu-task,noop1-us,"file 3, round 2",97efbd4db,microseconds per task,4.204
+empty-gpu-task,noop1-us,"file 3, round 3",97efbd4db,microseconds per task,4.202
+empty-gpu-task,noop1-us,"file 3, round 4",97efbd4db,microseconds per task,4.197
+empty-gpu-task,noop1-us,"file 3, round 5",97efbd4db,microseconds per task,4.345
+empty-gpu-task,noop1-us,"file 3, round 6",97efbd4db,microseconds per task,4.4
+empty-gpu-task,noop1-us,"file 3, round 7",97efbd4db,microseconds per task,4.106
+empty-gpu-task,noop1-us,"file 3, round 8",97efbd4db,microseconds per task,4.055
+empty-gpu-task-run-by-run,noop3-us,23 runs,1bef44225 / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is faster","+1.9 [-0.8, +3.3], 7"
+empty-gpu-task-run-by-run,noop3-us,23 runs,97efbd4db / e4db313f1,"change of the time per task in percent: median [quartiles], runs in which the first is faster","+1.0 [-0.6, +2.5], 7"
+empty-gpu-task-run-by-run,noop3-us,23 runs,1bef44225 / 97efbd4db,"change of the time per task in percent: median [quartiles], runs in which the first is faster","+0.6 [-1.4, +1.9], 10"
+empty-gpu-task,noop3-us,all runs,e4db313f1,microseconds per task: median [quartiles],"5.45 [5.36, 5.60]"
+empty-gpu-task,noop3-us,"file 1, round 1",e4db313f1,microseconds per task,5.454
+empty-gpu-task,noop3-us,"file 1, round 2",e4db313f1,microseconds per task,5.403
+empty-gpu-task,noop3-us,"file 1, round 3",e4db313f1,microseconds per task,5.438
+empty-gpu-task,noop3-us,"file 1, round 4",e4db313f1,microseconds per task,5.585
+empty-gpu-task,noop3-us,"file 1, round 5",e4db313f1,microseconds per task,5.388
+empty-gpu-task,noop3-us,"file 1, round 6",e4db313f1,microseconds per task,5.713
+empty-gpu-task,noop3-us,"file 1, round 7",e4db313f1,microseconds per task,5.782
+empty-gpu-task,noop3-us,"file 1, round 8",e4db313f1,microseconds per task,5.556
+empty-gpu-task,noop3-us,"file 2, round 1",e4db313f1,microseconds per task,5.414
+empty-gpu-task,noop3-us,"file 2, round 2",e4db313f1,microseconds per task,5.166
+empty-gpu-task,noop3-us,"file 2, round 3",e4db313f1,microseconds per task,5.37
+empty-gpu-task,noop3-us,"file 2, round 4",e4db313f1,microseconds per task,5.672
+empty-gpu-task,noop3-us,"file 2, round 5",e4db313f1,microseconds per task,5.275
+empty-gpu-task,noop3-us,"file 2, round 6",e4db313f1,microseconds per task,5.55
+empty-gpu-task,noop3-us,"file 2, round 7",e4db313f1,microseconds per task,5.416
+empty-gpu-task,noop3-us,"file 3, round 1",e4db313f1,microseconds per task,5.429
+empty-gpu-task,noop3-us,"file 3, round 2",e4db313f1,microseconds per task,5.398
+empty-gpu-task,noop3-us,"file 3, round 3",e4db313f1,microseconds per task,5.369
+empty-gpu-task,noop3-us,"file 3, round 4",e4db313f1,microseconds per task,5.508
+empty-gpu-task,noop3-us,"file 3, round 5",e4db313f1,microseconds per task,5.533
+empty-gpu-task,noop3-us,"file 3, round 6",e4db313f1,microseconds per task,5.456
+empty-gpu-task,noop3-us,"file 3, round 7",e4db313f1,microseconds per task,5.346
+empty-gpu-task,noop3-us,"file 3, round 8",e4db313f1,microseconds per task,5.464
+empty-gpu-task,noop3-us,all runs,1bef44225,microseconds per task: median [quartiles],"5.50 [5.39, 5.61]"
+empty-gpu-task,noop3-us,"file 1, round 1",1bef44225,microseconds per task,5.62
+empty-gpu-task,noop3-us,"file 1, round 2",1bef44225,microseconds per task,5.555
+empty-gpu-task,noop3-us,"file 1, round 3",1bef44225,microseconds per task,5.682
+empty-gpu-task,noop3-us,"file 1, round 4",1bef44225,microseconds per task,5.582
+empty-gpu-task,noop3-us,"file 1, round 5",1bef44225,microseconds per task,5.584
+empty-gpu-task,noop3-us,"file 1, round 6",1bef44225,microseconds per task,5.012
+empty-gpu-task,noop3-us,"file 1, round 7",1bef44225,microseconds per task,5.153
+empty-gpu-task,noop3-us,"file 1, round 8",1bef44225,microseconds per task,5.582
+empty-gpu-task,noop3-us,"file 2, round 1",1bef44225,microseconds per task,5.366
+empty-gpu-task,noop3-us,"file 2, round 2",1bef44225,microseconds per task,5.415
+empty-gpu-task,noop3-us,"file 2, round 3",1bef44225,microseconds per task,5.471
+empty-gpu-task,noop3-us,"file 2, round 4",1bef44225,microseconds per task,5.271
+empty-gpu-task,noop3-us,"file 2, round 5",1bef44225,microseconds per task,5.45
+empty-gpu-task,noop3-us,"file 2, round 6",1bef44225,microseconds per task,5.463
+empty-gpu-task,noop3-us,"file 2, round 7",1bef44225,microseconds per task,5.512
+empty-gpu-task,noop3-us,"file 3, round 1",1bef44225,microseconds per task,5.497
+empty-gpu-task,noop3-us,"file 3, round 2",1bef44225,microseconds per task,5.5
+empty-gpu-task,noop3-us,"file 3, round 3",1bef44225,microseconds per task,5.548
+empty-gpu-task,noop3-us,"file 3, round 4",1bef44225,microseconds per task,5.769
+empty-gpu-task,noop3-us,"file 3, round 5",1bef44225,microseconds per task,5.489
+empty-gpu-task,noop3-us,"file 3, round 6",1bef44225,microseconds per task,5.743
+empty-gpu-task,noop3-us,"file 3, round 7",1bef44225,microseconds per task,5.487
+empty-gpu-task,noop3-us,"file 3, round 8",1bef44225,microseconds per task,5.579
+empty-gpu-task,noop3-us,all runs,97efbd4db,microseconds per task: median [quartiles],"5.49 [5.37, 5.62]"
+empty-gpu-task,noop3-us,"file 1, round 1",97efbd4db,microseconds per task,5.55
+empty-gpu-task,noop3-us,"file 1, round 2",97efbd4db,microseconds per task,5.394
+empty-gpu-task,noop3-us,"file 1, round 3",97efbd4db,microseconds per task,5.63
+empty-gpu-task,noop3-us,"file 1, round 4",97efbd4db,microseconds per task,5.527
+empty-gpu-task,noop3-us,"file 1, round 5",97efbd4db,microseconds per task,5.642
+empty-gpu-task,noop3-us,"file 1, round 6",97efbd4db,microseconds per task,5.771
+empty-gpu-task,noop3-us,"file 1, round 7",97efbd4db,microseconds per task,5.42
+empty-gpu-task,noop3-us,"file 1, round 8",97efbd4db,microseconds per task,5.603
+empty-gpu-task,noop3-us,"file 2, round 1",97efbd4db,microseconds per task,5.172
+empty-gpu-task,noop3-us,"file 2, round 2",97efbd4db,microseconds per task,5.283
+empty-gpu-task,noop3-us,"file 2, round 3",97efbd4db,microseconds per task,5.49
+empty-gpu-task,noop3-us,"file 2, round 4",97efbd4db,microseconds per task,5.461
+empty-gpu-task,noop3-us,"file 2, round 5",97efbd4db,microseconds per task,5.529
+empty-gpu-task,noop3-us,"file 2, round 6",97efbd4db,microseconds per task,5.595
+empty-gpu-task,noop3-us,"file 2, round 7",97efbd4db,microseconds per task,5.553
+empty-gpu-task,noop3-us,"file 3, round 1",97efbd4db,microseconds per task,5.398
+empty-gpu-task,noop3-us,"file 3, round 2",97efbd4db,microseconds per task,5.469
+empty-gpu-task,noop3-us,"file 3, round 3",97efbd4db,microseconds per task,5.539
+empty-gpu-task,noop3-us,"file 3, round 4",97efbd4db,microseconds per task,5.38
+empty-gpu-task,noop3-us,"file 3, round 5",97efbd4db,microseconds per task,5.59
+empty-gpu-task,noop3-us,"file 3, round 6",97efbd4db,microseconds per task,5.637
+empty-gpu-task,noop3-us,"file 3, round 7",97efbd4db,microseconds per task,5.42
+empty-gpu-task,noop3-us,"file 3, round 8",97efbd4db,microseconds per task,5.467
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","2117.35 / 2109.45, -0.4"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","2078.25 / 2081.20, +0.1"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","11.90 / 11.75, -1.3"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","11.70 / 11.70, +0.0"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1731.05 / 1745.60, +0.8"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1716.25 / 1712.05, -0.2"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","7284.00 / 7298.45, +0.2"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","7194.35 / 7203.75, +0.1"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","12.85 / 12.60, -1.9"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","12.45 / 12.55, +0.8"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","5867.40 / 5876.70, +0.2"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","5784.00 / 5802.25, +0.3"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1747.15 / 1754.65, +0.4"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1730.10 / 1725.90, -0.2"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","442.80 / 440.25, -0.6"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","442.55 / 438.30, -1.0"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","2698.55 / 2703.00, +0.2"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","2688.85 / 2685.75, -0.1"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","5759.50 / 5783.15, +0.4"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","5745.10 / 5750.45, +0.1"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1866.25 / 1876.85, +0.6"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","1861.60 / 1861.00, -0.0"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","8635.65 / 8691.25, +0.6"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 1bef44225,"ns per task, median: baseline / PR, and the change in percent","8633.00 / 8623.55, -0.1"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2117.35 / 2110.55, -0.3"
+empty-cpu-task,"window 8000, 1 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2078.25 / 2097.40, +0.9"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","11.90 / 11.95, +0.4"
+empty-cpu-task,"window 8000, 1 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","11.70 / 11.90, +1.7"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1731.05 / 1724.90, -0.4"
+empty-cpu-task,"window 8000, 1 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1716.25 / 1708.55, -0.4"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","7284.00 / 7233.25, -0.7"
+empty-cpu-task,"window 8000, 3 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","7194.35 / 7214.20, +0.3"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","12.85 / 12.45, -3.1"
+empty-cpu-task,"window 8000, 3 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","12.45 / 12.60, +1.2"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5867.40 / 5809.35, -1.0"
+empty-cpu-task,"window 8000, 3 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5784.00 / 5746.35, -0.7"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1747.15 / 1749.10, +0.1"
+empty-cpu-task,"window unlimited, 1 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1730.10 / 1734.90, +0.3"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","442.80 / 450.50, +1.7"
+empty-cpu-task,"window unlimited, 1 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","442.55 / 448.25, +1.3"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2698.55 / 2704.20, +0.2"
+empty-cpu-task,"window unlimited, 1 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","2688.85 / 2683.80, -0.2"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5759.50 / 5762.00, +0.0"
+empty-cpu-task,"window unlimited, 3 tile(s), insert","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","5745.10 / 5777.35, +0.6"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1866.25 / 1843.75, -1.2"
+empty-cpu-task,"window unlimited, 3 tile(s), execute","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","1861.60 / 1831.90, -1.6"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, series 1, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","8635.65 / 8616.50, -0.2"
+empty-cpu-task,"window unlimited, 3 tile(s), flush","b04, series 2, 12 runs",e4db313f1 / 4faba33c0,"ns per task, median: baseline / ICLDisco/parsec PR 954, and the change in percent","8633.00 / 8598.20, -0.4"
