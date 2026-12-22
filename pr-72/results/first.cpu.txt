@@ -1,0 +1,53 @@
+srun: job 82819 queued and waiting for resources
+srun: job 82819 has been allocated resources
+== first-debug cpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: version 6, expected 4
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== first-debug cpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: version 6, expected 4
+[tile_version] read_after (writer): version 10, expected 7
+[tile_version] read_after (reader): version 12, expected 10
+[tile_version] atomic_after: version 16, expected 13
+[tile_version] write_after (first writer): version 20, expected 17
+[tile_version] write_after (second writer): version 22, expected 21
+[tile_version] read: version 24, expected 22
+[tile_version] read: version 26, expected 24
+[tile_version] read: version 28, expected 26
+[tile_version] read_after (writer): version 32, expected 29
+[tile_version] read_after (reader): version 34, expected 32
+[tile_version] atomic_after: version 38, expected 35
+[tile_version] write_after (first writer): version 42, expected 39
+[tile_version] write_after (second writer): version 44, expected 43
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: FAILED
+exit 1

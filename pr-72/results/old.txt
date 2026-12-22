@@ -1,0 +1,34 @@
+srun: job 82705 queued and waiting for resources
+srun: job 82705 has been allocated resources
+pre931-debug built
+== pre931-debug cpu, 1 rank(s)
+[tile_version] rank 0: all checks passed
+exit 0
+== pre931-debug cpu, 2 rank(s)
+[tile_version] read_after (writer): version 0, expected 1
+[tile_version] write_after (first writer): version 1, expected 2
+[tile_version] read_after (writer): version 2, expected 3
+[tile_version] write_after (first writer): version 3, expected 4
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: FAILED
+exit 1
+== pre931-debug gpu, 1 rank(s)
+[tile_version] rank 0: all checks passed
+exit 0
+== pre931-debug gpu, 2 rank(s)
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] write_after (first writer): version 3, expected 4
+[tile_version] rank 1: FAILED
+[tile_version] a task finds 8 ... 8, expected 12
+[tile_version] a task finds 9 ... 9, expected 13
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 0: FAILED
+prterun detected that one or more processes exited with non-zero status,
+exit 1

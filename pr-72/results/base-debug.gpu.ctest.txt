@@ -1,0 +1,265 @@
+Test project /home/qcao3/py-parsec-deps/unwritten/build/base-debug
+        Start   3: launcher:cuda
+  1/124 Test   #3: launcher:cuda ......................................................   Passed    0.21 sec
+        Start  93: runtime/cuda/arch_probe:gpu
+  2/124 Test  #93: runtime/cuda/arch_probe:gpu ........................................   Passed    0.62 sec
+        Start  94: runtime/cuda/get_best_device:gpu
+  3/124 Test  #94: runtime/cuda/get_best_device:gpu ...................................   Passed    0.65 sec
+        Start  95: runtime/cuda/device_statistics:gpu
+  4/124 Test  #95: runtime/cuda/device_statistics:gpu .................................   Passed    0.72 sec
+        Start  96: runtime/cuda/nvlink:gpu
+  5/124 Test  #96: runtime/cuda/nvlink:gpu ............................................   Passed    0.80 sec
+        Start  97: runtime/cuda/stress:gpu
+  6/124 Test  #97: runtime/cuda/stress:gpu ............................................   Passed    2.64 sec
+        Start  98: runtime/cuda/stress:gpu:capped
+  7/124 Test  #98: runtime/cuda/stress:gpu:capped .....................................   Passed    1.20 sec
+        Start  99: runtime/cuda/stress:gpu:capped:oversized
+  8/124 Test  #99: runtime/cuda/stress:gpu:capped:oversized ...........................   Passed    0.88 sec
+        Start 100: runtime/cuda/stress:gpu:capped:disable
+  9/124 Test #100: runtime/cuda/stress:gpu:capped:disable .............................   Passed    0.99 sec
+        Start 101: runtime/cuda/new_staging:gpu
+ 10/124 Test #101: runtime/cuda/new_staging:gpu .......................................   Passed    1.06 sec
+        Start 102: runtime/cuda/new_staging:gpu:gpu_writer
+ 11/124 Test #102: runtime/cuda/new_staging:gpu:gpu_writer ............................   Passed    1.04 sec
+        Start 103: runtime/cuda/new_staging:gpu:gpu_writer:keep
+ 12/124 Test #103: runtime/cuda/new_staging:gpu:gpu_writer:keep .......................   Passed    0.84 sec
+        Start 104: runtime/cuda/new_staging:mp:gpu:gpu_writer
+ 13/124 Test #104: runtime/cuda/new_staging:mp:gpu:gpu_writer .........................   Passed    1.79 sec
+        Start 105: runtime/cuda/prefetch_advice:gpu
+ 14/124 Test #105: runtime/cuda/prefetch_advice:gpu ...................................   Passed    0.70 sec
+        Start 106: runtime/cuda/prefetch_advice:gpu:oversized
+ 15/124 Test #106: runtime/cuda/prefetch_advice:gpu:oversized .........................   Passed    0.60 sec
+        Start 107: runtime/cuda/prefetch_advice:gpu:oversized_task
+ 16/124 Test #107: runtime/cuda/prefetch_advice:gpu:oversized_task ....................   Passed    0.60 sec
+        Start 108: runtime/cuda/prefetch_advice:gpu:oversized_task_fatal
+ 17/124 Test #108: runtime/cuda/prefetch_advice:gpu:oversized_task_fatal ..............   Passed    0.61 sec
+        Start 109: runtime/cuda/stage:gpu
+ 18/124 Test #109: runtime/cuda/stage:gpu .............................................   Passed    0.71 sec
+        Start 110: runtime/cuda/rtt:gpu
+ 19/124 Test #110: runtime/cuda/rtt:gpu ...............................................   Passed    0.60 sec
+        Start 111: runtime/cuda/gpu_body_error:gpu
+ 20/124 Test #111: runtime/cuda/gpu_body_error:gpu ....................................   Passed    0.60 sec
+        Start 112: runtime/cuda/gpu_empty_flow:gpu
+ 21/124 Test #112: runtime/cuda/gpu_empty_flow:gpu ....................................   Passed    0.78 sec
+        Start 113: runtime/cuda/gpu_empty_evict:gpu
+ 22/124 Test #113: runtime/cuda/gpu_empty_evict:gpu ...................................   Passed    0.48 sec
+        Start 114: runtime/cuda/gpu_output_copy:gpu
+ 23/124 Test #114: runtime/cuda/gpu_output_copy:gpu ...................................   Passed    0.59 sec
+        Start 115: runtime/cuda/gpu_shift_completion:gpu
+ 24/124 Test #115: runtime/cuda/gpu_shift_completion:gpu ..............................   Passed    0.67 sec
+        Start 116: runtime/cuda/gpu_shift_completion:gpu:mca
+ 25/124 Test #116: runtime/cuda/gpu_shift_completion:gpu:mca ..........................   Passed    0.63 sec
+        Start 117: runtime/cuda/gemm_small_tiles:gpu
+ 26/124 Test #117: runtime/cuda/gemm_small_tiles:gpu ..................................   Passed    0.76 sec
+        Start 118: runtime/cuda/gemm_small_tiles:gpu:shift
+ 27/124 Test #118: runtime/cuda/gemm_small_tiles:gpu:shift ............................   Passed    0.70 sec
+        Start 119: runtime/cuda/gpu_rw_new:gpu
+ 28/124 Test #119: runtime/cuda/gpu_rw_new:gpu ........................................   Passed    0.62 sec
+        Start 120: runtime/cuda/gpu_writeback_other:gpu
+ 29/124 Test #120: runtime/cuda/gpu_writeback_other:gpu ...............................   Passed    0.61 sec
+        Start 121: runtime/cuda/user_gpu_copy:gpu
+ 30/124 Test #121: runtime/cuda/user_gpu_copy:gpu .....................................   Passed    0.58 sec
+        Start 122: runtime/cuda/gpu_reshape:gpu
+ 31/124 Test #122: runtime/cuda/gpu_reshape:gpu .......................................   Passed    0.62 sec
+        Start 123: runtime/cuda/ptg_pingpong:gpu
+ 32/124 Test #123: runtime/cuda/ptg_pingpong:gpu ......................................   Passed    0.64 sec
+        Start 124: runtime/cuda/dtd_pingpong:gpu
+ 33/124 Test #124: runtime/cuda/dtd_pingpong:gpu ......................................   Passed    0.59 sec
+        Start 125: runtime/cuda/dtd_pingpong:gpu:pushout
+ 34/124 Test #125: runtime/cuda/dtd_pingpong:gpu:pushout ..............................   Passed    0.61 sec
+        Start 126: runtime/cuda/dtd_multigpu_read:gpu
+ 35/124 Test #126: runtime/cuda/dtd_multigpu_read:gpu .................................***Skipped   0.56 sec
+        Start 127: runtime/cuda/dtd_gpu_late_successor:gpu
+ 36/124 Test #127: runtime/cuda/dtd_gpu_late_successor:gpu ............................   Passed    0.88 sec
+        Start 128: runtime/cuda/dtd_gpu_late_successor:gpu:small
+ 37/124 Test #128: runtime/cuda/dtd_gpu_late_successor:gpu:small ......................   Passed    0.75 sec
+        Start 129: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer
+ 38/124 Test #129: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer .....................   Passed    0.63 sec
+        Start 130: runtime/cuda/dtd_gpu_late_successor:mp:gpu
+ 39/124 Test #130: runtime/cuda/dtd_gpu_late_successor:mp:gpu .........................   Passed    5.49 sec
+        Start 131: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm
+ 40/124 Test #131: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm ................   Passed    5.00 sec
+        Start 132: runtime/cuda/dtd_gpu_remote_reader:mp:gpu
+ 41/124 Test #132: runtime/cuda/dtd_gpu_remote_reader:mp:gpu ..........................   Passed    1.42 sec
+        Start 133: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm
+ 42/124 Test #133: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm .................   Passed    1.40 sec
+        Start 134: runtime/cuda/ptg_pingpong:mp:gpu:capped
+ 43/124 Test #134: runtime/cuda/ptg_pingpong:mp:gpu:capped ............................   Passed    0.96 sec
+        Start 145: runtime/nb_tasks/gpu_manager_hold:gpu
+ 44/124 Test #145: runtime/nb_tasks/gpu_manager_hold:gpu ..............................   Passed    0.55 sec
+        Start 153: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cuda
+ 45/124 Test #153: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_cuda ...............   Passed    2.34 sec
+        Start 156: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda
+ 46/124 Test #156: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda ...........   Passed    1.83 sec
+        Start 157: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cpu
+ 47/124 Test #157: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cpu ...............   Passed    1.87 sec
+        Start 158: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed
+ 48/124 Test #158: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed ...........   Passed    1.83 sec
+        Start 159: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cuda
+ 49/124 Test #159: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_cuda ..............   Passed    1.51 sec
+        Start 162: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cuda
+ 50/124 Test #162: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_cuda ...........   Passed    2.17 sec
+        Start 165: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda
+ 51/124 Test #165: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda .......   Passed    2.15 sec
+        Start 166: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cpu
+ 52/124 Test #166: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cpu ...........   Passed    1.95 sec
+        Start 167: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed
+ 53/124 Test #167: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed .......   Passed    1.83 sec
+        Start 168: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cuda
+ 54/124 Test #168: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_cuda ..........   Passed    1.86 sec
+        Start 171: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cuda
+ 55/124 Test #171: collections/redistribute:mp:2dbc_to_sdb:cpu_to_cuda ................   Passed    2.40 sec
+        Start 174: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda
+ 56/124 Test #174: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda ............   Passed    1.81 sec
+        Start 175: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cpu
+ 57/124 Test #175: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cpu ................   Passed    1.67 sec
+        Start 176: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed
+ 58/124 Test #176: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed ............   Passed    2.22 sec
+        Start 177: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cuda
+ 59/124 Test #177: collections/redistribute:mp:2dbc_to_sdb:cuda_to_cuda ...............   Passed    1.88 sec
+        Start 183: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cuda
+ 60/124 Test #183: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_cuda ...........   Passed    1.87 sec
+        Start 186: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda
+ 61/124 Test #186: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda .......   Passed    1.83 sec
+        Start 187: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cpu
+ 62/124 Test #187: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cpu ...........   Passed    1.83 sec
+        Start 188: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed
+ 63/124 Test #188: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed .......   Passed    1.84 sec
+        Start 189: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cuda
+ 64/124 Test #189: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_cuda ..........   Passed    1.80 sec
+        Start 192: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cuda
+ 65/124 Test #192: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_cuda .......   Passed    1.86 sec
+        Start 195: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda
+ 66/124 Test #195: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda ...   Passed    1.98 sec
+        Start 196: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cpu
+ 67/124 Test #196: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cpu .......   Passed    1.84 sec
+        Start 197: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed
+ 68/124 Test #197: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed ...   Passed    1.90 sec
+        Start 198: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cuda
+ 69/124 Test #198: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_cuda ......   Passed    1.89 sec
+        Start 201: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cuda
+ 70/124 Test #201: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_cuda ............   Passed    1.83 sec
+        Start 204: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda
+ 71/124 Test #204: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda ........   Passed    1.96 sec
+        Start 205: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cpu
+ 72/124 Test #205: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cpu ............   Passed    1.97 sec
+        Start 206: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed
+ 73/124 Test #206: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed ........   Passed    1.95 sec
+        Start 207: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cuda
+ 74/124 Test #207: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_cuda ...........   Passed    1.94 sec
+        Start 213: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cuda
+ 75/124 Test #213: collections/redistribute:mp:sdb_to_2dbc:cpu_to_cuda ................   Passed    1.82 sec
+        Start 216: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda
+ 76/124 Test #216: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda ............   Passed    1.81 sec
+        Start 217: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cpu
+ 77/124 Test #217: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cpu ................   Passed    2.19 sec
+        Start 218: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed
+ 78/124 Test #218: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed ............   Passed    2.04 sec
+        Start 219: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cuda
+ 79/124 Test #219: collections/redistribute:mp:sdb_to_2dbc:cuda_to_cuda ...............   Passed    1.95 sec
+        Start 222: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cuda
+ 80/124 Test #222: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_cuda ............   Passed    1.78 sec
+        Start 225: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda
+ 81/124 Test #225: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda ........   Passed    2.31 sec
+        Start 226: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cpu
+ 82/124 Test #226: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cpu ............   Passed    2.04 sec
+        Start 227: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed
+ 83/124 Test #227: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed ........   Passed    2.53 sec
+        Start 228: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cuda
+ 84/124 Test #228: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_cuda ...........   Passed    2.08 sec
+        Start 231: collections/redistribute:mp:sdb_to_sdb:cpu_to_cuda
+ 85/124 Test #231: collections/redistribute:mp:sdb_to_sdb:cpu_to_cuda .................   Passed    2.12 sec
+        Start 234: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda
+ 86/124 Test #234: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda .............   Passed    2.21 sec
+        Start 235: collections/redistribute:mp:sdb_to_sdb:cuda_to_cpu
+ 87/124 Test #235: collections/redistribute:mp:sdb_to_sdb:cuda_to_cpu .................   Passed    2.06 sec
+        Start 236: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed
+ 88/124 Test #236: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed .............   Passed    2.03 sec
+        Start 237: collections/redistribute:mp:sdb_to_sdb:cuda_to_cuda
+ 89/124 Test #237: collections/redistribute:mp:sdb_to_sdb:cuda_to_cuda ................   Passed    1.82 sec
+        Start 321: dsl/ptg/receive_auto:gpu:mp
+ 90/124 Test #321: dsl/ptg/receive_auto:gpu:mp ........................................   Passed    1.06 sec
+        Start 323: dsl/ptg/receive_auto:gpudirect:mp
+ 91/124 Test #323: dsl/ptg/receive_auto:gpudirect:mp ..................................   Passed    1.20 sec
+        Start 337: dsl/ptg/receive_auto_fwd:gpu:mp
+ 92/124 Test #337: dsl/ptg/receive_auto_fwd:gpu:mp ....................................   Passed    1.13 sec
+        Start 338: dsl/ptg/receive_auto_fwd:gpu:rdv:mp
+ 93/124 Test #338: dsl/ptg/receive_auto_fwd:gpu:rdv:mp ................................   Passed    1.09 sec
+        Start 339: dsl/ptg/receive_auto_fwd:gpudirect:mp
+ 94/124 Test #339: dsl/ptg/receive_auto_fwd:gpudirect:mp ..............................   Passed    0.95 sec
+        Start 431: dsl/dtd/new_copy:gpu
+ 95/124 Test #431: dsl/dtd/new_copy:gpu ...............................................   Passed    1.42 sec
+        Start 432: dsl/dtd/new_copy:gpu:keep
+ 96/124 Test #432: dsl/dtd/new_copy:gpu:keep ..........................................   Passed    0.69 sec
+        Start 433: dsl/dtd/new_tile:gpu
+ 97/124 Test #433: dsl/dtd/new_tile:gpu ...............................................   Passed    1.35 sec
+        Start 434: dsl/dtd/atomic_write:gpu
+ 98/124 Test #434: dsl/dtd/atomic_write:gpu ...........................................   Passed    0.73 sec
+        Start 435: dsl/dtd/cpu_writer_after_gpu
+ 99/124 Test #435: dsl/dtd/cpu_writer_after_gpu .......................................   Passed    0.78 sec
+        Start 436: dsl/dtd/cpu_writer_after_gpu:atomic
+100/124 Test #436: dsl/dtd/cpu_writer_after_gpu:atomic ................................   Passed    0.73 sec
+        Start 437: dsl/dtd/cpu_writer_after_gpu:atomic:chore
+101/124 Test #437: dsl/dtd/cpu_writer_after_gpu:atomic:chore ..........................   Passed    0.69 sec
+        Start 438: dsl/dtd/tile_version:gpu
+102/124 Test #438: dsl/dtd/tile_version:gpu ...........................................***Failed    0.63 sec
+        Start 439: dsl/dtd/war_loop:cpu:gpu
+103/124 Test #439: dsl/dtd/war_loop:cpu:gpu ...........................................   Passed    0.73 sec
+        Start 440: dsl/dtd/war_loop:gpu:gpu
+104/124 Test #440: dsl/dtd/war_loop:gpu:gpu ...........................................   Passed    0.80 sec
+        Start 441: dsl/dtd/war_loop:mix:gpu
+105/124 Test #441: dsl/dtd/war_loop:mix:gpu ...........................................   Passed    0.52 sec
+        Start 442: dsl/dtd/gpu_memory_pressure:gpu
+106/124 Test #442: dsl/dtd/gpu_memory_pressure:gpu ....................................***Skipped   0.51 sec
+        Start 443: dsl/dtd/memory_pressure:gpu
+107/124 Test #443: dsl/dtd/memory_pressure:gpu ........................................   Passed    1.50 sec
+        Start 444: dsl/dtd/memory_pressure:gpu:short
+108/124 Test #444: dsl/dtd/memory_pressure:gpu:short ..................................   Passed    0.68 sec
+        Start 445: dsl/dtd/cuda_batch_status:gpu
+109/124 Test #445: dsl/dtd/cuda_batch_status:gpu ......................................   Passed    0.78 sec
+        Start 446: dsl/dtd/simple_gemm:gpu
+110/124 Test #446: dsl/dtd/simple_gemm:gpu ............................................***Failed    0.01 sec
+        Start 447: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+111/124 Test #447: dsl/dtd/cuda_batch_status:1stream:delay0:gpu .......................   Passed    0.53 sec
+        Start 448: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+112/124 Test #448: dsl/dtd/cuda_batch_status:1stream:delay1:gpu .......................   Passed    0.80 sec
+        Start 522: dsl/dtd/new_copy:mp:gpu
+113/124 Test #522: dsl/dtd/new_copy:mp:gpu ............................................   Passed    1.37 sec
+        Start 523: dsl/dtd/new_tile:mp:gpu
+114/124 Test #523: dsl/dtd/new_tile:mp:gpu ............................................   Passed    1.22 sec
+        Start 524: dsl/dtd/atomic_write:mp:gpu
+115/124 Test #524: dsl/dtd/atomic_write:mp:gpu ........................................   Passed    0.89 sec
+        Start 525: dsl/dtd/memory_pressure:mp:gpu
+116/124 Test #525: dsl/dtd/memory_pressure:mp:gpu .....................................   Passed    2.33 sec
+        Start 526: dsl/dtd/memory_pressure:mp:gpu:shift
+117/124 Test #526: dsl/dtd/memory_pressure:mp:gpu:shift ...............................   Passed    2.63 sec
+        Start 527: dsl/dtd/late_recv_gpu:mp:gpu
+118/124 Test #527: dsl/dtd/late_recv_gpu:mp:gpu .......................................   Passed    1.44 sec
+        Start 528: dsl/dtd/late_recv_gpu:mp:gpu:off
+119/124 Test #528: dsl/dtd/late_recv_gpu:mp:gpu:off ...................................   Passed    1.52 sec
+        Start 529: dsl/dtd/tile_version:mp:gpu
+120/124 Test #529: dsl/dtd/tile_version:mp:gpu ........................................***Failed    1.26 sec
+        Start 530: dsl/dtd/atomic_write_matrix:mp:gpu
+121/124 Test #530: dsl/dtd/atomic_write_matrix:mp:gpu .................................   Passed    1.43 sec
+        Start 531: dsl/dtd/cpu_writer_after_gpu:mp:atomic:remote
+122/124 Test #531: dsl/dtd/cpu_writer_after_gpu:mp:atomic:remote ......................   Passed    1.16 sec
+        Start 532: dsl/dtd/cpu_writer_after_gpu:mp:atomic:chore:remote
+123/124 Test #532: dsl/dtd/cpu_writer_after_gpu:mp:atomic:chore:remote ................   Passed    0.87 sec
+        Start 533: dsl/dtd/war_loop:mp:gpu
+124/124 Test #533: dsl/dtd/war_loop:mp:gpu ............................................   Passed    0.87 sec
+
+98% tests passed, 3 tests failed out of 124
+
+Total Test time (real) = 172.15 sec
+
+The following tests did not run:
+	126 - runtime/cuda/dtd_multigpu_read:gpu (Skipped)
+	442 - dsl/dtd/gpu_memory_pressure:gpu (Skipped)
+
+The following tests FAILED:
+	438 - dsl/dtd/tile_version:gpu (Failed)
+	446 - dsl/dtd/simple_gemm:gpu (Failed)
+	529 - dsl/dtd/tile_version:mp:gpu (Failed)
+Errors while running CTest
+Output from these tests are in: /home/qcao3/py-parsec-deps/unwritten/build/base-debug/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

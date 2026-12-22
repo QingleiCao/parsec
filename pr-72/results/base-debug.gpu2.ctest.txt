@@ -1,0 +1,99 @@
+Test project /home/qcao3/py-parsec-deps/unwritten/build/base-debug
+      Start  93: runtime/cuda/arch_probe:gpu
+ 1/43 Test  #93: runtime/cuda/arch_probe:gpu ...........................   Passed    0.66 sec
+      Start 124: runtime/cuda/dtd_pingpong:gpu
+ 2/43 Test #124: runtime/cuda/dtd_pingpong:gpu .........................   Passed    0.94 sec
+      Start 125: runtime/cuda/dtd_pingpong:gpu:pushout
+ 3/43 Test #125: runtime/cuda/dtd_pingpong:gpu:pushout .................   Passed    0.81 sec
+      Start 126: runtime/cuda/dtd_multigpu_read:gpu
+ 4/43 Test #126: runtime/cuda/dtd_multigpu_read:gpu ....................   Passed    1.39 sec
+      Start 127: runtime/cuda/dtd_gpu_late_successor:gpu
+ 5/43 Test #127: runtime/cuda/dtd_gpu_late_successor:gpu ...............   Passed    1.06 sec
+      Start 128: runtime/cuda/dtd_gpu_late_successor:gpu:small
+ 6/43 Test #128: runtime/cuda/dtd_gpu_late_successor:gpu:small .........   Passed    1.06 sec
+      Start 129: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer
+ 7/43 Test #129: runtime/cuda/dtd_gpu_late_successor:gpu:nopeer ........   Passed    0.94 sec
+      Start 130: runtime/cuda/dtd_gpu_late_successor:mp:gpu
+ 8/43 Test #130: runtime/cuda/dtd_gpu_late_successor:mp:gpu ............   Passed    4.91 sec
+      Start 131: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm
+ 9/43 Test #131: runtime/cuda/dtd_gpu_late_successor:mp:gpu:hostcomm ...   Passed    4.88 sec
+      Start 132: runtime/cuda/dtd_gpu_remote_reader:mp:gpu
+10/43 Test #132: runtime/cuda/dtd_gpu_remote_reader:mp:gpu .............   Passed    1.09 sec
+      Start 133: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm
+11/43 Test #133: runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm ....   Passed    1.07 sec
+      Start 403: dsl/dtd/war_loop:cpu
+12/43 Test #403: dsl/dtd/war_loop:cpu ..................................   Passed    0.27 sec
+      Start 431: dsl/dtd/new_copy:gpu
+13/43 Test #431: dsl/dtd/new_copy:gpu ..................................   Passed    0.46 sec
+      Start 432: dsl/dtd/new_copy:gpu:keep
+14/43 Test #432: dsl/dtd/new_copy:gpu:keep .............................   Passed    0.49 sec
+      Start 433: dsl/dtd/new_tile:gpu
+15/43 Test #433: dsl/dtd/new_tile:gpu ..................................   Passed    0.48 sec
+      Start 434: dsl/dtd/atomic_write:gpu
+16/43 Test #434: dsl/dtd/atomic_write:gpu ..............................   Passed    0.51 sec
+      Start 435: dsl/dtd/cpu_writer_after_gpu
+17/43 Test #435: dsl/dtd/cpu_writer_after_gpu ..........................   Passed    0.47 sec
+      Start 436: dsl/dtd/cpu_writer_after_gpu:atomic
+18/43 Test #436: dsl/dtd/cpu_writer_after_gpu:atomic ...................   Passed    0.45 sec
+      Start 437: dsl/dtd/cpu_writer_after_gpu:atomic:chore
+19/43 Test #437: dsl/dtd/cpu_writer_after_gpu:atomic:chore .............   Passed    0.46 sec
+      Start 438: dsl/dtd/tile_version:gpu
+20/43 Test #438: dsl/dtd/tile_version:gpu ..............................***Failed    0.46 sec
+      Start 439: dsl/dtd/war_loop:cpu:gpu
+21/43 Test #439: dsl/dtd/war_loop:cpu:gpu ..............................   Passed    0.72 sec
+      Start 440: dsl/dtd/war_loop:gpu:gpu
+22/43 Test #440: dsl/dtd/war_loop:gpu:gpu ..............................   Passed    0.73 sec
+      Start 441: dsl/dtd/war_loop:mix:gpu
+23/43 Test #441: dsl/dtd/war_loop:mix:gpu ..............................   Passed    0.74 sec
+      Start 442: dsl/dtd/gpu_memory_pressure:gpu
+24/43 Test #442: dsl/dtd/gpu_memory_pressure:gpu .......................   Passed    0.89 sec
+      Start 443: dsl/dtd/memory_pressure:gpu
+25/43 Test #443: dsl/dtd/memory_pressure:gpu ...........................   Passed    1.25 sec
+      Start 444: dsl/dtd/memory_pressure:gpu:short
+26/43 Test #444: dsl/dtd/memory_pressure:gpu:short .....................   Passed    0.48 sec
+      Start 445: dsl/dtd/cuda_batch_status:gpu
+27/43 Test #445: dsl/dtd/cuda_batch_status:gpu .........................   Passed    0.44 sec
+      Start 446: dsl/dtd/simple_gemm:gpu
+28/43 Test #446: dsl/dtd/simple_gemm:gpu ...............................***Failed    0.01 sec
+      Start 447: dsl/dtd/cuda_batch_status:1stream:delay0:gpu
+29/43 Test #447: dsl/dtd/cuda_batch_status:1stream:delay0:gpu ..........   Passed    0.46 sec
+      Start 448: dsl/dtd/cuda_batch_status:1stream:delay1:gpu
+30/43 Test #448: dsl/dtd/cuda_batch_status:1stream:delay1:gpu ..........   Passed    0.45 sec
+      Start 460: dsl/dtd/war_loop:mp:cpu
+31/43 Test #460: dsl/dtd/war_loop:mp:cpu ...............................   Passed    0.34 sec
+      Start 522: dsl/dtd/new_copy:mp:gpu
+32/43 Test #522: dsl/dtd/new_copy:mp:gpu ...............................   Passed    0.87 sec
+      Start 523: dsl/dtd/new_tile:mp:gpu
+33/43 Test #523: dsl/dtd/new_tile:mp:gpu ...............................   Passed    0.82 sec
+      Start 524: dsl/dtd/atomic_write:mp:gpu
+34/43 Test #524: dsl/dtd/atomic_write:mp:gpu ...........................   Passed    0.87 sec
+      Start 525: dsl/dtd/memory_pressure:mp:gpu
+35/43 Test #525: dsl/dtd/memory_pressure:mp:gpu ........................   Passed    2.15 sec
+      Start 526: dsl/dtd/memory_pressure:mp:gpu:shift
+36/43 Test #526: dsl/dtd/memory_pressure:mp:gpu:shift ..................   Passed    2.13 sec
+      Start 527: dsl/dtd/late_recv_gpu:mp:gpu
+37/43 Test #527: dsl/dtd/late_recv_gpu:mp:gpu ..........................   Passed    1.08 sec
+      Start 528: dsl/dtd/late_recv_gpu:mp:gpu:off
+38/43 Test #528: dsl/dtd/late_recv_gpu:mp:gpu:off ......................   Passed    1.09 sec
+      Start 529: dsl/dtd/tile_version:mp:gpu
+39/43 Test #529: dsl/dtd/tile_version:mp:gpu ...........................***Failed    1.12 sec
+      Start 530: dsl/dtd/atomic_write_matrix:mp:gpu
+40/43 Test #530: dsl/dtd/atomic_write_matrix:mp:gpu ....................   Passed    1.20 sec
+      Start 531: dsl/dtd/cpu_writer_after_gpu:mp:atomic:remote
+41/43 Test #531: dsl/dtd/cpu_writer_after_gpu:mp:atomic:remote .........   Passed    0.82 sec
+      Start 532: dsl/dtd/cpu_writer_after_gpu:mp:atomic:chore:remote
+42/43 Test #532: dsl/dtd/cpu_writer_after_gpu:mp:atomic:chore:remote ...   Passed    0.83 sec
+      Start 533: dsl/dtd/war_loop:mp:gpu
+43/43 Test #533: dsl/dtd/war_loop:mp:gpu ...............................   Passed    0.86 sec
+
+93% tests passed, 3 tests failed out of 43
+
+Total Test time (real) =  43.59 sec
+
+The following tests FAILED:
+	438 - dsl/dtd/tile_version:gpu (Failed)
+	446 - dsl/dtd/simple_gemm:gpu (Failed)
+	529 - dsl/dtd/tile_version:mp:gpu (Failed)
+Errors while running CTest
+Output from these tests are in: /home/qcao3/py-parsec-deps/unwritten/build/base-debug/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

@@ -1,0 +1,251 @@
+\begin{center}\small
+\begin{tabular}{l>{\raggedright\arraybackslash}p{11cm}}
+\toprule
+Pull request & \fpr{72}, branch \texttt{fix/dtd-unwritten-tile-version}; fixes \upr{952} \\
+Head commit & \sha{\HEADSHA}. It differs from the evaluated \sha{\CODESHA} only in the copyright comment of the new test \\
+Baseline commit & \sha{\BASESHA} (\texttt{master} of the fork). Also tested on top of upstream master \sha{7441f0568} \\
+Report & Revision 1, 2026-12-22 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Summary}
+
+A GPU compares version numbers to decide whether its copy of a tile is current. In DTD the version did not always follow the tasks that write the tile, in two ways.
+\textbf{Too many versions:} tasks that DTD inserts only to order the others counted as writers since \upr{931}, so a GPU loaded unchanged tiles again; GEMM lost up to 29\,\%.
+\textbf{Too few versions:} a value that came home from another rank did not count as a write, so a GPU of the owner could keep using the old value, \emph{without any error}. This one is older than \upr{931}.
+The PR fixes both: ordering-only tasks make no version, and a value brought home makes one.
+The new test, which fails on master, passes on CPUs and on a GPU, with one and two ranks, and GEMM is back at its earlier speed.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm}l>{\raggedright\arraybackslash}X l}
+\toprule
+Check & Status & Result against the baseline & Evidence \\
+\midrule
+New test & pass & master: wrong values on two ranks with a GPU, and unneeded loads; PR: none & \S\ref{sec:correct} \\
+Existing tests, CPU & pass & 424 tests: 396 passed and 28 skipped (they need a GPU, and pass there); on master the 2 new ones fail & \S\ref{sec:correct} \\
+Existing tests, GPU & pass & 124 tests: 121 pass on one GPU; the other 3 could not run there and pass in a second run with two GPUs and MKL on the path. Same on master, where the 2 new ones fail & \S\ref{sec:correct} \\
+Numerical accuracy & pass & GEMM result check: relative error $9.6\cdot10^{-15}$ in both & \S\ref{sec:correct} \\
+Speed, GPU & faster & V100, GEMM on reused tiles: $+38\,\%$ (tile 512), $+14\,\%$ (1024), no change (2048) & \S\ref{sec:perf} \\
+Speed, CPU & \textbf{mixed} & empty tasks: 10 of 12 timings within $\pm3.1\,\%$; one is 5--12\,\% slower with the same number of instructions, one is 0.4\,ns slower & \S\ref{sec:perf} \\
+Profiling & done & bytes sent to the GPU over 6 passes: 6.5\,GB $\rightarrow$ 1.5\,GB & \S\ref{sec:perf} \\
+Other devices, scale & \textbf{not run} & HIP, Level Zero, more than one node & \S\ref{sec:limits} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent\textbf{Top risks} (Section~\ref{sec:limits}):
+(1) an application that changes the matrix in host memory by itself between two taskpools was covered by accident and no longer is;
+(2) the path where a GPU is writing back at the moment of the flush is handled but no test forces it;
+(3) no CI runs on the fork.
+
+\section{Background}
+
+Each copy of a tile (in the matrix, on a GPU, received from another rank) has a \emph{version}. A task that writes makes a new version, and the device that ran it becomes the \emph{owner} of the data. Before a GPU task runs, PaRSEC loads the tile unless the GPU owns the data or its copy is not behind. The rule only works if versions change exactly when the data does.
+
+\paragraph{Too many versions.}
+\upr{931} (\sha{5bc39764e}) moved the increment from the submission of a CPU task to \texttt{output\_data\_of\_dtd\_task()}. It had good reasons: a body that returns \texttt{AGAIN} must count once, and the version now travels to other ranks. But every DTD task goes through that function, including three kinds that take a tile \texttt{INOUT} only for its place in the order, and write nothing:
+the placeholder in front of a tile's first reader (\texttt{Fake\_FIRST\_OUT}), the flush, and the two fences around a run of \texttt{ATOMIC\_WRITE} tasks.
+Reading a tile once and flushing it moved its version by two.
+
+\paragraph{Too few versions.}
+When the last writer is on another rank, the flush brings the value home. If a GPU of the owner still holds a copy, the value cannot be received directly into the matrix; it arrives in a temporary copy, and the flush moves it with \texttt{parsec\_remote\_dep\_memcpy()}. That call moves bytes only: the version and the owner stay as they were (Table~\ref{tab:stale}).
+
+\begin{table}[h]\centering\small
+\caption{Why a GPU used an old value: after step 2 nothing told it that its copy was behind. One tile, owned by rank 0; each step ends with a flush. The new test reports this case on master as ``a task finds 7, expected 8''.}
+\label{tab:stale}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccl}
+\toprule
+Step & Matrix (rank 0) & GPU copy (rank 0) & GPU copy is seen as \\
+\midrule
+1. A GPU task on rank 0 leaves the value 7 & 7 & 7 & current \\
+2. A CPU task on rank 1 writes 8, the flush brings it home & 8 & 7 & master: \textbf{current}; PR: behind \\
+3. A GPU task on rank 0 uses the tile & & & master: uses \textbf{7}; PR: loads 8 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Why one PR.} The extra versions hide part of the second problem, because they make the host copy look newer. Removing only them raised the number of wrong values the test reports from 19 to 25 (Table~\ref{tab:test}).
+
+\section{Design and implementation}
+
+The fix keeps PaRSEC's rule as it is and makes DTD follow it. Dependencies, access modes, the messages between ranks and the public API do not change. The library part is 57 added and 3 removed lines in four files.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+Commit & Change \\
+\midrule
+\sha{add8b3e61} & \textbf{A value brought home is a new version.} \texttt{parsec\_dtd\_data\_flush\_renew\_home()} runs just before the bytes move. The copy of the matrix takes the version of the received one, as a reshaped copy already takes the version of its source, and the host becomes the owner through the usual ownership calls. The copies on the devices are then known to be behind. \\
+\addlinespace[2pt]
+\sha{fb2b426b4} & \textbf{Ordering-only tasks make no version.} A property of the DTD task class, \texttt{ordering\_only}, is set at the three places where the runtime creates such classes. \texttt{output\_data\_of\_dtd\_task()} skips the increment for them, and \texttt{parsec\_dtd\_cpu\_task\_submit()} leaves the ownership alone, which it already did for the fences. Adds the test. \\
+\addlinespace[2pt]
+\sha{29b4ccff2} & Copyright comment of the test. No code. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Two details of the first commit matter for a review:
+\begin{itemize}\itemsep1pt
+\item \emph{A GPU may still be writing an older value back to the matrix.} The flush first pins the host copy as a reader. If that fails, it returns \texttt{PARSEC\_HOOK\_RETURN\_AGAIN} and runs again later. Once the new version is set, a write-back cannot start, because it refuses a copy that is not newer than the host's, under the same lock.
+\item \emph{The version of the received copy can be unknown}, since a message has room for a limited number of them. The function therefore takes the received version or, if a readable copy is not older than that, one more than the newest of them.
+\end{itemize}
+
+\noindent\textbf{Alternatives not taken.} Moving the increment back to the submission would undo what \upr{931} fixed. Declaring the ordering-only tasks as readers would change the dependencies, since they have to wait for all earlier readers. Only invalidating the GPU copies at the flush would leave the home version behind the number of writes, which other ranks receive.
+
+\section{Correctness}
+\label{sec:correct}
+
+\textbf{New test.} \texttt{dtd\_test\_tile\_version} takes one tile through reads, remote writes, \texttt{ATOMIC\_WRITE} tasks and local writes, twice. After each step it checks the value, that the version moved once per writer, and (with \texttt{-{}-gpu}) how often the tile was loaded. It runs without a GPU too, and is registered for one and two ranks, on CPU and GPU.
+
+\begin{table}[!ht]\centering\small\setlength{\tabcolsep}{4.5pt}
+\caption{Only both commits together pass everywhere. Number of failed checks of the new test, by kind; debug builds with paranoid checks. GPU results were the same in three repeated runs. ``--'': not counted, the log was cut.}
+\label{tab:test}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{CPU} & GPU, 1 rank & \multicolumn{3}{c}{GPU, 2 ranks} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-4}\cmidrule(lr){5-7}
+Build & 1 rank & 2 ranks & versions / loads & wrong values & versions & loads \\
+\midrule
+master \sha{e444c7805} & fails & fails & 16 / 4 & \textbf{19} & 12 & 6 \\
+first commit only & fails & fails & 16 / 4 & 0 & 16 & 4 \\
+second commit only & passes & passes & 0 / 0 & \textbf{25} & 4 & 4 \\
+\textbf{this PR} & passes & passes & 0 / 0 & 0 & 0 & 0 \\
+\midrule
+upstream \sha{7441f0568} & fails & fails & 16 / 4 & \textbf{19} & 12 & 6 \\
+upstream with this PR & passes & passes & 0 / 0 & 0 & 0 & 0 \\
+\midrule
+\sha{8bd668a17}, before \upr{931} & passes & fails & 0 / 0 & \textbf{fails} & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The last row of Table~\ref{tab:test} has wrong values on two ranks too, so they are older than \upr{931}. The first commit alone removes them, so a bisection that stops between the two commits does not meet new wrong values.
+
+\textbf{Existing tests} (debug builds with paranoid checks):
+\begin{itemize}\itemsep1pt
+\item \emph{CPU, 424 tests:} the PR passes 396 and skips 28 that need a GPU. Master passes 394, skips the same 28, and fails the two new ones. The 28 pass on two GPUs, in both builds.
+\item \emph{GPU, 124 tests on one V100:} the PR passes 121. Of the other three, two skip because they need more than one GPU, and \texttt{simple\_gemm:gpu} did not start because MKL was missing from the library path. All three pass with two GPUs and the path set, in both builds. Master also fails the two new tests.
+\item \emph{Two GPUs, 43 DTD tests} (memory pressure, readers against writers, all \texttt{dtd} GPU tests): the PR passes 42; \texttt{simple\_gemm:gpu} again did not start without MKL. Master also fails the two new tests.
+\end{itemize}
+
+\textbf{Accuracy.} The computation does not change. The result check of GEMM gives a relative error of $1.25\cdot10^{-14}$ after one pass and $9.56\cdot10^{-15}$ after six, the same on master and with the PR.
+
+\textbf{Thread safety.} The new code changes the version and the owner under the lock of the data, with the host copy pinned. At that point the tile has no other user, because the flush comes after all of them. \texttt{ordering\_only} is set before a task of the class can run and is only read afterwards.
+
+\section{Performance}
+\label{sec:perf}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{../figures/fig_speed.pdf}
+\caption{Tiles that are only read are sent once, and GEMM is back at its earlier rate. One V100, \texttt{dtd\_test\_simple\_gemm}; gray: master, blue: this PR, green squares: the commit before \upr{931}. (a)~Bytes sent to the GPU for $n=8192$, tile 1024. (b)~Median and quartiles of 40 passes (passes 3 to 6 of 10 interleaved runs); the labels compare the PR with master.}
+\label{fig:speed}
+\end{figure}
+
+\textbf{GPU.} The test multiplies the same matrices six times, with a flush in between. A and B (1\,GB) never change, but master sends them again in every pass; with the PR they are sent once (Figure~\ref{fig:speed}a). The rate rises from 3131 to 4328\,GFlop/s with tile 512 and from 4499 to 5150 with tile 1024. That is within 1.5\,\% of the rate before \upr{931}. With tile 2048 the three builds overlap. The time of an empty GPU task does not change (4.1\,\textmu s with one tile, 5.4\,\textmu s with three).
+
+\textbf{CPU.} The change adds one test of a field per written tile. Of twelve timings on one core (Appendix~B), ten are within $\pm3.1\,\%$ of master, and a loop of 10\,ns moved by 0.4\,ns. One is slower: executing one-tile tasks with an unlimited window takes 12\,\% longer on one node and 5--6\,\% on two others.
+I read this as an effect of where the compiler placed the code, not of the work it does. The number of instructions of this phase is the same within 0.6\,\%, and an earlier build of the PR, whose machine code differs only in the body of the flush (and in the function that holds the install path), stays within 1.4\,\% of master (Table~\ref{tab:ctl}). The same phase with three tiles is 3\,\% \emph{faster}. This is an inference from the control build; I did not measure the code placement itself.
+
+\section{Limitations and conclusions}
+\label{sec:limits}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X}
+\toprule
+Not evaluated & Why & Risk \\
+\midrule
+HIP and Level Zero devices & only CUDA was tested & low: the change is in code all devices share \\
+More than one node & two ranks on one node were enough to show the problem & low: the change comes after the receive \\
+A write-back in flight during the flush; a version that could not travel & no test forces them; checked by reading & medium: a mistake would delay the flush or keep an old copy \\
+CI & the fork has no runners & low: suites run by hand, see Section~\ref{sec:correct} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{itemize}\itemsep1pt
+\item \textbf{Behavior to know about.} If an application writes to the matrix in host memory by itself, between two taskpools, PaRSEC cannot see it. Since \upr{931} the extra versions made the GPU load the tile again by accident. This no longer happens, as before \upr{931}.
+\item \textbf{Conclusion.} Both problems have one cause, versions that do not follow writes, and the measurements support fixing them together. The blockers-only self-review found one, a home version that could stay behind a GPU copy when the received version is unknown; it is fixed in the evaluated commit.
+\end{itemize}
+
+\clearpage
+\appendix
+\section{Reproduction}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+GPU node & \texttt{leconte}: 2$\times$ Xeon E5-2698 v4, Tesla V100-SXM2-32GB, driver 580.65.06; shared with other users, so the builds were interleaved. One GPU and 16 cores for the timings \\
+CPU nodes & \texttt{a00}, \texttt{b04}, \texttt{b05}: 2$\times$ Xeon E5-2650 v3 \\
+Software & Rocky Linux 9.9, GCC 12.4.0, CUDA 12.6 (nvcc 12.6.77), Open MPI 5.0.5, Intel MKL 2024.2.2 \\
+Test builds & \texttt{Debug}, \texttt{PARSEC\_DEBUG\_PARANOID=ON}, MPI, CUDA, \texttt{BUILD\_TESTING=ON} \\
+Timing builds & \texttt{Release}, MPI; CUDA only in the GPU ones \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lstlisting}
+cmake -S parsec -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPARSEC_DEBUG_PARANOID=ON -DBUILD_SHARED_LIBS=ON \
+  -DBUILD_TESTING=ON -DSUPPORT_FORTRAN=OFF -DPARSEC_DIST_WITH_MPI=ON -DPARSEC_GPU_WITH_CUDA=ON \
+  -DPARSEC_GPU_WITH_HIP=OFF -DPARSEC_GPU_WITH_LEVEL_ZERO=OFF && cmake --build build
+
+# the new test: CPU, then GPU, on 1 and 2 ranks (tests/dsl/dtd in the build)
+mpiexec --oversubscribe -n 2 ./dtd_test_tile_version --mca device_cuda_enabled 0
+PARSEC_MCA_device_cuda_memory_use=20 mpiexec --oversubscribe -n 2 ./dtd_test_tile_version --gpu \
+  --mca device_cuda_enabled 1 --mca device cuda
+
+# the suites
+ctest --timeout 300 -E "gpu|cuda|hip" -j1                         # CPU node
+ctest --timeout 300 -R "gpu|cuda" -j1                             # one GPU
+ctest --timeout 300 -R "gpu_memory_pressure|war_loop|dtd.*gpu" -j1    # two GPUs
+ctest --timeout 300 -R "managed|device_config" -j1                # two GPUs: what the CPU run skips
+ctest --timeout 300 -R "simple_gemm:gpu|dtd_multigpu_read" -j1    # two GPUs, MKL in LD_LIBRARY_PATH
+
+# bytes sent to the GPU: 1 pass (-t 0) and 6 passes (-t 5)
+PARSEC_MCA_device_show_statistics=1 ./dtd_test_simple_gemm -M 8192 -N 8192 -K 8192 -m 1024 -n 1024 -k 1024 -t 5
+# rates: the same without the statistics, for tiles 512 and 1024 (n = 8192) and 2048 (n = 16384), 10 rounds;
+# the test does not time pass 1, and the script leaves out pass 2
+\end{lstlisting}
+
+\noindent Scripts, raw data and logs are next to this report in the branch \texttt{tech-reports}, directory \texttt{pr-72}: \texttt{results/gpu-fixpr.csv} (rates), \texttt{stats.txt} and \texttt{check.txt} (bytes, result check), \texttt{compare-*.csv} (CPU), \texttt{*.ctest.txt} (suites), \texttt{full.gpu.txt} (new test on a GPU, three rounds, and the bytes on upstream master), \texttt{three.txt}, \texttt{icl.cpu.txt}, \texttt{first.cpu.txt} and \texttt{old.txt} (new test on the other builds). Figure~\ref{fig:speed} is made by \texttt{figures/fig\_speed.py}, the tables below by \texttt{report/make\_cpu.py}.
+
+\section{Additional results}
+
+\begin{table}[h]\centering\small
+\caption{Data of Figure~\ref{fig:speed}b: GEMM rate in GFlop/s, median [quartiles] of 40 passes (passes 3 to 6 of 10 interleaved runs).}
+\begin{tabular}{llccc}
+\toprule
+$n$ & Tile & before \upr{931} & master & this PR \\
+\midrule
+\tinput{res_gpu.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\centering\small
+\caption{CPU cost per task in ns on one core of \texttt{a00}: only the execution of one-tile tasks with an unlimited window changed by more than noise. Median [quartiles] of 12 interleaved runs of 200\,000 empty tasks. The execute phase at window 8000 is what is left after the insertion, hence so short.}
+\begin{tabular}{lclccrr}
+\toprule
+Window & Tiles & Phase & master & this PR & time & instructions \\
+\midrule
+\tinput{res_cpu.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\centering\small
+\caption{The one slower timing does not come from the work done: an earlier build of the PR with the same code on this path is not slower. One-tile tasks, unlimited window, execute phase, ns per task, median of 8 runs. The earlier build is \sha{f7f8f864c}, before the self-review changed the body of the flush.}
+\label{tab:ctl}
+\begin{tabular}{lcccc}
+\toprule
+Node & master & first commit only & earlier build of the PR & this PR \\
+\midrule
+\tinput{res_ctl.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Revision log}
+\begin{itemize}
+\item Revision 1, 2026-12-22, head \sha{29b4ccff2}: first version. All results are from \sha{fb2b426b4}; the head changes only a comment.
+\end{itemize}

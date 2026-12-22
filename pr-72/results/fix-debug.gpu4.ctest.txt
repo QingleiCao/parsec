@@ -1,0 +1,99 @@
+Test project /home/qcao3/py-parsec-deps/unwritten/build/fix-debug
+      Start  46: api/device_config:off
+ 1/47 Test  #46: api/device_config:off .................................................   Passed    0.37 sec
+      Start  47: api/device_config:one
+ 2/47 Test  #47: api/device_config:one .................................................   Passed    0.58 sec
+      Start 152: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_managed
+ 3/47 Test #152: collections/redistribute:mp:2dbc_to_2dbc:cpu_to_managed ...............   Passed    1.47 sec
+      Start 154: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cpu
+ 4/47 Test #154: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cpu ...............   Passed    1.64 sec
+      Start 155: collections/redistribute:mp:2dbc_to_2dbc:managed_to_managed
+ 5/47 Test #155: collections/redistribute:mp:2dbc_to_2dbc:managed_to_managed ...........   Passed    1.53 sec
+      Start 156: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda
+ 6/47 Test #156: collections/redistribute:mp:2dbc_to_2dbc:managed_to_cuda ..............   Passed    1.69 sec
+      Start 158: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed
+ 7/47 Test #158: collections/redistribute:mp:2dbc_to_2dbc:cuda_to_managed ..............   Passed    1.61 sec
+      Start 161: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_managed
+ 8/47 Test #161: collections/redistribute:mp:2dbc_to_sym-2dbc:cpu_to_managed ...........   Passed    1.68 sec
+      Start 163: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cpu
+ 9/47 Test #163: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cpu ...........   Passed    1.53 sec
+      Start 164: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_managed
+10/47 Test #164: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_managed .......   Passed    1.57 sec
+      Start 165: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda
+11/47 Test #165: collections/redistribute:mp:2dbc_to_sym-2dbc:managed_to_cuda ..........   Passed    1.58 sec
+      Start 167: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed
+12/47 Test #167: collections/redistribute:mp:2dbc_to_sym-2dbc:cuda_to_managed ..........   Passed    1.57 sec
+      Start 170: collections/redistribute:mp:2dbc_to_sdb:cpu_to_managed
+13/47 Test #170: collections/redistribute:mp:2dbc_to_sdb:cpu_to_managed ................   Passed    1.68 sec
+      Start 172: collections/redistribute:mp:2dbc_to_sdb:managed_to_cpu
+14/47 Test #172: collections/redistribute:mp:2dbc_to_sdb:managed_to_cpu ................   Passed    1.58 sec
+      Start 173: collections/redistribute:mp:2dbc_to_sdb:managed_to_managed
+15/47 Test #173: collections/redistribute:mp:2dbc_to_sdb:managed_to_managed ............   Passed    1.65 sec
+      Start 174: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda
+16/47 Test #174: collections/redistribute:mp:2dbc_to_sdb:managed_to_cuda ...............   Passed    1.56 sec
+      Start 176: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed
+17/47 Test #176: collections/redistribute:mp:2dbc_to_sdb:cuda_to_managed ...............   Passed    1.54 sec
+      Start 182: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_managed
+18/47 Test #182: collections/redistribute:mp:sym-2dbc_to_2dbc:cpu_to_managed ...........   Passed    1.55 sec
+      Start 184: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cpu
+19/47 Test #184: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cpu ...........   Passed    1.63 sec
+      Start 185: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_managed
+20/47 Test #185: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_managed .......   Passed    1.60 sec
+      Start 186: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda
+21/47 Test #186: collections/redistribute:mp:sym-2dbc_to_2dbc:managed_to_cuda ..........   Passed    1.60 sec
+      Start 188: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed
+22/47 Test #188: collections/redistribute:mp:sym-2dbc_to_2dbc:cuda_to_managed ..........   Passed    1.57 sec
+      Start 191: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_managed
+23/47 Test #191: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cpu_to_managed .......   Passed    1.50 sec
+      Start 193: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cpu
+24/47 Test #193: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cpu .......   Passed    1.42 sec
+      Start 194: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_managed
+25/47 Test #194: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_managed ...   Passed    1.46 sec
+      Start 195: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda
+26/47 Test #195: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:managed_to_cuda ......   Passed    1.47 sec
+      Start 197: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed
+27/47 Test #197: collections/redistribute:mp:sym-2dbc_to_sym-2dbc:cuda_to_managed ......   Passed    1.48 sec
+      Start 200: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_managed
+28/47 Test #200: collections/redistribute:mp:sym-2dbc_to_sdb:cpu_to_managed ............   Passed    1.45 sec
+      Start 202: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cpu
+29/47 Test #202: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cpu ............   Passed    1.49 sec
+      Start 203: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_managed
+30/47 Test #203: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_managed ........   Passed    1.49 sec
+      Start 204: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda
+31/47 Test #204: collections/redistribute:mp:sym-2dbc_to_sdb:managed_to_cuda ...........   Passed    1.46 sec
+      Start 206: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed
+32/47 Test #206: collections/redistribute:mp:sym-2dbc_to_sdb:cuda_to_managed ...........   Passed    1.44 sec
+      Start 212: collections/redistribute:mp:sdb_to_2dbc:cpu_to_managed
+33/47 Test #212: collections/redistribute:mp:sdb_to_2dbc:cpu_to_managed ................   Passed    1.38 sec
+      Start 214: collections/redistribute:mp:sdb_to_2dbc:managed_to_cpu
+34/47 Test #214: collections/redistribute:mp:sdb_to_2dbc:managed_to_cpu ................   Passed    1.52 sec
+      Start 215: collections/redistribute:mp:sdb_to_2dbc:managed_to_managed
+35/47 Test #215: collections/redistribute:mp:sdb_to_2dbc:managed_to_managed ............   Passed    1.45 sec
+      Start 216: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda
+36/47 Test #216: collections/redistribute:mp:sdb_to_2dbc:managed_to_cuda ...............   Passed    1.48 sec
+      Start 218: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed
+37/47 Test #218: collections/redistribute:mp:sdb_to_2dbc:cuda_to_managed ...............   Passed    1.36 sec
+      Start 221: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_managed
+38/47 Test #221: collections/redistribute:mp:sdb_to_sym-2dbc:cpu_to_managed ............   Passed    1.43 sec
+      Start 223: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cpu
+39/47 Test #223: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cpu ............   Passed    1.48 sec
+      Start 224: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_managed
+40/47 Test #224: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_managed ........   Passed    1.57 sec
+      Start 225: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda
+41/47 Test #225: collections/redistribute:mp:sdb_to_sym-2dbc:managed_to_cuda ...........   Passed    1.42 sec
+      Start 227: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed
+42/47 Test #227: collections/redistribute:mp:sdb_to_sym-2dbc:cuda_to_managed ...........   Passed    1.41 sec
+      Start 230: collections/redistribute:mp:sdb_to_sdb:cpu_to_managed
+43/47 Test #230: collections/redistribute:mp:sdb_to_sdb:cpu_to_managed .................   Passed    1.56 sec
+      Start 232: collections/redistribute:mp:sdb_to_sdb:managed_to_cpu
+44/47 Test #232: collections/redistribute:mp:sdb_to_sdb:managed_to_cpu .................   Passed    1.44 sec
+      Start 233: collections/redistribute:mp:sdb_to_sdb:managed_to_managed
+45/47 Test #233: collections/redistribute:mp:sdb_to_sdb:managed_to_managed .............   Passed    1.46 sec
+      Start 234: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda
+46/47 Test #234: collections/redistribute:mp:sdb_to_sdb:managed_to_cuda ................   Passed    1.42 sec
+      Start 236: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed
+47/47 Test #236: collections/redistribute:mp:sdb_to_sdb:cuda_to_managed ................   Passed    1.44 sec
+
+100% tests passed, 0 tests failed out of 47
+
+Total Test time (real) =  71.26 sec

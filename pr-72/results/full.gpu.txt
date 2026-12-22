@@ -1,0 +1,1001 @@
+srun: job 82821 queued and waiting for resources
+srun: job 82821 has been allocated resources
+### run 1
+== base-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== base-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305643@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 1
+== naive-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== naive-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read_after (writer): version 0, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] write_after (first writer): version 1, expected 2
+[tile_version] a task finds 6 ... 6, expected 8
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (writer): version 2, expected 3
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] write_after (first writer): version 3, expected 4
+[tile_version] a task finds 8 ... 8, expected 12
+[tile_version] rank 1: FAILED
+[tile_version] a task finds 9 ... 9, expected 13
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305691@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 1
+== first-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== first-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 9, expected 7
+[tile_version] read_after (reader): version 11, expected 9
+[tile_version] atomic_after: version 15, expected 12
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 18, expected 16
+[tile_version] write_after (second writer): version 20, expected 19
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read: version 26, expected 24
+[tile_version] read_after (writer): version 29, expected 27
+[tile_version] read_after (reader): version 31, expected 29
+[tile_version] atomic_after: version 35, expected 32
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 38, expected 36
+[tile_version] write_after (second writer): version 40, expected 39
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305739@1,0] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 1
+== fix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== fix-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] rank 0: all checks passed
+[tile_version] rank 1: all checks passed
+exit 0
+### run 1
+== icl-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== icl-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305837@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 1
+== iclfix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== iclfix-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] rank 0: all checks passed
+[tile_version] rank 1: all checks passed
+exit 0
+### run 2
+== base-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== base-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305934@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 2
+== naive-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== naive-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read_after (writer): version 0, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] write_after (first writer): version 1, expected 2
+[tile_version] a task finds 6 ... 6, expected 8
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (writer): version 2, expected 3
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] write_after (first writer): version 3, expected 4
+[tile_version] a task finds 8 ... 8, expected 12
+[tile_version] a task finds 9 ... 9, expected 13
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-305982@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 2
+== first-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== first-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 9, expected 7
+[tile_version] read_after (reader): version 11, expected 9
+[tile_version] atomic_after: version 15, expected 12
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 18, expected 16
+[tile_version] write_after (second writer): version 20, expected 19
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read: version 26, expected 24
+[tile_version] read_after (writer): version 29, expected 27
+[tile_version] read_after (reader): version 31, expected 29
+[tile_version] atomic_after: version 35, expected 32
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 38, expected 36
+[tile_version] write_after (second writer): version 40, expected 39
+[tile_version] rank 0: FAILED
+[tile_version] rank 1: all checks passed
+exit 1
+### run 2
+== fix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== fix-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: all checks passed
+exit 0
+### run 2
+== icl-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== icl-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] rank 1: FAILED
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-306128@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 2
+== iclfix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== iclfix-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] rank 0: all checks passed
+[tile_version] rank 1: all checks passed
+exit 0
+### run 3
+== base-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== base-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-306225@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 3
+== naive-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== naive-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read_after (writer): version 0, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 5 ... 5, expected 6
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 6 ... 6, expected 7
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] write_after (first writer): version 1, expected 2
+[tile_version] a task finds 6 ... 6, expected 8
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 7 ... 7, expected 9
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (writer): version 2, expected 3
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 7 ... 7, expected 10
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 8 ... 8, expected 11
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] write_after (first writer): version 3, expected 4
+[tile_version] a task finds 8 ... 8, expected 12
+[tile_version] a task finds 9 ... 9, expected 13
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-306274@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 3
+== first-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== first-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 9, expected 7
+[tile_version] read_after (reader): version 11, expected 9
+[tile_version] atomic_after: version 15, expected 12
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 18, expected 16
+[tile_version] write_after (second writer): version 20, expected 19
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read: version 26, expected 24
+[tile_version] read_after (writer): version 29, expected 27
+[tile_version] read_after (reader): version 31, expected 29
+[tile_version] atomic_after: version 35, expected 32
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 38, expected 36
+[tile_version] write_after (second writer): version 40, expected 39
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-306322@1,0] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 3
+== fix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== fix-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+[tile_version] rank 1: all checks passed
+exit 0
+### run 3
+== icl-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (writer): version 8, expected 7
+[tile_version] read_after (reader): version 10, expected 8
+[tile_version] atomic_after: version 14, expected 11
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 16, expected 15
+[tile_version] write_after (second writer): version 18, expected 17
+[tile_version] read: version 20, expected 18
+[tile_version] read: version 22, expected 20
+[tile_version] read: version 24, expected 22
+[tile_version] read_after (writer): version 26, expected 25
+[tile_version] read_after (reader): version 28, expected 26
+[tile_version] atomic_after: version 32, expected 29
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] write_after (first writer): version 34, expected 33
+[tile_version] write_after (second writer): version 36, expected 35
+[tile_version] rank 0: FAILED
+exit 1
+== icl-debug gpu, 2 rank(s)
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] read: version 2, expected 0
+[tile_version] read: version 4, expected 2
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read: version 6, expected 4
+[tile_version] read: tile loaded 1 times, expected 0
+[tile_version] read_after (reader): version 9, expected 7
+[tile_version] atomic_after: version 13, expected 10
+[tile_version] atomic_after: tile loaded 2 times, expected 0
+[tile_version] a task finds 7 ... 7, expected 8
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] write_after (second writer): version 16, expected 15
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 18, expected 16
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 20, expected 18
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] read: version 22, expected 20
+[tile_version] a task finds 8 ... 8, expected 9
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 10
+[tile_version] read_after (reader): version 25, expected 23
+[tile_version] read_after (reader): tile loaded 0 times, expected 1
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 8 ... 8, expected 10
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] atomic_after: version 29, expected 26
+[tile_version] a task finds 9 ... 9, expected 11
+[tile_version] a task finds 10 ... 10, expected 12
+[tile_version] a task finds 9 ... 9, expected 12
+[tile_version] a task finds 10 ... 10, expected 13
+[tile_version] write_after (second writer): version 32, expected 31
+[tile_version] write_after (second writer): tile loaded 0 times, expected 1
+[tile_version] rank 1: FAILED
+[tile_version] rank 0: FAILED
+--------------------------------------------------------------------------
+prterun detected that one or more processes exited with non-zero status,
+thus causing the job to be terminated. The first process to do so was:
+
+   Process name: [prterun-leconte-306419@1,1] Exit code:    1
+--------------------------------------------------------------------------
+exit 1
+### run 3
+== iclfix-debug gpu, 1 rank(s)
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[tile_version] rank 0: all checks passed
+exit 0
+== iclfix-debug gpu, 2 rank(s)
+[1;37;43mW@00000[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[1;37;43mW@00000[0m /!\ DEBUG LEVEL WILL PROBABLY REDUCE THE PERFORMANCE OF THIS RUN /!\.
+[1;37;43mW@00001[0m /!\ PERFORMANCE MIGHT BE REDUCED /!\: Multiple PaRSEC processes on the same node may share the same physical core(s);
+	This is often unintentional, and will perform poorly.
+	Note that in managed environments (e.g., ALPS, jsrun), the launcher may set `cgroups`
+	and hide the real binding from PaRSEC; if you verified that the binding is correct,
+	this message can be silenced using the MCA argument `runtime_warn_slow_binding`.
+[tile_version] rank 1: all checks passed
+[tile_version] rank 0: all checks passed
+exit 0
+### gemm icl -t 0
+|  Dev  0 |       704 |  57.89 |     0.00 B |       0.00 B(   nan)  |       0.00 B(   nan)  |     0.00 B |     0.00 B(   nan)  |           0  |           0  | cpu-cores
+|  Dev  1 |       512 |  42.11 |     4.13GB |       1.50GB( 36.29)  |       0.00 B(  0.00)  |     4.00GB |   512.00MB( 12.50)  |           0  |           0  | cuda(0)
+### gemm icl -t 5
+|  Dev  0 |      2304 |  42.86 |     0.00 B |       0.00 B(   nan)  |       0.00 B(   nan)  |     0.00 B |     0.00 B(   nan)  |           0  |           0  | cpu-cores
+|  Dev  1 |      3072 |  57.14 |    27.02GB |       6.50GB( 24.06)  |       0.00 B(  0.00)  |    24.00GB |     3.00GB( 12.50)  |           0  |           0  | cuda(0)
+### gemm iclfix -t 0
+|  Dev  0 |       704 |  57.89 |     0.00 B |       0.00 B(   nan)  |       0.00 B(   nan)  |     0.00 B |     0.00 B(   nan)  |           0  |           0  | cpu-cores
+|  Dev  1 |       512 |  42.11 |     4.72GB |       1.50GB( 31.79)  |       0.00 B(  0.00)  |     4.00GB |   512.00MB( 12.50)  |           0  |           0  | cuda(0)
+### gemm iclfix -t 5
+|  Dev  0 |      2304 |  42.86 |     0.00 B |       0.00 B(   nan)  |       0.00 B(   nan)  |     0.00 B |     0.00 B(   nan)  |           0  |           0  | cpu-cores
+|  Dev  1 |      3072 |  57.14 |     6.88GB |       1.50GB( 21.82)  |       0.00 B(  0.00)  |    24.00GB |     3.00GB( 12.50)  |           0  |           0  | cuda(0)

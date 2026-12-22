@@ -1,0 +1,11 @@
+Test project /home/qcao3/py-parsec-deps/unwritten/build/fix-debug
+    Start  93: runtime/cuda/arch_probe:gpu
+1/3 Test  #93: runtime/cuda/arch_probe:gpu ..........   Passed    0.57 sec
+    Start 126: runtime/cuda/dtd_multigpu_read:gpu
+2/3 Test #126: runtime/cuda/dtd_multigpu_read:gpu ...   Passed    1.29 sec
+    Start 446: dsl/dtd/simple_gemm:gpu
+3/3 Test #446: dsl/dtd/simple_gemm:gpu ..............   Passed    0.60 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Total Test time (real) =   2.55 sec
