@@ -30,11 +30,12 @@ extern "C" %{
  *   -l LEN      links per chain (default 4)
  *   -s SHOTS    shots per job (default 100)
  *   -C WHICH    the circuit of a task: chain (default), one, task
- *   -b RULE     what device_qpu_bind is: free, or finish. With finish every
- *               task was taken as one whose circuit was on its QPU, on none,
- *               or on others only, and the QPUs counted as many circuits
- *               new to them as their mocks did; with free the QPUs counted
- *               nothing of the kind
+ *   -b RULE     what device_qpu_bind is: free, finish or width. With finish
+ *               every task was taken as one whose circuit was on its QPU, on
+ *               none, or on others only, and the QPUs counted as many
+ *               circuits new to them as their mocks did; with free and with
+ *               width the QPUs counted nothing of the kind; with free and
+ *               with finish no task was taken for its width
  *   -F MAX      the mocks took at most MAX circuits that were new to them
  *   -f MIN      and at least MIN
  *   -Z Q:MAX    QPU Q ran at most MAX jobs
@@ -70,6 +71,11 @@ extern "C" %{
  *               MAX times in all (threads that wake each other for nothing
  *               go there far more often than there are jobs)
  *   -J MIN:MAX  and a job for MIN to MAX microseconds (the largest among them)
+ *   -V MAX      at most MAX tasks had a circuit of another width than the task
+ *               their QPU took before them (all QPUs together)
+ *   -O MIN      and at least MIN
+ *   -i MIN      device_qpu_bind = width took at least MIN tasks before the one
+ *               the default gave, for the width of their QPU's last task
  *   -p K:Q      the tasks of chains 0 .. K-1 name QPU Q
  *   -H Q        the first task of every chain names QPU Q
  *   -G K        the first task of chains 0 .. K-1 names QPU 0, of the
@@ -308,6 +314,7 @@ int main(int argc, char *argv[])
     long max_first = -1, min_first = -1, min_left = -1, min_moved = -1, min_idle = -1, min_home = -1;
     long min_first_us = -1, max_first_us = -1, min_job_us = -1, max_job_us = -1, min_waited = -1, max_waited = -1;
     long max_took_ms = -1, max_wait_ms[2] = { -1, -1 }, max_done_ms[2] = { -1, -1 }, max_waits = -1;
+    long max_changes = -1, min_changes = -1, min_width_taken = -1;
     int64_t took;
     int none_moved = 0, with_faults = 0, rounds = 1, held_within_left = 0;
     long max_said = -1, min_said = -1, min_held = -1, max_held = -1, min_lost = -1, max_lost = -1, max_new = -1, min_new = -1;
@@ -359,6 +366,9 @@ int main(int argc, char *argv[])
         else if( 0 == strcmp(argv[i], "-y") ) max_lost = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-u") ) max_new = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-g") ) min_new = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-V") ) max_changes = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-O") ) min_changes = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-i") ) min_width_taken = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-J") ) {
             int low = 0;
 
@@ -426,8 +436,8 @@ int main(int argc, char *argv[])
         fprintf(stderr, "qpu_bind: -n, -l, -s and -R must be positive\n");
         return 1;
     }
-    if( (NULL != rule) && (0 != strcmp(rule, "free")) && (0 != strcmp(rule, "finish")) ) {
-        fprintf(stderr, "qpu_bind: -b takes free or finish\n");
+    if( (NULL != rule) && (0 != strcmp(rule, "free")) && (0 != strcmp(rule, "finish")) && (0 != strcmp(rule, "width")) ) {
+        fprintf(stderr, "qpu_bind: -b takes free, finish or width\n");
         return 1;
     }
 
@@ -526,8 +536,10 @@ int main(int argc, char *argv[])
         for( int q = 0; PARSEC_SUCCESS == parsec_qpu_service_stats_of(q, &one); q++ ) {
             printf(" %llu", (unsigned long long)one.jobs_submitted);
         }
-        printf("; a job is taken for %.3f ms and a first job for %.3f ms more; the threads waited %llu times\n",
-               stats.est_job_ns * 1e-6, stats.est_first_ns * 1e-6, (unsigned long long)stats.wait_calls);
+        printf("; a job is taken for %.3f ms and a first job for %.3f ms more; the threads waited %llu times; "
+               "%llu tasks changed width on their QPU, %llu were taken for their width\n",
+               stats.est_job_ns * 1e-6, stats.est_first_ns * 1e-6, (unsigned long long)stats.wait_calls,
+               (unsigned long long)stats.width_changes, (unsigned long long)stats.width_taken);
         if( (max_waits >= 0) && (stats.wait_calls > (uint64_t)max_waits) ) {
             fprintf(stderr, "the progress threads waited %llu times, more than %ld\n", (unsigned long long)stats.wait_calls, max_waits);
             nb_errors++;
@@ -595,11 +607,31 @@ int main(int argc, char *argv[])
                 nb_errors++;
             }
         }
-        if( (NULL != rule) && (0 == strcmp(rule, "free")) &&
+        if( (NULL != rule) && ((0 == strcmp(rule, "free")) || (0 == strcmp(rule, "width"))) &&
             (0 != stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_waited + stats.bind_left + stats.first_circuits +
                   stats.bind_moved_idle + stats.bind_idle_held + stats.bind_idle_escaped + stats.held_circuits + stats.held_lost +
                   stats.first_said) ) {
-            fprintf(stderr, "with device_qpu_bind = free the QPUs counted tasks by where their circuit was\n");
+            fprintf(stderr, "with device_qpu_bind = %s the QPUs counted tasks by where their circuit was\n", rule);
+            nb_errors++;
+        }
+        if( (NULL != rule) && (0 != strcmp(rule, "width")) && (0 != stats.width_taken) ) {
+            fprintf(stderr, "with device_qpu_bind = %s the QPUs took %llu tasks for their width\n",
+                    rule, (unsigned long long)stats.width_taken);
+            nb_errors++;
+        }
+        if( (max_changes >= 0) && (stats.width_changes > (uint64_t)max_changes) ) {
+            fprintf(stderr, "%llu tasks changed width on their QPU, more than %ld\n",
+                    (unsigned long long)stats.width_changes, max_changes);
+            nb_errors++;
+        }
+        if( (min_changes >= 0) && (stats.width_changes < (uint64_t)min_changes) ) {
+            fprintf(stderr, "%llu tasks changed width on their QPU, fewer than %ld\n",
+                    (unsigned long long)stats.width_changes, min_changes);
+            nb_errors++;
+        }
+        if( (min_width_taken >= 0) && (stats.width_taken < (uint64_t)min_width_taken) ) {
+            fprintf(stderr, "%llu tasks were taken for their width, fewer than %ld\n",
+                    (unsigned long long)stats.width_taken, min_width_taken);
             nb_errors++;
         }
         if( (max_said >= 0) && (stats.first_said > (uint64_t)max_said) ) {

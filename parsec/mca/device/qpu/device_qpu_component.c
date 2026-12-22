@@ -161,7 +161,11 @@ void parsec_qpu_register_params(void)
                                            "a submission interval) "
                                            "waits for the other one first, for as long as it costs more, and a QPU "
                                            "may stand idle beside it for as long; and a task that costs more on a "
-                                           "QPU counts there as if it had come that much later (tools/qpu/README.md)",
+                                           "QPU counts there as if it had come that much later; or width, as free "
+                                           "but for a QPU whose last task had a circuit of another number of qubits: "
+                                           "it takes the first task of that width and of the same priority among the "
+                                           "first 64 that wait, when there is one, and a task passed over 16 times "
+                                           "is taken next (tools/qpu/README.md)",
                                            false, false, "free", &parsec_qpu_params.bind);
     (void)parsec_mca_param_reg_string_name("device_qpu", "bind_first_weight",
                                            "With device_qpu_bind = finish: how much of what the first job of a "

@@ -270,6 +270,11 @@ static void qpu_module_print_statistics(const parsec_device_qpu_module_t *qpu)
                    " entries of its jobs were first jobs of their circuit\n", stats.held_circuits, stats.held_lost, stats.first_said);
         }
     }
+    if( stats.width_changes + stats.width_taken > 0 ) {
+        printf("    %"PRIu64" of its tasks had a circuit of another width than the task before them here; "
+               "it took %"PRIu64" before the task the default gave it, for the width of its last task\n",
+               stats.width_changes, stats.width_taken);
+    }
     if( 0 == qpu->service ) {
         /* What is counted for the rank, once. */
         printf("QPUs of rank %d: %"PRIu64" task(s) in all, %"PRIu64" without a job, %"PRIu64" ended without a result; "

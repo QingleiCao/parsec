@@ -277,6 +277,13 @@ typedef struct parsec_qpu_stats_s {
                                  *   first jobs of their circuit (PARSEC_QPU_RESULT_FIRST; two jobs
                                  *   that overlap can both be): first jobs are counted from these
                                  *   where the backend says them */
+
+    /* With every rule: */
+    uint64_t width_changes;     /**< tasks a QPU took whose circuit had another number of qubits than
+                                 *   the task it took before them (in the order its jobs run them) */
+    /* With device_qpu_bind = width; zero otherwise: */
+    uint64_t width_taken;       /**< tasks a QPU took before the task the default gave it, for the
+                                 *   width of its last task */
 } parsec_qpu_stats_t;
 
 /** Read the counters of this rank. Always succeeds; everything is zero

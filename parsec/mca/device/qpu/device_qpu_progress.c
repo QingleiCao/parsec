@@ -62,6 +62,13 @@
  * purpose and for a time that the estimates bound. The QPU that left the
  * task tells the ones it left it for, and looks again by itself when it may
  * take it (qpu_looked_in_vain()).
+ *   With width, a QPU whose last task had a circuit of another number of
+ * qubits than the task the default gives it takes instead, of the tasks it
+ * may run that have the priority of that one, the first whose circuit has
+ * the width of its last task: a simulator spends time of its own on a job
+ * whose register differs from the one before it. Nothing waits for that:
+ * with no such task it takes the default one, and a task passed over
+ * QPU_BIND_WIDTH_PASSES times is taken next. See waiting_next_width().
  *   The device layer selected a QPU module for the task before its body ran,
  * always the same one, and added the task's load to it. The body takes that
  * load off again; the QPU that takes the task makes itself the task's device
@@ -152,11 +159,15 @@
 /* device_qpu_bind: which of the tasks that wait a QPU takes. */
 #define QPU_BIND_FREE     0
 #define QPU_BIND_FINISH   1
-/* With finish: the tasks one look weighs beside the one the default would
- * take (the first ones of the heap), and the shortest time after which a
- * QPU that took none looks again by itself. */
+#define QPU_BIND_WIDTH    2
+/* With finish and with width: the tasks one look weighs beside the one the
+ * default would take (the first ones of the heap); with finish, the shortest
+ * time after which a QPU that took none looks again by itself. */
 #define QPU_BIND_WINDOW   64
 #define QPU_LEFT_MIN_NS   100000LL
+/* With width: a task passed over this many times for tasks of the width of
+ * a QPU's last task is taken next all the same. */
+#define QPU_BIND_WIDTH_PASSES 16
 /* A QPU counts as slower than another when its jobs take more than this many
  * times as long, once what they vary by is taken off: less than that is the
  * noise of two averages. */
@@ -219,6 +230,8 @@ typedef struct qpu_task_s {
     int16_t               bound;       /* the QPU that carries its load now; -1 while it waits */
     uint8_t               typed;       /* its body is of the QPU type: its device and its load are
                                         * the scheduler's, and ours to move between QPUs */
+    uint16_t              passed;      /* device_qpu_bind = width: the times a QPU took another task
+                                        * before it, for the width of the QPU's last task */
     /* device_qpu_bind = finish */
     uint64_t              circuit_id;  /* the digest of its circuit */
     int64_t               t_wait;      /* since when it waits, this time */
@@ -362,6 +375,9 @@ typedef struct qpu_service_s {
     int64_t                     bind_home, bind_new, bind_moved, bind_waited, bind_left, first_circuits;
     int64_t                     bind_moved_idle, bind_idle_held, bind_idle_escaped;
     int64_t                     held_circuits, held_lost, first_said;
+    int64_t                     width_changes, width_taken;
+    int32_t                     last_width;  /* qubits of the circuit of the last task it took; -1 before
+                                              * the first. Under the lock of the pool */
 } qpu_service_t;
 
 /* The QPUs of this rank, and what they share. */
@@ -584,6 +600,8 @@ typedef struct qpu_look_s {
     uint32_t left;        /* ... tasks it could have run and leaves for now, */
     uint16_t left_for;    /* the QPUs on which those cost least, */
     int64_t  again;       /* and when the first of them may be taken here; INT64_MAX: none is left */
+    qpu_task_t *width_over; /* device_qpu_bind = width: the task the default gives, passed over for the
+                           *     width of this QPU's last task; NULL: none */
 } qpu_look_t;
 
 /* ------------------------------------------------------------------------
@@ -1364,11 +1382,45 @@ static qpu_task_t *waiting_next_finish(qpu_service_t *s, qpu_task_t *first, uint
     return chosen;
 }
 
+/* device_qpu_bind = width. `first` is the task the default gives this QPU,
+ * at `at` in the pool. When its circuit has another width than the last
+ * task of this QPU, the QPU takes instead the first, by arrival, of the tasks
+ * it may take among the first QPU_BIND_WINDOW of the pool that have the
+ * priority of `first` and a circuit of that width; with none, `first`, as
+ * it does once `first` was passed over QPU_BIND_WIDTH_PASSES times. With the
+ * lock of the pool. */
+static qpu_task_t *waiting_next_width(qpu_service_t *s, qpu_task_t *first, uint32_t at, uint32_t *pos, qpu_look_t *look)
+{
+    const uint16_t up = qpu_up_mask();
+    const uint32_t n  = (pool.shared.n < QPU_BIND_WINDOW) ? pool.shared.n : QPU_BIND_WINDOW;
+    qpu_task_t *best = NULL;
+    uint32_t best_at = 0;
+
+    *pos = at;
+    if( (s->last_width < 0) || (first->request.circuit->nb_qubits == (uint32_t)s->last_width) ||
+        (first->passed >= QPU_BIND_WIDTH_PASSES) ) return first;
+    for( uint32_t i = 0; i < n; i++ ) {
+        qpu_task_t *item = pool.shared.items[i];
+
+        if( (item == first) || (item->priority != first->priority) ||
+            (item->request.circuit->nb_qubits != (uint32_t)s->last_width) || !qpu_may_take(s, item, up) ) continue;
+        if( (NULL == best) || task_before(item, best) ) {
+            best    = item;
+            best_at = i;
+        }
+    }
+    if( NULL == best ) return first;
+    *pos             = best_at;
+    look->width_over = first;
+    return best;
+}
+
 /* The task this QPU would take next: the first, by priority and then by
  * arrival, of those that named it and of those that named none and that it
  * may take; with device_qpu_bind = finish, of the latter the one that rule
- * gives it (waiting_next_finish()), which may be none for now. With the
- * lock of the pool. */
+ * gives it (waiting_next_finish()), which may be none for now; with width,
+ * the one that rule gives it (waiting_next_width()). With the lock of the
+ * pool. */
 static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *pos, qpu_look_t *look)
 {
     const uint16_t up = qpu_up_mask();
@@ -1385,6 +1437,7 @@ static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *p
     look->left     = 0;
     look->left_for = 0;
     look->again    = INT64_MAX;
+    look->width_over = NULL;
     if( pool.shared.n > 0 ) {
         if( qpu_may_take(s, pool.shared.items[0], up) ) {
             any = pool.shared.items[0];
@@ -1404,6 +1457,7 @@ static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *p
         }
     }
     if( (QPU_BIND_FINISH == pool.bind) && (NULL != any) ) any = waiting_next_finish(s, any, at, &at, look);
+    else if( (QPU_BIND_WIDTH == pool.bind) && (NULL != any) ) any = waiting_next_width(s, any, at, &at, look);
     if( (NULL != mine) && ((NULL == any) || task_before(mine, any)) ) {
         *heap = &s->pinned;
         *pos  = 0;
@@ -1411,6 +1465,7 @@ static qpu_task_t *waiting_next(qpu_service_t *s, qpu_heap_t **heap, uint32_t *p
         look->probe   = 0;
         look->paid    = 0;
         look->escaped = 0;
+        look->width_over = NULL;
         return mine;
     }
     if( NULL != any ) {
@@ -1661,6 +1716,22 @@ static inline void qpu_count_taken(qpu_service_t *s, const qpu_look_t *look)
     if( look->escaped ) ctr_add(&s->bind_idle_escaped, 1);
 }
 
+/* A task this QPU took, in the order its backend runs them: whether its
+ * circuit has another width than the one before it here, and whether
+ * device_qpu_bind = width took it before the task the default gave. With the
+ * lock of the pool. */
+static inline void qpu_took_width(qpu_service_t *s, const qpu_look_t *look, const qpu_task_t *item)
+{
+    const int32_t width = (int32_t)item->request.circuit->nb_qubits;
+
+    if( (s->last_width >= 0) && (width != s->last_width) ) ctr_add(&s->width_changes, 1);
+    s->last_width = width;
+    if( NULL != look->width_over ) {
+        look->width_over->passed++;
+        ctr_add(&s->width_taken, 1);
+    }
+}
+
 /* Put the next job of this QPU together, from the tasks it may take; NULL
  * when there is none. The job is submitted at once whatever it holds; the
  * question is only how many of the tasks that wait go with the first one. */
@@ -1680,6 +1751,7 @@ static qpu_job_t *qpu_job_form(qpu_service_t *s, qpu_look_t *look)
     }
     (void)waiting_take(heap, pos);
     qpu_count_taken(s, look);
+    qpu_took_width(s, look, lead);
     if( look->held ) ctr_add(&s->bind_idle_held, 1);
     waiting = s->pinned.n + pool.shared.n;
     if( (s->max_batch > 1) && (0 == lead->attempts) && (waiting > 0) ) {
@@ -1709,6 +1781,7 @@ static qpu_job_t *qpu_job_form(qpu_service_t *s, qpu_look_t *look)
         if( again.paid > 0 ) break;
         job->tasks[job->nb++] = waiting_take(heap, pos);
         qpu_count_taken(s, &again);
+        qpu_took_width(s, &again, more);
     }
     if( QPU_BIND_FINISH == pool.bind ) {
         /* The circuits of this job are on this QPU from here on, in their
@@ -2625,6 +2698,9 @@ static void qpu_service_reset(qpu_service_t *s)
     QPU_STORE(&s->held_circuits, 0);
     QPU_STORE(&s->held_lost, 0);
     QPU_STORE(&s->first_said, 0);
+    QPU_STORE(&s->width_changes, 0);
+    QPU_STORE(&s->width_taken, 0);
+    s->last_width      = -1;
     s->held_epoch      = 0;
     s->held_due        = 0;
     /* Somebody may be reading the counters of the previous service. */
@@ -2699,9 +2775,11 @@ static int qpu_service_start(parsec_context_t *context)
     pool.bind = QPU_BIND_FREE;
     if( (NULL != parsec_qpu_params.bind) && (0 == strcmp(parsec_qpu_params.bind, "finish")) ) {
         pool.bind = QPU_BIND_FINISH;
+    } else if( (NULL != parsec_qpu_params.bind) && (0 == strcmp(parsec_qpu_params.bind, "width")) ) {
+        pool.bind = QPU_BIND_WIDTH;
     } else if( (NULL != parsec_qpu_params.bind) && ('\0' != parsec_qpu_params.bind[0]) &&
                (0 != strcmp(parsec_qpu_params.bind, "free")) ) {
-        parsec_warning("QPU: device_qpu_bind is '%s'; expected free or finish. It is taken as free",
+        parsec_warning("QPU: device_qpu_bind is '%s'; expected free, finish or width. It is taken as free",
                        parsec_qpu_params.bind);
     }
     pool.first_weight = 1.0;
@@ -2915,6 +2993,8 @@ static void qpu_stats_add(qpu_service_t *s, parsec_qpu_stats_t *stats)
     stats->held_circuits   += (uint64_t)ctr_get(&s->held_circuits);
     stats->held_lost       += (uint64_t)ctr_get(&s->held_lost);
     stats->first_said      += (uint64_t)ctr_get(&s->first_said);
+    stats->width_changes   += (uint64_t)ctr_get(&s->width_changes);
+    stats->width_taken     += (uint64_t)ctr_get(&s->width_taken);
     if( QPU_LOAD(&s->est_job_ns) > stats->est_job_ns )     stats->est_job_ns   = QPU_LOAD(&s->est_job_ns);
     if( QPU_LOAD(&s->est_first_ns) > stats->est_first_ns ) stats->est_first_ns = QPU_LOAD(&s->est_first_ns);
     stats->nb_qpus++;
@@ -3134,6 +3214,7 @@ parsec_qpu_submit_on(parsec_execution_stream_t *es, parsec_task_t *task, int qpu
     item->avoid               = -1;
     item->bound               = -1;
     item->typed               = (NULL != task->selected_device) && (0 != (PARSEC_DEV_QPU & task->selected_device->type));
+    item->passed              = 0;
     /* Read by the progress threads only with device_qpu_bind = finish, and
      * worked out here, by the worker, for that case only. */
     item->circuit_id          = (QPU_BIND_FINISH == pool.bind) ? parsec_qpu_circuit_digest(c, NULL) : 0;

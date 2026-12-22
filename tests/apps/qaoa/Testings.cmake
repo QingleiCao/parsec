@@ -107,6 +107,10 @@ if(PARSEC_HAVE_QPU)
                --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=3 max_outstanding=3")
   qaoa_addtest(apps/qaoa:qpus:mixed ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa}
                --mca device_qpu_devices "mock|mock|mock")
+  # And with device_qpu_bind = width, which takes the blocks' jobs out of their
+  # order to keep each QPU at one width: the answers are the reference's still.
+  qaoa_addtest(apps/qaoa:qpus:mixed:width ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa}
+               --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_bind width)
 
   # The same with device_qpu_bind = finish, and mocks whose first job of a
   # circuit takes 3 ms longer: which QPU a task goes to is another matter

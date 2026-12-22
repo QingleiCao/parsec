@@ -255,6 +255,17 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   transpilation there that no rule here sees). The figure is the adapter's,
   over everything it ran, for every client. The mock does the same with
   `mock_keep_circuits`, for tests.
+- **A third rule: `device_qpu_bind width`.** A state-vector simulator takes
+  longer for a job whose register has another number of qubits than the job
+  before it: CUDA-Q 0.17 on an A100 took 6 to 10 ms more for each such job,
+  whatever the two widths, and now and then over a second (24, 26 and 28
+  qubits). With `width`, a QPU whose last task had another width than the
+  task `free` gives it takes instead the first task of its last width among
+  the first 64 that wait, of the same priority and that it may run. No place
+  stays free for it: with no such task it takes the one `free` gives, and a
+  task passed over 16 times is taken next. The statistics of each QPU say how
+  many of its tasks changed width, with every rule, and how many this rule
+  took ahead of the default.
 - **Naming a QPU.** `PARSEC_QPU_SUBMIT_ON(q, C, TH, RES, shots, key)` in a
   JDF, `parsec_qpu_submit_on()` and `parsec_qpu_submit_dtd_on()` elsewhere:
   the job runs on QPU `q` and on no other. The task has to be on the rank that

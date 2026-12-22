@@ -643,11 +643,27 @@ if(PARSEC_HAVE_QPU)
   qpu_addtest(runtime/qpu/bind:batch ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 2 -C one -b finish
               ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:5000
               --mca device_qpu_max_batch 4 --mca device_qpu_mock_job_delay const:2000)
+  # With width, a QPU keeps to the number of qubits of its last task while
+  # tasks of that width and priority wait (a simulator spends time on a
+  # change of width; the mocks do not, so nothing here is about time). Half
+  # the chains have 2 qubits: free changes width often (47 to 83 times in 30
+  # runs), width rarely (2 or 3 times; at least 62 tasks taken for their
+  # width).
+  qpu_addtest(runtime/qpu/bind:width ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 12 -b width -V 12 -i 20
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_bind width)
+  qpu_addtest(runtime/qpu/bind:width:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 12 -b free -O 16
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock")
+  # One wide chain among 23 of 2 qubits, on one QPU: there are 2-qubit tasks
+  # waiting nearly all the time, and a wide task passed over 16 times is taken
+  # next all the same. Measured: a wide task waited at most 81 ms (free: 47);
+  # without that bound one waited 285 ms, for the 2-qubit tasks to run out.
+  qpu_addtest(runtime/qpu/bind:width:passed ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 1 -b width -i 16 -w 0:160
+              ${_qpu_b} --mca device_qpu_devices "mock" --mca device_qpu_bind width)
   # A rule that does not exist is taken for the default, with a warning.
   qpu_addtest(runtime/qpu/bind:unknown ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 2 -b free
               ${_qpu_b} --mca device_qpu_devices "mock|mock" --mca device_qpu_bind fastest)
   set_tests_properties(runtime/qpu/bind:unknown PROPERTIES
-                       PASS_REGULAR_EXPRESSION "device_qpu_bind is 'fastest'; expected free or finish[^\n]*\n(.*\n)*qpu_bind: [^\n]*: passed")
+                       PASS_REGULAR_EXPRESSION "device_qpu_bind is 'fastest'; expected free, finish or width[^\n]*\n(.*\n)*qpu_bind: [^\n]*: passed")
   # What the review of the first form of the rule found; each of these
   # failed with it.
   # A QPU that was down comes back to six circuits that are all on the other
