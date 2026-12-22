@@ -1,10 +1,10 @@
 \begin{center}\small
 \begin{tabular}{l>{\raggedright\arraybackslash}p{10.6cm}}
 \toprule
-Pull request & \fpr{71} (branch \texttt{fix/pregen-parser-stale}) \\
+Pull request & \upr{951} (branch \texttt{QingleiCao:fix/pregen-parser-stale}); first opened as \fpr{71}, now closed \\
 Evaluated commit (head) & \sha{\HEADSHA} \\
 Baseline commit & \sha{\BASESHA} (\texttt{ICLDisco/parsec} master, 2026-12-21) \\
-Report & Revision 1, 2026-12-22 \\
+Report & Revision 2, 2026-12-22 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -67,9 +67,9 @@ master \sha{\BASESHA} & macOS, 2.3 & 3 of 3 runs fail \\
 \section{Limitations and conclusions}
 
 \begin{itemize}
-\item Builds without bison~3 now stop whenever the archive is older than a grammar or lexer source, so a grammar change and the archive must be committed together. This replaces the silent wrong code of today.
+\item Builds without bison~3 now stop whenever the archive is older than a grammar or lexer source, so a grammar change and the archive must be committed together. This replaces the silent wrong code of today. The draft \upr{875} changes both as well: whichever of the two merges second has to regenerate the archive.
 \item Not run: PaRSEC's own test suite, and platforms other than Linux x86 and macOS arm64.
-\item Master currently builds wrong PTG code wherever bison~3 is missing. The fork has no CI runners, so, as with \fpr{32}, this may be better opened at ICLDisco directly.
+\item Master currently builds wrong PTG code wherever bison~3 is missing; this PR ends that.
 \end{itemize}
 
 \appendix
@@ -92,6 +92,7 @@ Data & \texttt{results/}: build and configure logs, \texttt{linux-tests.txt}, \t
 \section{Revision log}
 \begin{tabularx}{\linewidth}{llX}
 \toprule
-2026-12-22 & \sha{\HEADSHA} & First report. \\
+2026-12-22 & \sha{\HEADSHA} & Revision 1: first report, for \fpr{71}. \\
+2026-12-22 & \sha{\HEADSHA} & Revision 2: moved to \upr{951}, same commits and baseline; note on \upr{875}. All results reused, since no code changed. \\
 \bottomrule
 \end{tabularx}

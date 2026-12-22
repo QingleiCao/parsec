@@ -1,8 +1,10 @@
-# Technical report for QingleiCao/parsec#71
+# Technical report for ICLDisco/parsec#951
+
+First opened in the fork as QingleiCao/parsec#71, which gives this folder its name.
 
 Refuse a stale pre-generated parser, and regenerate it.
 
-- **Report:** [`parsec-pr71-technical-report.pdf`](parsec-pr71-technical-report.pdf), revision 1, 2026-12-22.
+- **Report:** [`parsec-pr71-technical-report.pdf`](parsec-pr71-technical-report.pdf), revision 2, 2026-12-22.
 - **Evaluated:** branch `fix/pregen-parser-stale`, head `ec7957893`. **Baseline:** ICLDisco/parsec master `e444c7805`.
 
 ## Contents
