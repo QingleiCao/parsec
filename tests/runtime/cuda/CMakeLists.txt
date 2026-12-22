@@ -83,6 +83,10 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_executable(C cuda_arch_probe SOURCES arch_probe_main.c arch_probe_kernel.cu)
     target_include_directories(cuda_arch_probe PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   endif(CMAKE_CUDA_COMPILER)
+  if(NOT PARSEC_GPU_ALLOC_PER_TILE)
+    parsec_addtest_executable(C gpu_info_fini SOURCES gpu_info_fini.c)
+    target_link_libraries(gpu_info_fini PRIVATE CUDA::cudart)
+  endif()
   # A CUDA body that fails must stop the run with parsec_fatal()'s message
   parsec_addtest_executable(C gpu_body_error)
   target_include_directories(gpu_body_error PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
@@ -154,8 +158,15 @@ if(PARSEC_HAVE_HIP)
 endif(PARSEC_HAVE_HIP)
 
 if(PARSEC_HAVE_CUDA OR PARSEC_HAVE_HIP)
-  # Testing device statistics reported over application-chosen intervals
   include(ParsecCompilePTG)
+
+  # The application registers the memory of a collection, a taskpool only checks it
+  parsec_addtest_executable(C dc_memory_register)
+  target_include_directories(dc_memory_register PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(dc_memory_register PRIVATE "dc_memory_register.jdf")
+  target_link_libraries(dc_memory_register PRIVATE tests_runtime_common)
+
+  # Testing device statistics reported over application-chosen intervals
   parsec_addtest_executable(C device_statistics)
   target_include_directories(device_statistics PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
   target_ptg_sources(device_statistics PRIVATE "device_statistics.jdf")

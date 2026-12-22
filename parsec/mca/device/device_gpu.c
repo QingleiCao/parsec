@@ -15,6 +15,7 @@
 #include "parsec/execution_stream.h"
 #include "parsec/utils/argv.h"
 #include "parsec/parsec_internal.h"
+#include "parsec/profiling_internal.h"
 #include "parsec/remote_dep.h"
 #include "parsec/scheduling.h"
 
@@ -1291,6 +1292,18 @@ parsec_device_gpu_drop_pending(parsec_device_gpu_module_t *gpu_device)
     }
     assert( 0 == nb_unexpected );
     (void)nb_unexpected;
+}
+
+void
+parsec_device_gpu_release_infos( parsec_device_gpu_module_t* gpu_device )
+{
+    /* Stream callbacks may use device infos. Both may use any stream and
+     * the device memory pool, so keep all of them alive until we return. */
+    for( int j = 0; j < gpu_device->num_exec_streams; j++ ) {
+        PARSEC_OBJ_DESTRUCT(&gpu_device->exec_stream[j]->infos);
+    }
+    /* parsec_mca_device_remove() owns the device array itself. */
+    parsec_info_object_array_fini(&gpu_device->super.infos);
 }
 
 /**
@@ -7015,16 +7028,11 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
 #endif
     int pop_null = 0;
 
-#if defined(PARSEC_PROF_TRACE)
-    /* A request for a write-back is not a task of any DSL: it has no task class to profile. */
+#if defined(PARSEC_PROF_TRACE) && defined(PARSEC_PROF_PINS)
+    /* A write-back is not a handoff of the task that requested it. */
     if( PARSEC_GPU_TASK_TYPE_WRITEBACK != gpu_task->task_type )
-    PARSEC_PROFILING_TRACE_FLAGS( es->es_profile,
-                                  PARSEC_PROF_FUNC_KEY_END(gpu_task->ec->taskpool,
-                                                           gpu_task->ec->task_class->task_class_id),
-                                  gpu_task->ec->task_class->key_functions->key_hash(gpu_task->ec->task_class->make_key(gpu_task->ec->taskpool, gpu_task->ec->locals), NULL),
-                                  gpu_task->ec->taskpool->taskpool_id, NULL,
-                                  PARSEC_PROFILING_EVENT_RESCHEDULED );
-#endif /* defined(PARSEC_PROF_TRACE) */
+        parsec_profile_exec_end(es->es_profile, PARSEC_HOOK_RETURN_ASYNC, PARSEC_PROFILING_EVENT_RESCHEDULED);
+#endif
 
     if (gpu_task != NULL && gpu_task->priority < 0) {
         gpu_task->priority = (gpu_task->ec != NULL) ? gpu_task->ec->priority : 0;

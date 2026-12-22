@@ -444,6 +444,7 @@ int parsec_level_zero_module_init( int dev_id, parsec_device_level_zero_driver_t
 
     device->memory_register          = NULL; // TODO there seem to be no memory pinning in level_zero?
     device->memory_unregister        = NULL; // TODO there seem to be no memory pinning in level_zero?
+    device->memory_is_registered     = NULL;
     gpu_device->set_device       = parsec_level_zero_set_device;
     gpu_device->memcpy_async     = parsec_level_zero_memcpy_async;
     gpu_device->memcpy_multi_async = parsec_device_generic_memcpy_multi_async;
@@ -529,7 +530,7 @@ parsec_level_zero_module_fini(parsec_device_module_t* device)
     ze_result_t status;
     int j, k;
 
-    /* Release the registered memory */
+    parsec_device_gpu_release_infos(gpu_device);
     parsec_device_memory_release(gpu_device);
 
     /* Release pending queue and heap */
@@ -567,9 +568,6 @@ parsec_level_zero_module_fini(parsec_device_module_t* device)
         //parsec_sycl_wrapper_queue_destroy(level_zero_stream->swq);
         level_zero_stream->swq = NULL;
         free(exec_stream->name);
-
-        /* Release Info object array */
-        PARSEC_OBJ_DESTRUCT(&exec_stream->infos);
     }
     // All exec_stream_t are allocated in a single malloc in gpu_device->exec_stream[0]
     free(gpu_device->exec_stream[0]);
