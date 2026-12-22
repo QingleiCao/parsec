@@ -1,0 +1,5 @@
+# macOS check, run 51055515003 of QingleiCao/py-parsec (branch bisect-macos-mpi, commit 2fa9266), macos-15, system bison 2.3
+failure PaRSEC e444c7805de4febf469d54ac21398ef059ac93f5, system bison | Could NOT find BISON: Found unsuitable version "2.3", but required is at least "3" ;RESULT e444c7805: 3 of 3 runs failed;
+success PaRSEC ec79578932c9cb6b647b4b7e9f842325a2a599bc, system bison | Could NOT find BISON: Found unsuitable version "2.3", but required is at least "3" ;RESULT ec7957893: 0 of 3 runs failed;
+
+[exited with code 0]

@@ -1,0 +1,24 @@
+# Linux test outputs (scripts/build-test.sh on b04/b05), 2026-12-22
+## D: master e444c7805 (git archive), bison hidden
+D-master-nobison: 4 PTG tests failed (test_dtd_then_ptg_then_dtd, test_redistribute_ptg_context_wait, _submatrix, _taskpool_wait); 3 of 3 runs failed (e444c7805)
+## A3: commit f9bf41b68 (the check) with the old archive, as a git archive (no .git), bison hidden
+cd /home/qcao3/py-parsec-deps/pregen/build-A3-check-oldarchive-nogit && /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cmake-3.30.5-pz436pzqgktenwpujlkwljlqqwafdcp6/bin/cmake -Dsrcdir=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/parsec -Dsource=utils/keyval_lex.l -Dmissing=FLEX_FOUND -Dpregen_archive=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar -Dtopdir=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68 -P /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/cmake_modules/pregen_flex_bison.cmake && /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cmake-3.30.5-pz436pzqgktenwpujlkwljlqqwafdcp6/bin/cmake -E tar x /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar -- parsec/utils/keyval_lex.l.c
+CMake Error at /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/cmake_modules/pregen_flex_bison.cmake:38 (message):
+  The pre-generated files in
+  /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar
+  were not made from this parsec/utils/keyval_lex.l: using them would build a
+  parser of another grammar.  Install bison 3 or later and flex 2.6 or later,
+  so that the build generates them, or regenerate the archive with the target
+  parsec_pregen_flex_bison.
+
+--
+cd /home/qcao3/py-parsec-deps/pregen/build-A3-check-oldarchive-nogit && /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cmake-3.30.5-pz436pzqgktenwpujlkwljlqqwafdcp6/bin/cmake -Dsrcdir=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/parsec -Dsource=utils/show_help_lex.l -Dmissing=FLEX_FOUND -Dpregen_archive=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar -Dtopdir=/home/qcao3/py-parsec-deps/pregen/src-f9bf41b68 -P /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/cmake_modules/pregen_flex_bison.cmake && /apps/spacks/2025-04-15/opt/spack/linux-rocky9-x86_64/gcc-12.4.0/cmake-3.30.5-pz436pzqgktenwpujlkwljlqqwafdcp6/bin/cmake -E tar x /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar -- parsec/utils/show_help_lex.l.c
+CMake Error at /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/cmake_modules/pregen_flex_bison.cmake:38 (message):
+  The pre-generated files in
+  /home/qcao3/py-parsec-deps/pregen/src-f9bf41b68/contrib/pregen_flex_bison.tar
+  were not made from this parsec/utils/show_help_lex.l: using them would
+  build a parser of another grammar.  Install bison 3 or later and flex 2.6
+  or later, so that the build generates them, or regenerate the archive with
+  the target parsec_pregen_flex_bison.
+
+## C and C2: see C-fix-newarchive-nobison.txt and C2-fix-bison.txt (0 of 3 runs failed each)

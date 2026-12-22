@@ -1,0 +1,212 @@
+[1/192] Generating contrib/build_with_parsec/dtd_test_allreduce.c
+[2/192] Generating contrib/build_with_parsec/write_check.cu
+[3/192] Generating contrib/build_with_parsec/write_check.jdf
+[4/192] Generating utils/keyval_lex.l.c
+[5/192] Generating utils/show_help_lex.l.c
+[6/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_dequeue.c.o
+[7/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_list.c.o
+[8/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_fifo.c.o
+[9/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_value_array.c.o
+[10/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_rwlock.c.o
+[11/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_obj_freelist.c.o
+[12/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_lifo.c.o
+[13/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_object.c.o
+[14/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_heap.c.o
+[15/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/process_name.c.o
+[16/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_rbtree.c.o
+[17/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_future.c.o
+[18/192] Building C object tools/aggregator_visu/CMakeFiles/parsec-reader.dir/reader.c.o
+[19/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_datacopy_future.c.o
+[20/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/colors.c.o
+[21/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/parsec_environ.c.o
+[22/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/info.c.o
+[23/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/argv.c.o
+[24/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/mca_parse_paramfile.c.o
+[25/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/keyval_parse.c.o
+[26/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/mca_param_cmd_line.c.o
+[27/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/installdirs.c.o
+[28/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/os_path.c.o
+[29/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/class/parsec_hash_table.c.o
+[30/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/mca_overlay.c.o
+[31/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/kv_config.c.o
+[32/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/win_compat.c.o
+[33/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/atomic_external.c.o
+[34/192] Linking C executable tools/aggregator_visu/parsec-reader
+[35/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/show_help.c.o
+[36/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/output.c.o
+[37/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/debug.c.o
+[38/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/cmd_line.c.o
+[39/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/zone_malloc.c.o
+[40/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/keyval_lex.l.c.o
+[41/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/show_help_lex.l.c.o
+[42/192] Building C object parsec/CMakeFiles/parsec-base-obj.dir/utils/mca_param.c.o
+[43/192] Linking C static library parsec/libparsec-base.a
+[44/192] Generating parsec.l.c
+[45/192] Generating parsec.y.c, parsec.y.h
+[46/192] Building C object parsec/interfaces/ptg/ptg-compiler/CMakeFiles/parsec-ptgpp.dir/jdf_unparse.c.o
+[47/192] Building C object parsec/interfaces/ptg/ptg-compiler/CMakeFiles/parsec-ptgpp.dir/parsec.l.c.o
+[48/192] Building C object parsec/interfaces/ptg/ptg-compiler/CMakeFiles/parsec-ptgpp.dir/jdf.c.o
+[49/192] Building C object parsec/interfaces/ptg/ptg-compiler/CMakeFiles/parsec-ptgpp.dir/parsec.y.c.o
+[50/192] Building C object parsec/interfaces/ptg/ptg-compiler/CMakeFiles/parsec-ptgpp.dir/jdf2c.c.o
+/home/qcao3/py-parsec-deps/pregen/src-master/parsec/interfaces/ptg/ptg-compiler/jdf2c.c: In function 'jdf_generate_code_call_final_write':
+/home/qcao3/py-parsec-deps/pregen/src-master/parsec/interfaces/ptg/ptg-compiler/jdf2c.c:6060:35: warning: unused variable 'datatype_remote' [-Wunused-variable]
+ 6060 |     const jdf_datatransfer_type_t datatype_remote = dl->datatype_remote;
+      |                                   ^~~~~~~~~~~~~~~
+[51/192] Linking C executable parsec/interfaces/ptg/ptg-compiler/parsec-ptgpp
+[52/192] Generating redistribute_reshuffle.h, redistribute_reshuffle.c
+[53/192] Generating reduce.h, reduce.c
+[54/192] Generating apply.h, apply.c
+[55/192] Generating reduce_row.h, reduce_row.c
+[56/192] Generating diag_band_to_rect.h, diag_band_to_rect.c
+[57/192] Generating reduce_col.h, reduce_col.c
+[58/192] Generating redistribute.h, redistribute.c
+[59/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_dequeue.c.o
+[60/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_fifo.c.o
+[61/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_list.c.o
+[62/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_rwlock.c.o
+[63/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_obj_freelist.c.o
+[64/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_value_array.c.o
+[65/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_lifo.c.o
+[66/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_future.c.o
+[67/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_object.c.o
+[68/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_heap.c.o
+[69/192] Building C object parsec/CMakeFiles/parsec.dir/utils/process_name.c.o
+[70/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_rbtree.c.o
+[71/192] Building C object parsec/CMakeFiles/parsec.dir/utils/colors.c.o
+[72/192] Building C object parsec/CMakeFiles/parsec.dir/utils/parsec_environ.c.o
+[73/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_datacopy_future.c.o
+[74/192] Building C object parsec/CMakeFiles/parsec.dir/utils/keyval_parse.c.o
+[75/192] Building C object parsec/CMakeFiles/parsec.dir/class/info.c.o
+[76/192] Building C object parsec/CMakeFiles/parsec.dir/utils/mca_param_cmd_line.c.o
+[77/192] Building C object parsec/CMakeFiles/parsec.dir/class/parsec_hash_table.c.o
+[78/192] Building C object parsec/CMakeFiles/parsec.dir/utils/mca_parse_paramfile.c.o
+[79/192] Building C object parsec/CMakeFiles/parsec.dir/utils/installdirs.c.o
+[80/192] Building C object parsec/CMakeFiles/parsec.dir/utils/argv.c.o
+[81/192] Building C object parsec/CMakeFiles/parsec.dir/utils/kv_config.c.o
+[82/192] Building C object parsec/CMakeFiles/parsec.dir/utils/mca_overlay.c.o
+[83/192] Building C object parsec/CMakeFiles/parsec.dir/utils/win_compat.c.o
+[84/192] Building C object parsec/CMakeFiles/parsec.dir/utils/os_path.c.o
+[85/192] Building C object parsec/CMakeFiles/parsec.dir/utils/atomic_external.c.o
+[86/192] Building C object parsec/CMakeFiles/parsec.dir/utils/show_help.c.o
+[87/192] Building C object parsec/CMakeFiles/parsec.dir/barrier.c.o
+[88/192] Building C object parsec/CMakeFiles/parsec.dir/bindthread.c.o
+[89/192] Building C object parsec/CMakeFiles/parsec.dir/utils/debug.c.o
+[90/192] Building C object parsec/CMakeFiles/parsec.dir/utils/zone_malloc.c.o
+[91/192] Building C object parsec/CMakeFiles/parsec.dir/debug_marks.c.o
+[92/192] Building C object parsec/CMakeFiles/parsec.dir/utils/output.c.o
+[93/192] Building C object parsec/CMakeFiles/parsec.dir/utils/cmd_line.c.o
+[94/192] Building C object parsec/CMakeFiles/parsec.dir/data_distribution.c.o
+[95/192] Building C object parsec/CMakeFiles/parsec.dir/private_mempool.c.o
+[96/192] Building C object parsec/CMakeFiles/parsec.dir/utils/keyval_lex.l.c.o
+[97/192] Building C object parsec/CMakeFiles/parsec.dir/mempool.c.o
+[98/192] Building C object parsec/CMakeFiles/parsec.dir/parsec_reshape.c.o
+[99/192] Building C object parsec/CMakeFiles/parsec.dir/arena.c.o
+[100/192] Building C object parsec/CMakeFiles/parsec.dir/utils/show_help_lex.l.c.o
+[101/192] Building C object parsec/CMakeFiles/parsec.dir/datatype/datatype_module.c.o
+[102/192] Building C object parsec/CMakeFiles/parsec.dir/mca/mca_repository.c.o
+[103/192] Building C object parsec/CMakeFiles/parsec.dir/parsec_comm_engine.c.o
+[104/192] Building C object parsec/CMakeFiles/parsec.dir/compound.c.o
+[105/192] Building C object parsec/CMakeFiles/parsec.dir/maxheap.c.o
+[106/192] Building C object parsec/CMakeFiles/parsec.dir/hbbuffer.c.o
+[107/192] Building C object parsec/CMakeFiles/parsec.dir/termdet.c.o
+[108/192] Building C object parsec/CMakeFiles/parsec.dir/utils/mca_param.c.o
+[109/192] Building C object parsec/CMakeFiles/parsec.dir/data.c.o
+[110/192] Building C object parsec/CMakeFiles/parsec.dir/datarepo.c.o
+[111/192] Building C object parsec/CMakeFiles/parsec.dir/remote_dep.c.o
+[112/192] Building C object parsec/CMakeFiles/parsec.dir/vpmap.c.o
+In function 'parsec_vpmap_init_from_file',
+    inlined from 'parsec_vpmap_init' at /home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c:128:9:
+/home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c:323:13: warning: '%s' directive argument is null [-Wformat-overflow=]
+  323 |             asprintf(&next_string, "%s\n%s", local_vpmap, rest_of_line);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function 'parsec_vpmap_init_from_hardware_affinity',
+    inlined from 'parsec_vpmap_init' at /home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c:126:9:
+/home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c:251:58: warning: argument 1 range [18446744071562067968, 18446744073709551615] exceeds maximum object size 9223372036854775807 [-Walloc-size-larger-than=]
+  251 |         parsec_vpmap[vp_id].threads   = (vpmap_thread_t*)calloc(nbthreadspervp, sizeof(vpmap_thread_t));
+      |                                                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/qcao3/py-parsec-deps/pregen/src-master/parsec/parsec_hwloc.h:14,
+                 from /home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c:17:
+/home/qcao3/py-parsec-deps/pregen/src-master/parsec/vpmap.c: In function 'parsec_vpmap_init':
+/usr/include/stdlib.h:542:14: note: in a call to allocation function 'calloc' declared here
+  542 | extern void *calloc (size_t __nmemb, size_t __size)
+      |              ^~~~~~
+[113/192] Building C object parsec/CMakeFiles/parsec.dir/parsec_hwloc.c.o
+[114/192] Building C object parsec/CMakeFiles/parsec.dir/interfaces/interface.c.o
+[115/192] Building C object parsec/CMakeFiles/parsec.dir/interfaces/dtd/atomic_write.c.o
+[116/192] Building C object parsec/CMakeFiles/parsec.dir/mca/comm/mpi/comm_mpi_component.c.o
+[117/192] Building C object parsec/CMakeFiles/parsec.dir/scheduling.c.o
+[118/192] Building C object parsec/CMakeFiles/parsec.dir/interfaces/dtd/parsec_dtd_data_flush.c.o
+[119/192] Building C object parsec/CMakeFiles/parsec.dir/profiling.c.o
+[120/192] Building C object parsec/CMakeFiles/parsec.dir/interfaces/dtd/overlap_strategies.c.o
+[121/192] Building C object parsec/CMakeFiles/parsec.dir/mca/comm/comm.c.o
+[122/192] Building C object parsec/CMakeFiles/parsec.dir/mca/comm/mpi/comm_mpi_datatype.c.o
+[123/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/data_checksum/pins_data_checksum_component.c.o
+[124/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/iterators_checker/pins_iterators_checker_component.c.o
+[125/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/pins.c.o
+[126/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/data_checksum/pins_data_checksum_module.c.o
+[127/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/print_steals/pins_print_steals_component.c.o
+[128/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/iterators_checker/pins_iterators_checker_module.c.o
+[129/192] Building C object parsec/CMakeFiles/parsec.dir/profiling_binary.c.o
+[130/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/ptg_to_dtd/pins_ptg_to_dtd_component.c.o
+[131/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/print_steals/pins_print_steals_module.c.o
+[132/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/pins_init.c.o
+[133/192] Building C object parsec/CMakeFiles/parsec.dir/parsec.c.o
+[134/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ap/sched_ap_component.c.o
+[135/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ip/sched_ip_component.c.o
+[136/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/gd/sched_gd_component.c.o
+[137/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ap/sched_ap_module.c.o
+[138/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/gd/sched_gd_module.c.o
+[139/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/lfq/sched_lfq_component.c.o
+[140/192] Building C object parsec/CMakeFiles/parsec.dir/mca/pins/ptg_to_dtd/pins_ptg_to_dtd_module.c.o
+[141/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ip/sched_ip_module.c.o
+[142/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/lhq/sched_lhq_component.c.o
+[143/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/lfq/sched_lfq_module.c.o
+[144/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ll/sched_ll_component.c.o
+[145/192] Building C object parsec/CMakeFiles/parsec.dir/mca/comm/mpi/comm_mpi_funnelled.c.o
+[146/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/llp/sched_llp_component.c.o
+[147/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ltq/sched_ltq_component.c.o
+[148/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/llp/sched_llp_module.c.o
+[149/192] Building C object parsec/CMakeFiles/parsec.dir/remote_dep_comm.c.o
+[150/192] Building C object parsec/CMakeFiles/parsec.dir/mca/device/device.c.o
+[151/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ll/sched_ll_module.c.o
+[152/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/pbq/sched_pbq_component.c.o
+[153/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/lhq/sched_lhq_module.c.o
+[154/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/rnd/sched_rnd_component.c.o
+[155/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/spq/sched_spq_component.c.o
+[156/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/ltq/sched_ltq_module.c.o
+[157/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/pbq/sched_pbq_module.c.o
+[158/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/local/termdet_local_component.c.o
+[159/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/rnd/sched_rnd_module.c.o
+[160/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/fourcounter/termdet_fourcounter_component.c.o
+[161/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/user_trigger/termdet_user_trigger_component.c.o
+[162/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/local/termdet_local_module.c.o
+[163/192] Building C object parsec/CMakeFiles/parsec.dir/mca/sched/spq/sched_spq_module.c.o
+[164/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/user_trigger/termdet_user_trigger_module.c.o
+[165/192] Building C object parsec/CMakeFiles/parsec.dir/mca/termdet/fourcounter/termdet_fourcounter_module.c.o
+[166/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/matrix.c.o
+[167/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/grid_2Dcyclic.c.o
+[168/192] Building C object parsec/CMakeFiles/parsec.dir/interfaces/dtd/insert_function.c.o
+[169/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/matrixtypes.c.o
+[170/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/two_dim_tabular.c.o
+[171/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/two_dim_rectangle_cyclic_band.c.o
+[172/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/map_operator.c.o
+[173/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/sym_two_dim_rectangle_cyclic_band.c.o
+[174/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/subtile.c.o
+[175/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/sym_two_dim_rectangle_cyclic.c.o
+[176/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/vector_two_dim_cyclic.c.o
+[177/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/two_dim_rectangle_cyclic.c.o
+[178/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/reduce_wrapper.c.o
+[179/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/apply_wrapper.c.o
+[180/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/sbc.c.o
+[181/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/reduce.c.o
+[182/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/reduce_col.c.o
+[183/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/apply.c.o
+[184/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/hash_datadist.c.o
+[185/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/redistribute/redistribute_wrapper.c.o
+[186/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/reduce_row.c.o
+[187/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/redistribute/redistribute_dtd.c.o
+[188/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/diag_band_to_rect.c.o
+[189/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/redistribute/redistribute_reshuffle.c.o
+[190/192] Building C object parsec/CMakeFiles/parsec.dir/data_dist/matrix/redistribute/redistribute.c.o
+[191/192] Linking C shared library parsec/libparsec.so.4.1.0
+[192/192] Creating library symlink parsec/libparsec.so.4 parsec/libparsec.so

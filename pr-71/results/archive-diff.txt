@@ -1,0 +1,11 @@
+# regenerated archive vs the previous one (1fa7751bc): changed lines per file
+parsec/interfaces/ptg/ptg-compiler/parsec.l.c: 0
+parsec/interfaces/ptg/ptg-compiler/parsec.y.c: 92
+parsec/interfaces/ptg/ptg-compiler/parsec.y.h: 6
+parsec/utils/keyval_lex.l.c: 0
+parsec/utils/show_help_lex.l.c: 0
+# pregen_flex_bison.sha256 in the new archive
+6db077e947f8e051eb12a184c09cc77f54f584fe23475bb903ad5850b03b02cf  parsec/interfaces/ptg/ptg-compiler/parsec.l
+f12ca90a6af749d35e81d1d8c8c11f55d209f84177e923c86c4fb1f645c421e9  parsec/interfaces/ptg/ptg-compiler/parsec.y
+476885f9438f7431d857e5407222131aa9a858c03e5dcae509e131f690e7cb4b  parsec/utils/keyval_lex.l
+50411a39cec5326b1ad63a4614ff4949e8501f97e8d6ae74f54537e1d7379e1f  parsec/utils/show_help_lex.l
