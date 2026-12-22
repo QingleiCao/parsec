@@ -84,7 +84,7 @@ PARSEC_OBJ_CLASS_INSTANCE(remote_dep_cb_data_t, parsec_list_item_t,
                    NULL, NULL);
 
 char*
-remote_dep_cmd_to_string(remote_dep_wire_activate_t* origin,
+remote_dep_cmd_to_string(const remote_dep_wire_activate_t* origin,
                          char* str,
                          size_t len)
 {
@@ -93,20 +93,9 @@ remote_dep_cmd_to_string(remote_dep_wire_activate_t* origin,
     const parsec_task_class_t *tc = tp->task_classes_array[origin->task_class_id];
     if( NULL == tc ) return snprintf(str, len, "UNKNOWN_of_TASKCLASS_%d", origin->task_class_id), str;
 
-    /* An activation message carries the task class and its locals, never a task
-     * object. Do not build one to hand to parsec_task_snprintf: that dispatches
-     * to the interface task_snprintf, and those reach past the end of
-     * parsec_task_t into the trailing fields of their own derived task type,
-     * which a synthesized task does not have. */
-    size_t index = snprintf(str, len, "%s(", tc->name);
-    if( index >= len ) return str;
-    for( unsigned int ip = 0; ip < tc->nb_parameters; ip++ ) {
-        index += snprintf(str + index, len - index, "%s%d", (ip == 0) ? "" : ", ",
-                          origin->locals[tc->params[ip]->context_index].value);
-        if( index >= len ) return str;
-    }
-    snprintf(str + index, len - index, ")");
-    return str;
+    /* An activation message carries the task class and its locals, and that is
+     * what names the task in the same way parsec_task_snprintf does. */
+    return parsec_snprintf_assignments(str, len, tc, origin->locals);
 }
 
 #if defined(PARSEC_DEBUG_WIRE_CHECKSUM)
@@ -477,7 +466,19 @@ remote_dep_dequeue_on(parsec_context_t* context)
      * local data copies, which require the selected communication backend.
      */
     if( 0 >= parsec_communication_engine_up ) return -1;
-    if( context->nb_nodes == 1 ) return 1;
+    if( context->nb_nodes == 1 ) {
+        /* There is no communication thread to wake up: whichever wait or test
+         * call comes next drives the command queue from the main thread. Get
+         * the engine ready here, the same way the communication thread does
+         * when it is turned on, so that a parsec_taskpool_wait() or
+         * parsec_taskpool_test() issued before any parsec_context_wait() finds
+         * it ready too.
+         */
+        parsec_ce.enable(&parsec_ce);
+        remote_dep_ce_reconfigure(context);
+        parsec_remote_dep_reconfigure(context);
+        return 1;
+    }
 
     PARSEC_DEBUG_VERBOSE(20, parsec_comm_output_stream, "RDEP: comm engine signalled ON on process %d/%d",
                          context->my_rank, context->nb_nodes);
@@ -1525,6 +1526,8 @@ remote_dep_release_incoming(parsec_execution_stream_t* es,
     for(i = 0; i < task.task_class->nb_flows;
         task.data[i].data_in = task.data[i].data_out = NULL, task.data[i].source_repo_entry = NULL, task.data[i].source_repo = NULL, i++);
     task.repo_entry = NULL;
+    /* Nothing but the fields above is set: say so to whoever looks at the task */
+    task.status = PARSEC_TASK_STATUS_PARTIAL;
 
     for(i = 0; complete_mask>>i; i++) {
         assert(i < MAX_PARAM_COUNT);
@@ -1668,9 +1671,27 @@ remote_dep_release_incoming(parsec_execution_stream_t* es,
     return NULL;
 }
 
+static int
+remote_dep_dequeue_nothread_progress_impl(parsec_execution_stream_t* es,
+                                          int cycles);
+
+/* The progress of the communication engine is a runtime-critical section: what
+ * is user code, and may block or wait for the progress to go on, must not be
+ * called from it (see parsec_taskpool_termination_detected()). */
 int
 remote_dep_dequeue_nothread_progress(parsec_execution_stream_t* es,
                                      int cycles)
+{
+    int ret;
+    es->runtime_critical++;
+    ret = remote_dep_dequeue_nothread_progress_impl(es, cycles);
+    es->runtime_critical--;
+    return ret;
+}
+
+static int
+remote_dep_dequeue_nothread_progress_impl(parsec_execution_stream_t* es,
+                                          int cycles)
 {
     parsec_context_t* context = es->virtual_process->parsec_context;
     parsec_list_item_t *items;
@@ -3060,17 +3081,18 @@ remote_dep_comm_get_end_cb(parsec_comm_engine_t *ce,
  * @brief Called in the context of the communication thread once a change in the
  * configuration has been noticed. This allows the full reconfiguration of the
  * communication engine, including the allocation of the necessary structures on
- * the correct memory node.
+ * the correct memory node. In a single-process run there is no communication
+ * thread, and remote_dep_dequeue_on() calls it instead, on the thread that
+ * turns the engine on (parsec_context_start(), a wait or test entry point, or
+ * the DTD lazy start).
  * 
  * @param context 
  * @return int mostly PARSEC_SUCCESS
  */
 int remote_dep_ce_reconfigure(parsec_context_t* context)
 {
-    if( NULL != remote_dep_same_pos_items ) {
-        free(remote_dep_same_pos_items); remote_dep_same_pos_items = NULL;
-        remote_dep_same_pos_items_size = 0;
-    }
+    int same_pos_items_size = context->nb_nodes + (int)DEP_LAST;
+
     /**
      * Finalize the initialization of the upper level structures
      * Worst case: one of the DAGs is going to use up to
@@ -3078,10 +3100,16 @@ int remote_dep_ce_reconfigure(parsec_context_t* context)
      */
     remote_deps_allocation_init(context->nb_nodes, MAX_PARAM_COUNT);
 
-    remote_dep_same_pos_items_size = context->nb_nodes + (int)DEP_LAST;
-    assert( NULL == remote_dep_same_pos_items );
-    remote_dep_same_pos_items = (dep_cmd_item_t**)calloc(remote_dep_same_pos_items_size,
-                                                        sizeof(dep_cmd_item_t*));
+    /* Each slot points at the first pending command of one peer or one action
+     * while it waits in the ordered fifo. Replace the array only when its size
+     * has to change, so that turning the engine on again (once per context
+     * start) never drops the slot of a command that is still queued. */
+    if( same_pos_items_size != remote_dep_same_pos_items_size ) {
+        free(remote_dep_same_pos_items);
+        remote_dep_same_pos_items = (dep_cmd_item_t**)calloc(same_pos_items_size,
+                                                            sizeof(dep_cmd_item_t*));
+        remote_dep_same_pos_items_size = same_pos_items_size;
+    }
 
     if(1 < context->nb_nodes) {
         /* if nb_nodes==1, the parsec comm engine does not run with its own thread, so don't change the thread

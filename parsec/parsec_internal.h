@@ -177,6 +177,11 @@ struct parsec_taskpool_s {
     void*                       on_enqueue_data; /**< Data to pass to on_enqueue when called */
     parsec_event_cb_t           on_complete;     /**< Callback called when the taskpool is completed */
     void*                       on_complete_data;/**< Data to pass to on_complete when called */
+    uint32_t                    on_complete_flags; /**< PARSEC_TASKPOOL_CB_* flags of on_complete */
+    volatile int32_t            completion_pending; /**< The completion was handed to a compute stream, and is not
+                                                     *   done: the taskpool is not over, whatever its termination
+                                                     *   detector says */
+    struct parsec_taskpool_s*   deferred_completion_next; /**< Link of the context list of deferred completions */
     parsec_event_cb_t           on_enter_wait;   /**< Callback called when the taskpool enters blocking wait */
     void*                       on_enter_wait_data;
     parsec_event_cb_t           on_leave_wait;   /**< Callback called when the taskpool leaves blocking wait */
@@ -604,7 +609,7 @@ PARSEC_DECLSPEC extern int parsec_runtime_singlify_bindings;
 PARSEC_DECLSPEC extern int parsec_runtime_keep_highest_priority_task;
 /**
  * Description of the state of the task. It indicates what will be the next
- * next stage in the life-time of a task to be executed.
+ * stage in the life-time of a task to be executed.
  */
 #define PARSEC_TASK_STATUS_NONE           (uint8_t)0x00
 #define PARSEC_TASK_STATUS_PREPARE_INPUT  (uint8_t)0x01
@@ -612,6 +617,13 @@ PARSEC_DECLSPEC extern int parsec_runtime_keep_highest_priority_task;
 #define PARSEC_TASK_STATUS_HOOK           (uint8_t)0x03
 #define PARSEC_TASK_STATUS_PREPARE_OUTPUT (uint8_t)0x04
 #define PARSEC_TASK_STATUS_COMPLETE       (uint8_t)0x05
+/**
+ * Not a stage in the life-time of a task: marks a stand-in the runtime builds
+ * to name a task that lives elsewhere (e.g. out of an activation message).
+ * Only the fields of a parsec_task_t that the runtime sets are valid, and not
+ * those a task class may keep behind them. It is never scheduled.
+ */
+#define PARSEC_TASK_STATUS_PARTIAL        (uint8_t)0x06
 
 /**
  * The minimal execution context contains only the smallest amount of information
