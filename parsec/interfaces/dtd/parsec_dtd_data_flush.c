@@ -23,6 +23,40 @@
  * @addtogroup DTD_INTERFACE_INTERNAL
  */
 
+#if defined(DISTRIBUTED)
+/**
+ * The memory of the matrix is about to be given the value of a copy received
+ * from another rank. The tile has no user left, so say so before the bytes
+ * move: the copy of the matrix takes the version of the one its value comes
+ * from, as a reshaped copy does, and the host becomes the owner of the data. A
+ * copy a device kept from before is then known to be behind.
+ *
+ * @return 0 if a device is writing an older value back to that memory, and the
+ *         caller has to try again; 1 otherwise.
+ */
+static int
+parsec_dtd_data_flush_renew_home(parsec_data_copy_t *home, const parsec_data_copy_t *received)
+{
+    parsec_data_t *data = home->original;
+    uint32_t version = received->version;
+
+    if( !parsec_device_data_copy_try_pin_reader(home) ) return 0;
+    parsec_atomic_lock(&data->lock);
+    /* The version is newer than any other copy has, unless it could not travel (REMOTE_DEP_VERSION_UNKNOWN) */
+    for( uint32_t device = 0; device < parsec_nb_devices; device++ ) {
+        const parsec_data_copy_t *copy = data->device_copies[device];
+        if( (NULL == copy) || (PARSEC_DATA_COHERENCY_INVALID == copy->coherency_state) ) continue;
+        if( copy->version >= version ) version = copy->version + 1;
+    }
+    home->version = version;
+    parsec_data_start_transfer_ownership_to_copy(data, 0, PARSEC_FLOW_ACCESS_WRITE);
+    parsec_data_end_transfer_ownership_to_copy(data, 0, PARSEC_FLOW_ACCESS_WRITE);
+    parsec_atomic_unlock(&data->lock);
+    parsec_device_data_copy_unpin_reader(home);
+    return 1;
+}
+#endif  /* defined(DISTRIBUTED) */
+
 /**
  * This is the body of the specialized data_flush task.
  * We use this body for both the send and receive task
@@ -56,6 +90,9 @@ parsec_dtd_data_flush_sndrcv(parsec_execution_stream_t *es,
             data.local.from.datatype = data.local.to.datatype = adt->opaque_dtt;
             data.local.from.count = data.local.to.count = 1;
             data.local.from.displ = data.local.to.displ = 0;
+            if( !parsec_dtd_data_flush_renew_home(tile->data_copy, current_task->super.data[0].data_in) ) {
+                return PARSEC_HOOK_RETURN_AGAIN;
+            }
             parsec_remote_dep_memcpy(es, this_task->taskpool,
                          tile->data_copy, current_task->super.data[0].data_in, &data);
         }
