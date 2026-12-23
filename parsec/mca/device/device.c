@@ -402,15 +402,16 @@ device_selected:
                          __func__, tmp, dev->device_index, dev->name, dev->device_load+this_task->load);
 
 #if defined(PARSEC_DEBUG_PARANOID)
-    /* Sanity check: if at least one of the data copies is not parsec
-     * managed, check that all the non-parsec-managed data copies
-     * exist on the same device. A device that holds no data (a QPU) has its
-     * tasks work on the copies of the host. */
+    /* An application GPU allocation can serve a different device: the
+     * scheduler arranges a peer transfer or a write-back after selection.
+     * A device that holds no data (a QPU) has its tasks work on the copies
+     * of the host. */
     const int data_device = PARSEC_DEV_IS_GPU(dev->type) ? dev->device_index : 0;
     for( int i = 0; i < this_task->task_class->nb_flows; i++ ) {
         /* Make sure data_in is not NULL */
         if (NULL == this_task->data[i].data_in) continue;
         if ((this_task->data[i].data_in->flags & PARSEC_DATA_FLAG_PARSEC_MANAGED) == 0 &&
+            !parsec_mca_device_is_gpu(this_task->data[i].data_in->device_index) &&
             this_task->data[i].data_in->device_index != data_device) {
             char task_str[MAX_TASK_STRLEN];
             parsec_fatal("*** User-Managed Copy Error: Task %s is selected to run on device %d:%s,\n"
