@@ -1,6 +1,0 @@
-suite,node,devices,build,command,tests,passed,skipped,failed,time_s,slurm_job,skipped_tests
-CPU with MPI,guyot,none,"Debug, PARSEC_DEBUG_PARANOID=ON, MPI, no CUDA",ctest -j3,403,403,0,0,472.77,84396,
-CPU without MPI,guyot,none,"Debug, PARSEC_DEBUG_PARANOID=ON, no MPI, no CUDA",ctest -j3,179,179,0,0,42.48,84396,
-One GPU,leconte,1 x Tesla V100-SXM2-32GB,"Debug, PARSEC_DEBUG_PARANOID=ON, MPI, CUDA",ctest -j1 -R 'gpu|cuda',134,132,2,0,142.50,84395,runtime/cuda/dtd_multigpu_read:gpu dsl/dtd/gpu_memory_pressure:gpu
-Two GPUs without peer access,hexane,NVIDIA H100 PCIe + Tesla V100-PCIE-16GB,"Release, MPI, CUDA",ctest -j1 -R 'gpu|cuda',133,132,1,0,150.16,84385,runtime/cuda/nvlink:gpu
-Two GPUs without peer access,hexane,NVIDIA H100 PCIe + Tesla V100-PCIE-16GB,"Debug, PARSEC_DEBUG_PARANOID=ON, MPI, CUDA",ctest -j1 -R 'gpu|cuda',134,133,1,0,152.70,84385,runtime/cuda/nvlink:gpu
