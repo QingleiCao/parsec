@@ -1,234 +1,251 @@
 \begin{center}\small
-\begin{tabular}{l>{\raggedright\arraybackslash}p{11.3cm}}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{12.6cm}}
 \toprule
-Pull request & \upr{953}, branch \texttt{QingleiCao:fix/writeback-tile-version}; for item~2 of \upr{952}. Item~1 is \upr{954}. The two replace \fpr{72} \\
-Head commit & \sha{\HEADSHA}: the author's commit \sha{\FIRSTSHA} and, on top of it, one commit of the maintainer (2026-12-22). Every test and timing of the PR in this report was run on the head \\
-Baseline commit & \sha{\BASESHA} (upstream \texttt{master}) \\
-Report & Revision 2, 2026-12-22 (Appendix~\ref{sec:revlog}) \\
+Pull request & \upr{953}, merged into \texttt{master} on 2026-12-23 as \sha{\MERGESHA}. For \upr{952}, items 1 and 2. It contains the commit of \upr{954}, which is closed, and replaces \fpr{72} \\
+Evaluated commit & \sha{\HEADSHA}, the head of the PR: six commits, the first, fourth, fifth and sixth by the maintainer. The merge commit has the same tree. The tests and timings of this report were run on this commit, except where another commit is named \\
+Baseline commit & \sha{\BASESHA}, \texttt{master} before the merge and the base of the PR \\
+Report & Revision 3, 2026-12-23. It replaces revision 2 (2026-12-22), which described the earlier head \sha{\OLDSHA} \\
 \bottomrule
 \end{tabular}
 \end{center}
-
-\section{Summary}
-
-A GPU compares version numbers to decide whether its copy of a tile is current.
-When the output of a task is a copy of another data than the tile it goes to, the runtime copies the value into the memory of the tile.
-That copy moved the bytes only: neither the version nor the owner of the tile changed, so a GPU that held the tile from before kept using its old copy, \emph{without any error}.
-PTG meets this on one process, DTD when a flush brings a value home from another rank.
-The PR counts the write where the bytes land, in the three routines that make the copy.
-Since the maintainer's commit, the same routine also serves a new public function, \texttt{parsec\_data\_mark\_modified()}, with which an application declares a write that it made to a tile outside a task.
-The two tests of the write-back, one for PTG and one for DTD, fail on master and pass with the PR; the tests of the new function pass, and fail when the function is disabled. In the timings, the quartiles of every change against master include zero; the largest changes in the median run ($\PGB\,\%$ in the GEMM rate for one tile size, $\PNB\,\%$ in the time of an empty GPU task) are in benchmarks that run no code of the PR, and a control build is at $\CGB\,\%$ and $\CNB\,\%$.
-
-\begin{center}\small
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm}l>{\raggedright\arraybackslash}X l}
-\toprule
-Check & Status & Result against the baseline & Evidence \\
-\midrule
-New tests & pass & master: old values on a GPU, in PTG on one process (all 16 readers that follow a write-back) and in DTD on two ranks (48 checks); PR: none. A write that the application declares reaches the GPU readers; with the new function disabled, the tests of it fail. Same counts in every run (\NCOUNT{} or more) & \S\ref{sec:correct} \\
-Test suite, CPU & pass & with MPI 424 tests: 396 pass, 28 skip (they need a GPU). Without MPI 178 tests: 177 pass, 1 skip. Master: the same without the new test of the function & \S\ref{sec:correct} \\
-Test suite, GPU & pass & 129 tests on one V100: 127 pass, 2 skip (they need two GPUs); on master the 3 new ones fail. Without MPI: 58 tests, as on master but for the new one & \S\ref{sec:correct} \\
-Numerical accuracy & not affected & the change moves version numbers and ownership; the values are what the new tests check & \S\ref{sec:correct} \\
-Speed, GPU & \GPUSTATUS & \GPUSUMMARY & \S\ref{sec:perf} \\
-Speed, CPU & \CPUSTATUS & \CPUSUMMARY & \S\ref{sec:perf} \\
-Profiling & done & a debugger shows which routine makes the copy in each mode of a build with MPI, 16 copies and 16 counted write-backs each, and 8 writes of the application; without MPI, 16 and 8 & \S\ref{sec:correct} \\
-Other devices, scale & \textbf{not run} & HIP, Level Zero, more than one node, two GPUs & \S\ref{sec:limits} \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\noindent\textbf{Top risks} (Section~\ref{sec:limits}):
-(1) the first review of the PR (2026-12-22) raised cases that the head still does not handle, among them a write-back that covers only a part of a tile whose newest copy is on a GPU;
-(2) in a build without MPI, a copy that meets a GPU already writing an older value back to the same tile is made as on master and is not counted; no test forces that case;
-(3) the new public function is tested on the host copy of a tile and on one process only; an application that changes host memory and does not call it gets no error.
 
 \section{Background}
 
-Each copy of a tile (in the matrix, on a GPU, received from another rank) has a \emph{version}. A task that writes makes a new version, and the device that ran it becomes the \emph{owner} of the data. Before a GPU task runs, PaRSEC loads the tile on the GPU unless the GPU owns the data or its copy is not behind. The rule only works if versions change when the data does.
+PaRSEC keeps one copy of a tile per device, each with a version number. A GPU compares the versions to decide whether its copy of a tile is current.
 
-The output of a task is not always a copy of the tile it has to end up in. The runtime then copies the value into the memory of the tile with \texttt{parsec\_remote\_dep\_memcpy()}. That function has two callers:
+When the output of a task is a copy of another data than the tile it goes to, the runtime copies its value into the memory of that tile with \texttt{parsec\_remote\_dep\_memcpy()}. The copy moved the bytes only: the version and the owner of the tile stayed as they were. A GPU that held a copy of the tile from before still saw it as current, and the tasks it ran used the old value, \emph{without an error}. The copy has two callers:
 \begin{itemize}\itemsep1pt
-\item \emph{PTG}, when a flow ends in the data collection and the task worked on other data, for example \texttt{RW A <- descA(0,k) -> descB(0,k)}. One process is enough, with or without MPI.
-\item \emph{The flush of DTD}, when the last writer is on another rank and the value could not be received directly in the matrix, which is the case as soon as a GPU of the owner holds a copy of the tile.
+\item \textbf{PTG}, when a flow ends in another tile of a data collection, for example \texttt{RW A <- descA(0,k) -> descB(0,k)}. One process is enough, with or without MPI.
+\item \textbf{The flush of DTD}, when the last writer is on another rank and a GPU of the owner holds a copy of the tile. This is item 2 of \upr{952}.
 \end{itemize}
-The function moved bytes only (Table~\ref{tab:stale}).
 
-\begin{table}[h]\centering\small
-\caption{Why a GPU used an old value: after step 2 nothing told it that its copy was behind. One tile of the matrix and its copy on a GPU. In PTG, step 2 is a task whose output is written back to the tile; in DTD, a task on another rank followed by the flush.}
-\label{tab:stale}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccl}
-\toprule
-Step & Matrix & GPU copy & GPU copy is seen as \\
-\midrule
-1. A GPU task leaves the value 7, or reads it & 7 & 7 & current \\
-2. The runtime copies the value 8 into the matrix & 8 & 7 & master: \textbf{current}; PR: behind \\
-3. A GPU task uses the tile & & & master: uses \textbf{7}; PR: loads 8 \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\paragraph{PTG: reusing the source before a queued write finishes.} \texttt{PRODUCE} writes \texttt{11} and sends the same tile to a data collection and to a successor that works in place:
 
-\section{Design and implementation}
+\begin{lstlisting}[columns=fixed,basewidth=0.5em,keepspaces=true]
+PRODUCE(k)                               REUSE(k)
+k = 0 .. source->super.nt-1              k = 0 .. source->super.nt-1
+: source(0,k)                            : source(0,k)
+RW tile <- source(0,k)                   RW tile <- tile PRODUCE(k)
+        -> target(0,k)                           -> source(0,k)
+        -> tile REUSE(k)
+BODY { *(int *)tile = 11; } END          BODY { *(int *)tile = 22; } END
+\end{lstlisting}
 
-The write is counted where the bytes land, so both callers are covered.
-\texttt{parsec\_data\_mark\_modified\_from\_copy(tile, source)}, in \texttt{data.c}, gives the host copy of the tile the version of the copy its value comes from, as a reshaped copy takes the version of its source, and makes the host the owner of the data.
-The tile and the source are copies of two different data, which count their versions apart. If a valid copy of the tile already has that version or a higher one, the tile takes the one after the highest: the version may then be one ahead of the number of writers, never behind.
-It is called by the three routines that make the copy; which one runs depends on the build and on one parameter.
+\noindent The target must contain \texttt{11} and the source \texttt{22}. With one MPI rank, eight CPU workers and \texttt{-{}-mca runtime\_comm\_thread\_multiple 0}, which queues the copy for the communication thread, 4,095 of 4,096 targets contained \texttt{22} in two consecutive runs. Copies made at once got all 4,096 right. Retaining the source kept its storage alive, but \texttt{REUSE} could overwrite it before the communication thread read it. PTG must finish all final writes before it releases the successors.
+
+\paragraph{Related problems fixed here.}
+\begin{itemize}\itemsep1pt
+\item \textbf{A write that covers a part of the tile.} The datatype of the output may describe a part of the tile only, for example its lower triangle. If the newest value of the tile is on a GPU, the host copy is old in the part that is not written. Making the host the owner of the whole tile would lose that part.
+\item \textbf{A write while a GPU writes to the same host tile.} A build without MPI made the copy anyway: two writers on the same memory.
+\item \textbf{Tasks that write nothing made new versions} (item 1 of \upr{952}). DTD inserts tasks of its own that take a tile INOUT only to be placed between its users: the placeholder in front of a first reader, the flush, the fences of an \texttt{ATOMIC\_WRITE} run. Since \upr{931} each of them made a new version, and a GPU then loaded again data that nobody had changed.
+\item \textbf{GPU buffers of the application.} An application can attach a GPU buffer of its own to a tile. PaRSEC ran tasks on it, but never loaded a newer host value into it and never wrote its value back to the host.
+\end{itemize}
+
+\section{Design}
+
+The write is accounted for where the bytes land. Once the value is in the host memory of the tile, the host copy gets a version above every valid copy of the tile, and the host becomes the owner. A device that holds an older copy then loads the tile again.
+
+\paragraph{One routine makes every such copy:} \texttt{try\_writeback()} in \texttt{parsec\_reshape.c}. PTG reaches it through \texttt{parsec\_ptg\_writeback()}. The flush of DTD, and the communication engine when the copy is queued, reach it through \texttt{parsec\_reshape\_writeback()}. The copy takes three steps:
+\begin{enumerate}\itemsep1pt
+\item It holds the host tile as a reader, so that no GPU writes to it during the copy. If a GPU is writing to it, the copy is not made now: a small task of the runtime makes it later.
+\item If the newest value of the tile is on a GPU and the write covers only a part of the tile, it first asks that GPU to write the tile back, and merges after that. This is skipped when the write is known to cover every byte of the tile (\texttt{writeback\_covers\_tile()}).
+\item It makes the copy and gives the host copy its new version under the lock of the data (\texttt{parsec\_data\_mark\_written\_back()} in \texttt{data.c}).
+\end{enumerate}
+
+\paragraph{Which version.} PTG writes to another tile, which has its own history: the tile takes the version after its newest valid copy. The flush of DTD brings the same tile home: the version it had on the other rank is kept as a lower bound. That version is read when the copy is requested, not when the communication thread makes it.
+
+\paragraph{PTG finishes its final writes before it releases the successors.} The completion hook that \texttt{parsec-ptgpp} generates submits the final writes with \texttt{parsec\_ptg\_writeback()}. If all of them are made at once, nothing changes. Otherwise the hook returns \texttt{PARSEC\_HOOK\_RETURN\_ASYNC}. The last write puts the task back in the scheduler with the status \texttt{PARSEC\_TASK\_STATUS\_WRITEBACK\_DONE}, and \texttt{\_\_parsec\_complete\_execution()} then only releases the dependencies. The task graph is the same; only the time at which the successors are released changes.
+
+\paragraph{The tasks that only order the others make no version.} The DTD task classes get an \texttt{ordering\_only} property, set for the placeholder, the flush and the fences. Such a task makes no new version, and the host does not become the owner of the data when it runs.
+
+\paragraph{Writes of the application.} \texttt{parsec\_data\_mark\_modified(data, device)} is a new public function. It declares a write that the application made to a copy outside a task, for example to the host memory of a tile after a flush and a wait.
+
+\paragraph{GPU buffers of the application.} A buffer that the application attaches to a tile on a GPU is now kept current like any other copy. A newer host value is loaded into it, its value is written back when a reader on the host needs it, and the flush of DTD refreshes it on the rank that owns the tile before the wait returns. PaRSEC never evicts, replaces or frees it.
+
+\paragraph{Scheduler.} \texttt{\_\_parsec\_reschedule()} now resets the list links of the task it is given. A task that a second GPU declined went back with the links it had before, and crashed the next thread that picked it up. This was found during the review, on two GPUs without peer access.
+
+\medskip\noindent The messages between ranks do not change. The public API gains \texttt{parsec\_data\_mark\_modified()}.
+
+\section{Results}\label{sec:results}
 
 \begin{center}\small
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}X}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}X}
 \toprule
-Where & When \\
+Check & Status & Result against the baseline \\
 \midrule
-\texttt{remote\_dep\_inline\_reshape()} & the thread that completes the task makes the copy. This is the default with MPI: PaRSEC asks for \texttt{MPI\_THREAD\_MULTIPLE} \\
-\texttt{remote\_dep\_nothread\_memcpy()} & the copy is queued for the communication engine (\texttt{-{}-mca runtime\_comm\_thread\_multiple 0}) \\
-\texttt{parsec\_remote\_dep\_memcpy()} of a build without MPI & the completing thread makes the copy. It now holds the tile as a reader meanwhile, as the two others do, so that no GPU starts to write an older value back to the same memory \\
+Tests, CPU & pass & Whole suite, builds without CUDA: 403 of 403 with MPI, 179 of 179 without MPI \\
+Tests, one V100 & pass & 134 tests selected with \texttt{gpu|cuda}: 132 pass, 2 are skipped because they need two GPUs \\
+Tests, two GPUs without peer access (H100 and V100) & pass & Release 133 tests and Debug 134 tests: all pass, 1 is skipped. \texttt{dsl/dtd/user\_copy\_coherence:gpu}, run directly: 0 failures in 100 runs; 100 of 100 runs crashed at \sha{98659b367}, before the change in \texttt{\_\_parsec\_reschedule()} \\
+Upstream CI & pass & 16 of 16 checks at the head: CPU, AMD and NVIDIA GPU jobs. Their logs were not read for this report \\
+The baseline on the PTG example & fails & In the timing runs of this report, the example of Section~1 with the copy queued gives wrong values in \PTGbadbase{} runs of the baseline (two builds) and in \PTGbadhead{} of the head \\
+The baseline on the other new tests & fails & Measured on the earlier head \sha{\OLDSHA}, against the same baseline (Table~\ref{tab:old}): on the baseline, all 16 readers of the PTG test that follow a write-back get the old value, and 48 checks of the DTD test find an old value \\
+Accuracy & not affected & No numerical kernel changes. The new tests compare the value that every task reads \\
+Performance, GEMM on one V100 & pass & \GEMMa, \GEMMb{} and \GEMMc{} in the rate (tiles 512, 1024 and 2048) \\
+Performance, cost per task & pass & Time of an empty GPU task \NOOPa{} and \NOOPb; of an empty DTD task \DTDlo{} to \DTDhi; of a PTG final write made at once \PTGDa{} and \PTGDb. No increase is larger than the difference between two builds of the baseline \\
+Performance, PTG final write queued & regression, the cost of the fix & \PTGQa{} and \PTGQb{} per tile (\PTGQusa{} and \PTGQusb{}~\textmu s, for one and two targets) in a benchmark whose tasks do nothing else. The baseline is faster here because it does not wait for the write, which is why its values are wrong \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\paragraph{Writes of the application.} The maintainer's commit moved that routine from \texttt{parsec\_reshape.c} to \texttt{data.c}, with the same rule for the version and the owner, and built a public function on it.
-\texttt{parsec\_data\_mark\_modified(data, device)} declares that the application changed a copy of a data outside a task, for example the host memory of a tile between two DTD epochs. The copy takes a version above every valid copy of the data and becomes its owner, as after a write-back.
-The call moves no data and waits for nothing. It returns an error for a copy that is missing or has no memory, for one that is in use, and for a device copy that the runtime manages.
-The documentation of the DTD flush now says that a flush does not invalidate the copies on the devices, and names this call for a host write that follows it. That matters once \upr{954} is in: on master every flush makes a new version of the tile, which had the GPU reload it.
+\paragraph{Tests.} Open MPI 5.0.5, CUDA 12.6, gcc 11.5. The builds are Debug with \texttt{PARSEC\_DEBUG\_PARANOID=ON} unless the table says otherwise, so the assertions are on. Of the \TESTSall{} test runs in these suites, \TESTSfailed{} failed (Table~\ref{tab:tests}). The new and changed tests of this PR are in these runs and pass: \texttt{gpu\_writeback\_version} (three variants), \texttt{writeback\_reuse} (two), \texttt{tile\_version} (five), \texttt{tile\_remote\_writer} (two), \texttt{user\_gpu\_copy}, \texttt{user\_copy\_coherence} (two), \texttt{user\_copy\_detach}, \texttt{api/data\_mark\_modified}, and the 27 \texttt{collections/redistribute:mp:*:cuda\_to\_*} tests that failed an assertion at the intermediate commit \sha{0b6d1e5c0}.
+\LATETEXT
 
-\noindent Dependencies and messages between ranks do not change. The public API gains this one function. The library part is 107 added lines and 2 removed, in \texttt{data.c}, \texttt{data.h}, \texttt{data\_internal.h}, \texttt{parsec\_reshape.c}, \texttt{remote\_dep\_comm.c}, and a comment of \texttt{insert\_function.h}.
-
-\paragraph{Why not in the flush of DTD.} \fpr{72} first gave the tile its version in the flush. The PTG test of this PR shows that the same copy loses a write without DTD (Table~\ref{tab:test}), so the place that knows about the write is the copy itself.
-
-\section{Correctness}\label{sec:correct}
-
-\paragraph{New tests.}
-\texttt{gpu\_writeback\_version} (PTG, one process, one GPU): readers first put the eight tiles of a matrix on the GPU. Then, twice, writers whose output is written back to these tiles are followed by readers on the GPU. Every reader checks the value, and the test counts what was loaded on the GPU: the 16 readers that follow a write-back must get the new value, and their tiles must be loaded again. Last, the application writes the eight tiles in host memory and declares each write with \texttt{parsec\_data\_mark\_modified()}: the readers must find the new values, every tile must be loaded once, and none again for a second round of readers. It runs in both ways of making the copy, and in a build without MPI.
-\texttt{dtd\_test\_tile\_remote\_writer} (DTD, two ranks): one tile is written and read in turn by tasks of its owner and of the other rank, with a flush and a wait after each epoch. Every task checks that it finds the value of the writers before it, and the version of the tile must not count fewer writers than there were.
-\texttt{api/data\_mark\_modified} (one process, no device): the errors of the new function, one new version per call, and the host as the owner afterwards.
+\paragraph{Timings.} Release builds of the head, of the baseline, and of a second, separate build of the baseline, the \emph{control}. In every round the three builds run one after the other, and the order is reversed in every other round. Table~\ref{tab:perf} gives, over the rounds, the median of the change against the baseline in the same round, with the quartiles. No threshold was set in advance. The control shows how much two builds of the same source differ on these shared nodes: a change of the head that is not larger than that of the control is not a measured change.
 
 \begin{table}[h]\centering\small
-\caption{Failed checks of the PTG and DTD tests, by kind: old \emph{values} a task finds, \emph{versions} behind the number of writers, \emph{loads} on the GPU that differ from the expected count. Debug and paranoid builds, one V100; every count was the same in every run, \NCOUNT{} or more per configuration. ``\upr{954} alone'' is the library change of the other PR without this one. Master and ``\upr{954} alone'' ran the tests as they were at \sha{\FIRSTSHA}: the last part of the PTG test needs the new function. On the CPU the DTD test passes on master too: no copy on a device can be behind there, and the test guards the version that the host copy gets.}
-\label{tab:test}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}X l>{\raggedright\arraybackslash}X l}
+\caption{Timings of the head \sha{\HEADSHA} against the baseline \sha{\BASESHA}: median of all runs, and the median [quartiles] over the rounds of the change in each round. GEMM, empty GPU tasks: one V100, 8 cores, \GPUrounds{} rounds. Empty DTD tasks: one core, 1 or 3 tiles per task, with the default window and without; PTG final write: 8 threads, 262,144 tiles, the copy made at once or queued; \CPUrounds{} rounds each. ``Higher in'': rounds in which the value of the head is the higher one. Control: the same change for a second build of the baseline. A higher rate is better for GEMM, a lower time for the others. Table~\ref{tab:perfapp} has the quartiles of every column.}
+\label{tab:perf}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrrlll@{}}
 \toprule
-Configuration & master \sha{\BASESHA} & this PR & \upr{954} alone & both PRs \\
+Benchmark & Baseline & Head & Change of the head & Higher in & Control \\
 \midrule
-\tinput{res_test.tex}
+\tinput{res_perf.tex}
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\paragraph{Can the tests of the new function fail?} They cannot be built on master. So the head was also built with \texttt{parsec\_data\_mark\_modified()} made to do nothing (one line removed; a check of the tests, not part of the PR). In each of 3 runs, \texttt{api/data\_mark\_modified} then reports \STUBAPI{} failed checks, and the PTG test \STUBVAL{} old values and \STUBLOADS{} wrong number of loads, in both ways of making the copy: the tests do detect a write of the application that is not counted.
-
-\paragraph{Which routine makes the copy.} Under a debugger, with breakpoints on the two copy routines of a build with MPI and on the two new functions, \texttt{gpu\_writeback\_version} makes 16 copies in \texttt{remote\_dep\_inline\_reshape()} by default and 16 in \texttt{remote\_dep\_nothread\_memcpy()} with the copy queued (on the main thread: a single process has no communication thread). In both modes, and in a build without MPI, where no breakpoint was set on the copy routine, \texttt{parsec\_data\_mark\_modified\_from\_copy()} is called 16 times and \texttt{parsec\_data\_mark\_modified()} 8 times. The two registered variants of the test thus cover the two routines of a build with MPI.
-
-\paragraph{Test suites.} Debug and paranoid builds with CUDA, \texttt{ctest -j1}. The suite of the head has one test more than that of master, \texttt{api/data\_mark\_modified}.
 \begin{itemize}\itemsep1pt
-\item \emph{CPU, with MPI:} 424 tests, 396 pass and 28 are skipped because they need a GPU. Master: 423 tests, 395 pass and 28 are skipped.
-\item \emph{CPU, without MPI:} 178 tests, 177 pass and 1 is skipped. Master: 177 tests, 176 pass and 1 is skipped.
-\item \emph{GPU tests on one V100, with MPI, 129 tests:} with the PR 127 pass and 2 are skipped because they need two GPUs. On master the 3 new ones fail.
-\item \emph{GPU tests on one V100, without MPI, 58 tests:} with the PR 55 pass, 2 are skipped, and \texttt{launcher:cuda} does not run (``could not find executable''). On master the same, and the new test fails.
-\item \emph{With both PRs:} CPU suite 426 tests, 398 pass and 28 are skipped; GPU tests 130, 128 pass and 2 are skipped. The test of \upr{954} passes there on two and three ranks with one GPU (\NVER{} runs each), which it does not without this PR.
+\item \textbf{GEMM is faster with small tiles}: \GEMMa{} with tile 512 (higher in \GEMMna{} rounds, control \GEMMctla) and \GEMMb{} with tile 1024 (control \GEMMctlb). With tile 2048 the rate is the same. In one run with the device statistics (tile 1024, 1024 GEMM tasks on the GPU), the baseline and the control send \HTDbase{} from the host to the GPU and the head \HTDhead, which is each of the three matrices once. This fits item 1 of \upr{952}; that the gain comes from the commit for it is inferred, the commits were not timed one by one.
+\item \textbf{No cost per task was measured} for empty GPU tasks, empty DTD tasks, and a PTG final write that is made at once. The time of an empty DTD task changes by \DTDlo{} to \DTDhi, where that of the control changes by \DTDctllo{} to \DTDctlhi: a small gain at most. For the PTG write made at once, the two builds of the baseline differ by \PTGDctla{} and \PTGDctlb, so that benchmark would not show a change below about 7\,\%.
+\item \textbf{A PTG final write that is queued costs more}: \PTGQheada{} instead of \PTGQbasea{}~\textmu s per tile with one target, \PTGQheadb{} instead of \PTGQbaseb{} with two, in all \CPUrounds{} rounds (control \PTGQctla{} and \PTGQctlb). The task now completes in two steps and its successors wait for the write. This path is taken with \texttt{-{}-mca runtime\_comm\_thread\_multiple 0}, or when the write has to wait for a GPU. The second case was not timed.
 \end{itemize}
 
-\paragraph{A test that fails now and then.} That test fails on master too (Table~\ref{tab:late}): segfaults, which a backtrace on an earlier base placed in a debug print of the paranoid build, and once an assertion on versions in \texttt{\_\_parsec\_execute()}. One run of the suite can therefore fail for a reason that is not in this PR. The counts do not separate the builds, and no run with the PR aborted.
+\section{Open points}\label{sec:open}
 
-\begin{table}[h]\centering\small
-\caption{Failures of \texttt{runtime/cuda/dtd\_gpu\_late\_successor}, one V100, debug and paranoid builds, 30 runs per variant and build: segfaults per variant, and aborts and other failures over the three variants. Master: two builds of the same library, one with the tests of this PR and one with the test of \upr{954}, 60 runs.}
-\label{tab:late}
-\begin{tabular}{lccccc}
-\toprule
-Build & \texttt{:gpu} & \texttt{:gpu:small} & \texttt{:gpu:nopeer} & aborts & other \\
-\midrule
-\tinput{res_late.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Performance}\label{sec:perf}
-
-The PR adds work only to a write-back and to the new call: one lock of the data and one pass over its copies on the devices, next to the copy of a whole tile. No benchmark of ours times a write-back alone, so this cost is an estimate from the code and not a measurement.
-What was measured is whether the paths next to it moved (Table~\ref{tab:gpu}): GEMM on one V100 and empty GPU tasks, optimized builds. Three builds follow each other in each of \NREG{} runs: master, the PR, and as a control the PR before the maintainer's commit (\sha{\CTLSHA}).
-Under a debugger, neither benchmark calls one of the two new functions, so the PR adds no work on these paths.
-
-\GPUTEXT
-
-GEMM on one rank makes no write-back. It still sends \SENTHEAD\,GB to the GPU over six passes, as master (\SENTBASE\,GB): the transfers of unchanged tiles are item~1 of \upr{952}, which \upr{954} removes.
-
-\begin{table}[h]\centering\small
-\caption{GPU timings: median [quartiles] over all runs (for GEMM, of passes 3 to 6: the test does not time its first pass, and the second is left out as a warm-up), then the PR and the control against master run by run: change in the median run (with its quartiles for the PR), and the number of runs in which the build is better than master. GEMM: $n = 8192$ for tiles 512 and 1024, $n = 16384$ for tile 2048. The node is shared.}
-\label{tab:gpu}
-\setlength{\tabcolsep}{3pt}\footnotesize
-\begin{tabular}{lcccccc}
-\toprule
- & & & \multicolumn{2}{c}{PR against master} & \multicolumn{2}{c}{control against master} \\
- & master & PR & change & better in & change & better in \\
-\midrule
-\tinput{res_gpu.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{CPU.} \CPUTEXT
-
-\section{Limitations and conclusions}\label{sec:limits}
-
-\begin{itemize}\itemsep2pt
-\item \textbf{Without MPI, a write-back in flight.} If a GPU is already writing an older value back to the tile when the copy starts, the copy cannot hold the tile as a reader. It is then made as on master and not counted, because the copying thread may be the one that has to end that write-back. The two then write the same memory at the same time, as on master. No test forces this case. With MPI the completing thread leaves such a copy to the communication engine, which waits for the write-back to end, as it did before.
-\item \textbf{Open after the first review} (comment of the maintainer on the PR, 2026-12-22, before his commit; that commit does not change these cases, and none of them is tested):
-(a) a write-back whose datatype covers only a part of the tile makes the host the owner of the whole tile. If a device holds a newer copy that the host never received, the part that is not written then comes from the older host memory. This is read from the code and was not reproduced;
-(b) with the copy queued, the version of the source is read when the copy is made, not when it was asked for. The tile still gets a version above every valid copy of it, but which one can depend on timing;
-(c) for the case of the first item above, the review asks that the copy be deferred, not made while the device writes;
-(d) with \texttt{-{}-gpu}, each rank of the new DTD test decides by itself whether to skip, so ranks with and without a GPU would not agree.
-\item \textbf{The new public function.} It is tested on the host copy of a tile, on one process: by the PTG test on a GPU and by a test of its return values. Not tested: a device copy that the application supplies, the error for a device copy that the runtime manages, and a write between two DTD epochs, which is the case its documentation names. It checks that the copy it is given is not in use, not the other copies of the data. An application that changes host memory and does not call it gets no error, and its GPU tasks can use the old copy; in DTD that starts with \upr{954}, since on master every flush makes a new version.
-\item \textbf{Order of the two PRs.} This PR does not depend on \upr{954}. \upr{954} should go in after it or together with it: alone, it exposes more of this problem (Table~\ref{tab:test}, fourth column).
-\item \textbf{Versions can be one ahead.} When the owner already holds a copy with the version that arrives, the tile takes the next one. A reader of the version number as a count of writers would see one more; the devices only compare versions.
-\item \textbf{Not run:} HIP and Level Zero devices, more than one node, two GPUs, a timing of the write-back itself.
-\item \textbf{Conclusion supported by the measurements:} with the PR, a value that the runtime writes back to a tile reaches the GPU tasks that follow, in PTG on one process and in DTD on two and three ranks, in both ways of making the copy and without MPI; and so does a value that the application writes to the host memory of a tile and declares, in PTG on one process.
+\begin{itemize}\itemsep1pt
+\item \textbf{The cost of a queued PTG final write} is \PTGQusa{}~\textmu s per tile with one target and \PTGQusb{}~\textmu s with two in the benchmark above. It was measured for the queued mode on one process only, not for a write that waits for a GPU, and not in an application.
+\item \textbf{Applications that attach their own GPU buffers} see a change. PaRSEC now writes to such a buffer when the host has a newer value. A write that the application makes to it outside a task must be declared with \texttt{parsec\_data\_mark\_modified()}. A second buffer cannot be attached to the same tile on the same device.
+\item \textbf{Not run:} HIP and Level Zero devices, more than one node, and the variant \texttt{:gpu:profiled} of \texttt{gpu\_writeback\_version}, which needs a profiling build. The tests of the application buffers are CUDA only. \LATEOPEN The timings ran on nodes shared with other jobs.
 \end{itemize}
 
+\clearpage
 \appendix
-\section{Reproduction}\label{sec:repro}
+\section{How to reproduce}\label{sec:repro}
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
 \toprule
-GPU node & \texttt{leconte}: 2$\times$ Xeon E5-2698 v4, Tesla V100-SXM2-32GB, driver 580.65.06. One GPU, 8 cores for the tests and 16 for the timings; other jobs used the other GPUs \\
-CPU nodes & \texttt{a00}, \texttt{b04}, \texttt{b05}: 2$\times$ Xeon E5-2650 v3. CPU suites on \texttt{a00} and \texttt{b04}, empty-task timings on \texttt{b04} \\
-Software & Rocky Linux 9.9, GCC 12.4.0, CUDA 12.6 (nvcc 12.6.77), Open MPI 5.0.5, CMake with Ninja, gdb for the breakpoint counts \\
-Test builds & \texttt{-DCMAKE\_BUILD\_TYPE=Debug -DPARSEC\_DEBUG\_PARANOID=ON -DBUILD\_SHARED\_LIBS=ON -DBUILD\_TESTING=ON -DPARSEC\_GPU\_WITH\_CUDA=ON}, with \texttt{-DPARSEC\_DIST\_WITH\_MPI=ON} and \texttt{OFF} \\
-Timing builds & \texttt{-DCMAKE\_BUILD\_TYPE=Release}, shared, MPI, no tests, with CUDA (GPU timings) and without (CPU timings); the benchmarks are compiled against the installed library \\
-Runtime & \texttt{PARSEC\_MCA\_device\_cuda\_memory\_use=20} for the new tests, \texttt{40} for the timings \\
+\texttt{leconte} & 2$\times$ Xeon E5-2698 v4 (40 cores, 80 threads), 8$\times$ Tesla V100-SXM2-32GB. One GPU; 16 CPUs of the node (8 cores over two sockets) for the timings. Another job kept five or six of the other GPUs busy. GPU test suite, GEMM and empty GPU tasks \\
+\texttt{hexane} & One NVIDIA H100 PCIe and one Tesla V100-PCIE-16GB, without peer access between them. Tests on two GPUs \\
+\texttt{guyot} & 2$\times$ 64 cores, 256 threads (AMD). CPU test suites, \texttt{ctest -j3} \\
+\texttt{b04} & 2$\times$ Xeon E5-2650 v3 (20 cores, 40 threads). Empty DTD tasks and PTG write-back; 16 CPUs of the node (8 cores) \\
+Software & Rocky Linux 9.9, gcc 11.5.0, Open MPI 5.0.5, CUDA 12.6 (nvcc 12.6.77), CMake 3.30.5 with Ninja \\
+Test builds & \texttt{-DCMAKE\_BUILD\_TYPE=Debug -DPARSEC\_DEBUG\_PARANOID=ON -DBUILD\_TESTING=ON -DMPIEXEC\_PREFLAGS='-{}-bind-to;none;-{}-oversubscribe'}, and \texttt{-DPARSEC\_GPU\_WITH\_CUDA=ON -DPARSEC\_GPU\_WITH\_HIP=OFF -DCMAKE\_CUDA\_ARCHITECTURES=70} (GPU), \texttt{-DPARSEC\_GPU\_WITH\_CUDA=OFF -DPARSEC\_GPU\_WITH\_HIP=OFF} (CPU), with \texttt{-DPARSEC\_DIST\_WITH\_MPI=OFF} added for the build without MPI. On \texttt{hexane} also \texttt{-DBUILD\_SHARED\_LIBS=ON}, and a Release build \\
+Timing builds & \texttt{-DCMAKE\_BUILD\_TYPE=Release -DBUILD\_SHARED\_LIBS=ON -DBUILD\_TESTING=OFF -DSUPPORT\_FORTRAN=OFF -DPARSEC\_WITH\_DEVEL\_HEADERS=ON -DPARSEC\_DIST\_WITH\_MPI=ON -DPARSEC\_GPU\_WITH\_LEVEL\_ZERO=OFF}, with \texttt{-DPARSEC\_GPU\_WITH\_CUDA=ON -DPARSEC\_GPU\_WITH\_HIP=OFF -DCMAKE\_CUDA\_ARCHITECTURES=70} on \texttt{leconte} and CUDA and HIP off on \texttt{b04}. The benchmarks are compiled with \texttt{mpicc -O2} against the installed library \\
+Environment & \texttt{PARSEC\_MCA\_device\_cuda\_memory\_use=40} (timings on the GPU); \texttt{OMPI\_MCA\_pml=ob1 OMPI\_MCA\_btl=self,sm,tcp}, with TCP kept to the private network of the cluster; \texttt{OPENBLAS\_NUM\_THREADS=1 OMP\_NUM\_THREADS=1 MKL\_NUM\_THREADS=1}; \texttt{CUDA\_DEVICE\_ORDER=PCI\_BUS\_ID}. The \texttt{SLURM}, \texttt{PMIX} and \texttt{PMI} variables of the job are unset, and the job pins itself to its CPUs with \texttt{taskset} \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\begin{lstlisting}
-tests/api/data_mark_modified                   # the new tests
-tests/runtime/cuda/gpu_writeback_version
-tests/runtime/cuda/gpu_writeback_version --mca runtime_comm_thread_multiple 0
-mpiexec -n 2 tests/dsl/dtd/dtd_test_tile_remote_writer --gpu --mca device_cuda_enabled 1 --mca device cuda
-mpiexec -n 2 tests/dsl/dtd/dtd_test_tile_remote_writer --mca device_cuda_enabled 0
-ctest -j1 -E "gpu|cuda|hip"        # the suites: CPU
-ctest -j1 -R "gpu|cuda"            # one GPU
-# GEMM, 6 passes; tiles 512 and 1024 with n = 8192, tile 2048 with n = 16384
-dtd_test_simple_gemm -M 8192 -N 8192 -K 8192 -m 512 -n 512 -k 512 -t 5
-# empty DTD tasks on one core: 200000 tasks, 1 or 3 tiles per task, window 8000 or unlimited
-PARSEC_MCA_dtd_window_size=8000 taskset -c $CORE phase3 1 200000 c-1tile
+\begin{lstlisting}[columns=fixed,basewidth=0.5em,keepspaces=true]
+# test suites, in the build directory
+ctest -j3 --timeout 300                      # CPU, with and without MPI
+ctest -j1 --timeout 300 -R 'gpu|cuda'        # one GPU; on two GPUs with --timeout 180
+# the test of the application buffers on two GPUs, 30 times (Release) and 20 times (Debug) each
+tests/dsl/dtd/dtd_test_user_copy_coherence --mca device_cuda_enabled 2 --mca device cuda
+tests/dsl/dtd/dtd_test_user_copy_coherence --mca device_cuda_enabled 2 --mca device cuda \
+                                           --mca device_cuda_nvlink_mask 0
+# GEMM: tests/dsl/dtd/dtd_test_simple_gemm.c, 5 rates per run, the first one left out
+gemm -M 8192  -N 8192  -K 8192  -m 512  -n 512  -k 512  -t 5
+gemm -M 8192  -N 8192  -K 8192  -m 1024 -n 1024 -k 1024 -t 5
+gemm -M 16384 -N 16384 -K 16384 -m 2048 -n 2048 -k 2048 -t 5
+PARSEC_MCA_device_show_statistics=1 gemm -M 8192 -N 8192 -K 8192 -m 1024 -n 1024 -k 1024 -t 1
+# empty GPU tasks: gpu_noop_reg.c with -DREGISTER_MEMORY; 8 threads, 50000 tasks, 256 tiles of
+# 8192 bytes, 1 or 3 tiles per task
+noop 8 50000 256 1 8192
+noop 8 50000 256 3 8192
+# empty DTD tasks on one core: phase3.c; 200000 tasks, 1 or 3 tiles per task
+PARSEC_MCA_dtd_window_size=8000      taskset -c $CORE phase3 1 200000 c-1tile    # default window
+PARSEC_MCA_dtd_window_size=100000000 taskset -c $CORE phase3 1 200000 c-3tiles   # no window
+# PTG write-back: writeback_reuse_timed.jdf, the test collections/reshape/writeback_reuse of the
+# head with a timer and 262144 tiles; it runs one target, then two, and checks every value
+parsec-ptgpp --noline -E -i wb.jdf -o writeback_reuse -f writeback_reuse
+mpicc -O2 -DNB_TILES=262144 -I$SRC -I$BUILD -I. writeback_reuse.c $SRC/tests/tests_runtime.c ...
+wb                                           # default: the copy is made at once
+wb --mca runtime_comm_thread_multiple 0      # the copy is queued for the communication thread
+# the test that fails now and then, 40 rounds on the head and on the baseline: job_late.sh
+ctest -j1 --timeout 120 -R dtd_gpu_late_successor
 \end{lstlisting}
 
-\noindent The scripts that ran these, the raw logs, and the sources of this report are next to the PDF, in \url{https://github.com/QingleiCao/parsec/tree/tech-reports/icl-pr-953}.
+\noindent The scripts that ran these commands are embedded in this PDF (page~\pageref{sec:files}): they hold the Slurm options, the build steps and the loops. In these copies the home directory is written \texttt{\$HOME} and the private network of the cluster \texttt{\$CLUSTER\_NET}.
 
-\section{Additional results}\label{sec:data}
+\section{Data}\label{sec:data}
 
-\begin{table}[h]\centering\small
-\caption{Empty DTD tasks on one core, in ns per task: median of the runs of each series, master and PR, and the change. Window: the DTD window size; tiles: tiles per task.}
-\label{tab:cpu}
-\input{res_cpu.tex}
-\end{table}
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\captionof{table}{Timings, as Table~\ref{tab:perf}, with the quartiles: median [quartiles] of all runs for the baseline and the head; median [quartiles] over the rounds of the change against the baseline, and the rounds in which the value is higher than that of the baseline (as higher/all), for the head and for the control. GEMM: $N=8192$ for the tiles 512 and 1024, $N=16384$ for the tile 2048. GEMM in Gflop/s, GPU tasks and PTG in \textmu s (per task, per tile), DTD tasks in ns per task (insertion, execution and flush added). \texttt{leconte} (GEMM, GPU tasks; job 84501) and \texttt{b04} (DTD, PTG; jobs 84502 and 84593), 2026-12-23. Runs per build: GEMM 4 rates $\times$ \GPUrounds{} rounds; GPU tasks 6 $\times$ \GPUrounds; DTD and PTG 1 $\times$ \CPUrounds.}
+\label{tab:perfapp}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+ & Baseline \sha{\BASESHA} & Head \sha{\HEADSHA} & \multicolumn{2}{l}{Head against baseline} & \multicolumn{2}{l}{Control against baseline} \\
+\midrule
+\tinput{res_perf_app.tex}
+\bottomrule
+\end{tabular}}
+\end{minipage}\end{center}
 
-\noindent The numbers of this report are in the file attached to this PDF:
-\textattachfile[description={Data of the report of ICLDisco/parsec PR 953}]{icl-pr953-data.csv}{\textbf{icl-pr953-data.csv}}
-(\DATAROWS{} rows: every run of the new tests, the suites, the breakpoint counts, the bytes sent, every timing run and the statistics of the tables).
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{Test suites at the head \sha{\HEADSHA}, 2026-12-23. CPU suites: \texttt{ctest -j3}, the whole suite. GPU suites: \texttt{ctest -j1 -R 'gpu|cuda'}, all MPI ranks on the same GPUs. Skipped on one GPU: \texttt{runtime/cuda/dtd\_multigpu\_read:gpu} and \texttt{dsl/dtd/gpu\_memory\_pressure:gpu}; on two GPUs: \texttt{runtime/cuda/nvlink:gpu}. Time: of \texttt{ctest}, in seconds.}
+\label{tab:tests}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm}l>{\raggedright\arraybackslash}Xrrrrrr}
+\toprule
+Suite & Node & Build & Tests & Pass & Skip & Fail & Time & Job \\
+\midrule
+\tinput{res_tests.tex}
+\bottomrule
+\end{tabularx}
+\end{minipage}\end{center}
 
-\section{Revision log}\label{sec:revlog}
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{\texttt{dsl/dtd/user\_copy\_coherence:gpu} run directly on the two GPUs of \texttt{hexane}: failed runs at the head, and the same runs at \sha{98659b367}, before the change in \texttt{\_\_parsec\_reschedule()} (every failure there is a segmentation fault). ``Masked'': with \texttt{-{}-mca device\_cuda\_nvlink\_mask 0}.}
+\label{tab:direct}
+\begin{tabular}{llll}
+\toprule
+Build & Peer access & Failed at \sha{\HEADSHA} & At \sha{98659b367} \\
+\midrule
+\tinput{res_direct.tex}
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
 
-\begin{itemize}\itemsep1pt
-\item Revision 2, 2026-12-22, \sha{\HEADSHA} against \sha{\BASESHA}: the maintainer added a commit (the routine that counts a write-back moves to \texttt{data.c}; public \texttt{parsec\_data\_mark\_modified()}, with tests). Run again on the head: every test and timing of the PR, alone and with \upr{954}. New: the runs with the function disabled. Reused: the runs of master and of \upr{954} alone, whose code and tests did not change. The PR at \sha{\FIRSTSHA} left the body; its library (\sha{\CTLSHA}) is the control of the GPU timings.
-\item Revision 1, 2026-12-22, \sha{\FIRSTSHA} against \sha{\BASESHA}: first version.
-\end{itemize}
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{Carried over from revision 2: the baseline against the earlier head \sha{\OLDSHA}. Debug and paranoid builds with CUDA, one V100, 2026-12-22; every count was the same in 3 runs. Not run again at \sha{\HEADSHA}, where no test failed; only the test of the last row was repeated there (Section~\ref{sec:results}). The baseline commit is the same. The last row counts failed runs.}
+\label{tab:old}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.3cm}}
+\toprule
+Test & Baseline \sha{\BASESHA} & PR at \sha{\OLDSHA} \\
+\midrule
+\texttt{gpu\_writeback\_version} (PTG, one process), copy made at once, queued, and in a build without MPI & 16 readers get an old value, 2 counts of loads are wrong & passes \\
+\texttt{dtd\_test\_tile\_remote\_writer} (DTD), 2 and 3 ranks on one GPU, and 2 ranks with the copy queued & 48 checks find an old value, 6 find a version behind the number of writers & passes \\
+The same test on CPUs, and on one rank with one GPU & passes & passes \\
+\texttt{api/data\_mark\_modified}, and the last part of \texttt{gpu\_writeback\_version} & cannot be built: the function does not exist & pass; fail when the function is made to do nothing \\
+\texttt{runtime/cuda/dtd\_gpu\_late\_successor}, three variants & 10 segmentation faults and 1 abort in 180 runs & 2 segmentation faults in 90 runs \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\end{center}
+
+\paragraph{PTG example in the timing runs.} Exit code of the \CPUrounds{} runs per build and mode (job 84593): with the copy queued, the baseline and the control return 1 in \PTGbadbase{} runs, for example ``Wrong results for 262141 of 262144 tiles'', and the head returns 1 in \PTGbadhead. With the copy made at once, \PTGbaddefault{} runs of the three builds return an error.
+
+\paragraph{Empty GPU tasks.} All 50,000 tasks ran on the GPU in every run, 138 per build and number of tiles (\texttt{noop\_on\_gpu.csv}). No run of any benchmark failed or timed out.
+
+\paragraph{Embedded files.}\label{sec:files} Open them from the attachments panel of the PDF reader, or with \texttt{pdfdetach -saveall}.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{10.6cm}@{}}
+\toprule
+\att{gpu-timing.csv} & GEMM rates and times of the empty GPU tasks, one line per value: round, build, benchmark, repetition, value. 1,863 lines \\
+\att{dtd-timing.csv} & Empty DTD tasks: ns per task for insertion, execution and flush, per round, build, window and number of tiles \\
+\att{ptg-timing.csv} & PTG write-back: \textmu s per tile and exit code, per round, build, mode and number of targets \\
+\att{noop_on_gpu.csv} & Empty GPU tasks: tasks that ran on the GPU, per run \\
+\att{device-stats.txt} & Device statistics of one GEMM run per build \\
+\att{ptg-round1.txt} & Output of the PTG benchmark in round 1, with the messages of the wrong results \\
+\att{tests.csv}, \att{direct-runs.csv} & Tables~\ref{tab:tests} and~\ref{tab:direct} \\
+\LATEFILES
+\att{rev2-icl-pr953-data.csv} & The data of revision 2 (head \sha{\OLDSHA}), from which Table~\ref{tab:old} is taken \\
+\att{job_suites.sh}, \att{job_2gpu_recheck.sh} & The jobs of the test suites: one GPU and CPU; two GPUs \\
+\att{job_gpu_timing.sh}, \att{job_cpu_timing.sh} & The jobs of the timings \\
+\att{writeback_reuse_timed.jdf}, \att{gpu_noop_reg.c}, \att{phase3.c} & The sources of the benchmarks that are not in PaRSEC \\
+\att{analyze.py}, \att{make_rev3.py} & The statistics: the first printed the summary used during the review, the second wrote the tables and the numbers of this report from the files above \\
+\bottomrule
+\end{tabular}
+\end{center}

@@ -1,0 +1,5 @@
+test,node,build,arguments,runs,failures,slurm_job,same_runs_at_98659b367_jobs_84124_84135
+dsl/dtd/user_copy_coherence:gpu,hexane,Release,--mca device_cuda_enabled 2 --mca device cuda,30,0,84385,30 of 30 crashed
+dsl/dtd/user_copy_coherence:gpu,hexane,Release,--mca device_cuda_enabled 2 --mca device cuda --mca device_cuda_nvlink_mask 0,30,0,84385,30 of 30 crashed
+dsl/dtd/user_copy_coherence:gpu,hexane,"Debug, PARSEC_DEBUG_PARANOID=ON",--mca device_cuda_enabled 2 --mca device cuda,20,0,84385,20 of 20 crashed
+dsl/dtd/user_copy_coherence:gpu,hexane,"Debug, PARSEC_DEBUG_PARANOID=ON",--mca device_cuda_enabled 2 --mca device cuda --mca device_cuda_nvlink_mask 0,20,0,84385,20 of 20 crashed
