@@ -165,6 +165,15 @@ wb                                           # default: the copy is made at once
 wb --mca runtime_comm_thread_multiple 0      # the copy is queued for the communication thread
 # the test that fails now and then, 40 rounds on the head and on the baseline: job_late.sh
 ctest -j1 --timeout 120 -R dtd_gpu_late_successor
+# Table 5, from revision 2 (2026-12-22, gcc 12.4.0): the tests of the PR built in a tree of the
+# baseline and in the tree of 1bef44225, Debug and paranoid, shared libraries, CUDA, with and
+# without MPI (rev2-build.sh); PARSEC_MCA_device_cuda_memory_use=20; rev2-countup.sh counts the
+# failed checks of each run, rev2-seg4.sh the failures of dtd_gpu_late_successor
+tests/runtime/cuda/gpu_writeback_version
+tests/runtime/cuda/gpu_writeback_version --mca runtime_comm_thread_multiple 0
+mpiexec --oversubscribe -n 2 tests/dsl/dtd/dtd_test_tile_remote_writer --gpu \
+        --mca device_cuda_enabled 1 --mca device cuda    # also -n 3, and with the copy queued
+mpiexec --oversubscribe -n 2 tests/dsl/dtd/dtd_test_tile_remote_writer --mca device_cuda_enabled 0
 \end{lstlisting}
 
 \noindent The scripts that ran these commands are embedded in this PDF (page~\pageref{sec:files}): they hold the Slurm options, the build steps and the loops. In these copies the home directory is written \texttt{\$HOME} and the private network of the cluster \texttt{\$CLUSTER\_NET}.
@@ -242,7 +251,8 @@ The same test on CPUs, and on one rank with one GPU & passes & passes \\
 \att{tests.csv}, \att{direct-runs.csv} & Tables~\ref{tab:tests} and~\ref{tab:direct} \\
 \LATEFILES
 \att{rev2-icl-pr953-data.csv} & The data of revision 2 (head \sha{\OLDSHA}), from which Table~\ref{tab:old} is taken \\
-\att{job_suites.sh}, \att{job_2gpu_recheck.sh} & The jobs of the test suites: one GPU and CPU; two GPUs \\
+\att{rev2-build.sh}, \att{rev2-countup.sh}, \att{rev2-seg4.sh}, \att{rev2-stubup.sh} & Revision 2: the scripts that built the trees of Table~\ref{tab:old} and ran its tests. They expect the folders of that study \\
+\att{job_suites.sh}, \att{job_2gpu_recheck.sh}, \att{job_2gpu_coherence.sh} & The jobs of the test suites: one GPU and CPU; two GPUs; and the runs on two GPUs at \sha{98659b367} \\
 \att{job_gpu_timing.sh}, \att{job_cpu_timing.sh} & The jobs of the timings \\
 \att{writeback_reuse_timed.jdf}, \att{gpu_noop_reg.c}, \att{phase3.c} & The sources of the benchmarks that are not in PaRSEC \\
 \att{analyze.py}, \att{make_rev3.py} & The statistics: the first printed the summary used during the review, the second wrote the tables and the numbers of this report from the files above \\
