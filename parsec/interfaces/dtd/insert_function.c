@@ -3963,6 +3963,8 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
                     if( parsec_dtd_task_is_local(last_writer.task)) {
                         parsec_dtd_remote_task_retain(
                                 this_task); /* every time we have a remote_task as descendant of a local task */
+                    } else if( parsec_dtd_remote_writer_follows_pending_reader(&last_user, &last_writer) ) {
+                        parsec_dtd_remote_task_retain(this_task); /* until that reader is released */
                     }
                 }
             }
