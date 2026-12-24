@@ -551,6 +551,30 @@ parsec_dtd_set_descendant(parsec_dtd_task_t *parent_task, uint8_t parent_flow_in
                           parsec_dtd_task_t *desc_task, uint8_t desc_flow_index,
                           int last_user_alive);
 
+/**
+ * Whether a writer on another rank, inserted behind a writer on another rank
+ * (@p last_writer), follows a local reader of the tile (@p last_user) that has
+ * not been released yet. Both are the values read under the lock of the tile,
+ * at the insertion of the new writer.
+ *
+ * That reader is released when the data of the last writer arrives, by a walk
+ * (parsec_dtd_ordering_correctly()) that goes on from the reader to the new
+ * writer, to find where the readers end. The reference a remote writer holds as
+ * the last writer of its tile does not last until then: the next writer of the
+ * tile releases it. The new writer therefore takes a reference for that walk,
+ * which gives it back once it is past it.
+ *
+ * Only a local reader can stand between two remote writers (a remote one is
+ * not chained), and it is not released while the tile says it is alive: the
+ * walk tells the tile under the same lock.
+ */
+static inline int
+parsec_dtd_remote_writer_follows_pending_reader(const parsec_dtd_tile_user_t *last_user,
+                                                const parsec_dtd_tile_user_t *last_writer)
+{
+    return (TASK_IS_ALIVE == last_user->alive) && (last_user->task != last_writer->task);
+}
+
 int
 parsec_dtd_schedule_task_if_ready(int satisfied_flow, parsec_dtd_task_t *this_task);
 
