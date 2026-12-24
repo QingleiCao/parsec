@@ -23,17 +23,14 @@ include(GNUInstallDirs)
 #   When making a backward incompatible change to an API (or exposed structure)
 #     PARSEC_VERSION_MAJOR increases by 1
 #     PARSEC_VERSION_MINOR resets to 0
-# Unlike strict libtool numbering, PARSEC_VERSION_RELEASE is an monotonous 
-# increasing number that corresponds to the software version release number
-# and never resets to 0, where
-#   YY is the last 2 digits of the release year,
-#   MM is the 2 digits of the release month,
-# (e.g., for a release tagged v20.02 made in the second month
-# of february 2020, PARSEC_VERSION_RELEASE=2002)
+# PARSEC_VERSION_RELEASE is 0 for development builds and YYMM for releases.
 set (PARSEC_VERSION_MAJOR   5)
 set (PARSEC_VERSION_MINOR   0)
-set (PARSEC_VERSION_RELEASE 2612)
-set (GIT_COMMIT_TAG v26.12)
+set (PARSEC_VERSION_RELEASE 0)
+
+# Update and uncomment both lines for a release.
+#set (PARSEC_VERSION_RELEASE 2612)
+#set (GIT_COMMIT_TAG v26.12)
 
 # Configure the installation paths
 set(PARSEC_INSTALL_INCLUDEDIR ${CMAKE_INSTALL_INCLUDEDIR})
@@ -202,6 +199,8 @@ option(PARSEC_GPU_ALLOC_PER_TILE
 mark_as_advanced(PARSEC_GPU_ALLOC_PER_TILE)
 option(PARSEC_GPU_WITH_CUDA
   "Enable GPU support using CUDA kernels" ON)
+option(PARSEC_GPU_WITH_GDRCOPY
+  "Use GDRCopy (if found, see GDRCOPY_ROOT) to move short data between the host and the CUDA devices" ON)
 option(PARSEC_GPU_WITH_HIP
     "Enable GPU support using HIP kernels" ON)
 option(PARSEC_GPU_WITH_LEVEL_ZERO
@@ -866,7 +865,12 @@ int main(int argc, char *argv[]) {
           endif()
         endif()
       endif(CMAKE_CUDA_COMPILER)
+      # GDRCopy maps the memory pool of the devices, there is none with per tile allocations
+      if(PARSEC_GPU_WITH_GDRCOPY AND NOT PARSEC_GPU_ALLOC_PER_TILE)
+        find_package(GDRCopy)
+      endif(PARSEC_GPU_WITH_GDRCOPY AND NOT PARSEC_GPU_ALLOC_PER_TILE)
     endif (CUDAToolkit_FOUND)
+    set(PARSEC_HAVE_CUDA_GDRCOPY ${GDRCOPY_FOUND})
     set(PARSEC_HAVE_CU_COMPILER ${CMAKE_CUDA_COMPILER} CACHE BOOL "True if PaRSEC provide support for compiling .cu files")
   endif( PARSEC_GPU_WITH_CUDA )
   if( PARSEC_GPU_WITH_HIP )
