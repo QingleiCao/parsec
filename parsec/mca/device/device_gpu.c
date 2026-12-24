@@ -7539,7 +7539,11 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
                 iter->ec = NULL;  /* the task is not ours once it is scheduled */
                 shifted->status = PARSEC_TASK_STATUS_COMPLETE;
                 PARSEC_LIST_ITEM_SINGLETON(shifted);
-                __parsec_schedule(es, shifted, 1);
+                /* At distance 0, as the successors would be if the manager ran the
+                 * completion. Any farther, the schedulers with local queues serve it
+                 * only once every thread has run out of ready tasks: CPU tasks that
+                 * keep the workers busy would then leave the device idle. */
+                __parsec_schedule(es, shifted, 0);
                 /* The task may be reserved in the private next_task slot of this
                  * manager, which does not return to normal task selection while GPU
                  * work remains: make it stealable. */

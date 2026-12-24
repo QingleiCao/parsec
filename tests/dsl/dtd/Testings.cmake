@@ -102,6 +102,15 @@ if(PARSEC_HAVE_CUDA AND CMAKE_CUDA_COMPILER)
                      dsl/dtd/dtd_test_gpu_memory_pressure --mca device_cuda_enabled 2 --mca device_cuda_memory_number_of_blocks 32)
   set_tests_properties(dsl/dtd/gpu_memory_pressure:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
                                                                   TIMEOUT 120)
+  # A chain of GPU tasks must advance while CPU tasks keep every worker busy, whoever
+  # completes the GPU tasks: the manager of the device, or the workers.
+  foreach(shift 0 1)
+    parsec_addtest_cmd(dsl/dtd/gpu_chain_busy_cpu:shift${shift}:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS}
+                       dsl/dtd/dtd_test_gpu_chain_busy_cpu --mca device_cuda_enabled 1 --mca runtime_num_cores 4
+                       --mca device_shift_completion ${shift})
+    set_tests_properties(dsl/dtd/gpu_chain_busy_cpu:shift${shift}:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run
+                                                                                 TIMEOUT 60)
+  endforeach()
   # Tiles of one device block, and memory for about two tasks in flight: tasks wait
   # for memory all the time. A stalled device is reported and aborts the run.
   parsec_addtest_cmd(dsl/dtd/memory_pressure:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cuda_memory_pressure --require-gpu --tile-ints 131072 --mca device_cuda_enabled 1 --mca device cuda --mca device_cuda_memory_number_of_blocks 6 --mca device_cuda_stall_abort_time 30)
