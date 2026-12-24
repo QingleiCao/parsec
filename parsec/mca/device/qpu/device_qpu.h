@@ -234,6 +234,16 @@ typedef enum parsec_qpu_status_e {
 /** The buffer had room for fewer entries than the job produced: the most
  *  frequent bitstrings were kept, and shots_returned counts only those. */
 #define PARSEC_QPU_RESULT_TRUNCATED 0x2u
+/** The backend says whether this was a first job of its circuit there
+ *  (FIRST_SAID), and it was (FIRST): no job with the circuit had run there
+ *  when this one came to it. Two jobs that overlap can both be first, and
+ *  only the first entry of a circuit in a job can be. A backend that
+ *  compiles a circuit at its first run took the longer for it (the CUDA-Q
+ *  adapter, the mock with a first delay); one that compiles when it is given
+ *  the circuit says it all the same, and its first jobs cost no more (the
+ *  Qiskit adapter). A backend that does not say sets neither. */
+#define PARSEC_QPU_RESULT_FIRST      0x4u
+#define PARSEC_QPU_RESULT_FIRST_SAID 0x8u
 
 typedef struct parsec_qpu_result_s {
     uint16_t version;          /**< PARSEC_QPU_RESULT_VERSION */

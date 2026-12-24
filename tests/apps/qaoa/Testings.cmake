@@ -107,6 +107,25 @@ if(PARSEC_HAVE_QPU)
                --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=3 max_outstanding=3")
   qaoa_addtest(apps/qaoa:qpus:mixed ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa}
                --mca device_qpu_devices "mock|mock|mock")
+  # And with device_qpu_bind = width, which takes the blocks' jobs out of their
+  # order to keep each QPU at one width: the answers are the reference's still.
+  qaoa_addtest(apps/qaoa:qpus:mixed:width ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:4,6:1,3:2 -T 3 -R 3 ${_qaoa}
+               --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_bind width)
+
+  # The same with device_qpu_bind = finish, and mocks whose first job of a
+  # circuit takes 3 ms longer: which QPU a task goes to is another matter
+  # then, and a QPU may leave a task to another one. No answer changes.
+  # (The lists are written out: the script that reads these definitions for
+  # backends that drive hardware refuses a list it cannot read.)
+  set(_qaoa_bind ${_qaoa} --mca device_qpu_bind finish --mca device_qpu_mock_first_delay const:3000)
+  qaoa_addtest(apps/qaoa:bind ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa_bind} --mca device_qpu_devices "mock|mock|mock")
+  qaoa_addtest(apps/qaoa:bind:1slot ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa_bind} --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1")
+  qaoa_addtest(apps/qaoa:bind:sync ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -y ${_qaoa_bind} --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1")
+  qaoa_addtest(apps/qaoa:bind:fail ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -F keys ${_qaoa_bind} --mca device_qpu_devices "mock|mock|mock")
+  qaoa_addtest(apps/qaoa:bind:batch ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa ${_qaoa_bind} --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1"
+               --mca device_qpu_max_batch 4)
+  qaoa_addtest(apps/qaoa:bind:grid ${SHM_TEST_CMD_LIST} apps/qaoa/testing_qaoa -g grid:16:6:2:2 -T 3 -R 3 ${_qaoa_bind}
+               --mca device_qpu_devices "mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1|mock slots=1 max_outstanding=1")
 
   if( MPI_C_FOUND )
     # The same on several ranks: block b on rank b modulo their number, the
@@ -124,6 +143,8 @@ if(PARSEC_HAVE_QPU)
     qaoa_addtest(apps/qaoa:qpus:mp:4 ${MPI_TEST_CMD_LIST} 4 apps/qaoa/testing_qaoa -Q ${_qaoa} --mca device_qpu_devices "mock@0|mock@-1|mock@-1")
     qaoa_addtest(apps/qaoa:qpus:sync:mp:3 ${MPI_TEST_CMD_LIST} 3 apps/qaoa/testing_qaoa -y ${_qaoa} --mca device_qpu_devices "mock@1|mock@2")
     qaoa_addtest(apps/qaoa:qpus:fail:mp ${MPI_TEST_CMD_LIST} 2 apps/qaoa/testing_qaoa -F keys ${_qaoa} --mca device_qpu_devices "mock@0|mock@1|mock@1")
+    qaoa_addtest(apps/qaoa:bind:mp:2 ${MPI_TEST_CMD_LIST} 2 apps/qaoa/testing_qaoa ${_qaoa_bind} --mca device_qpu_devices "mock@0|mock@0|mock@1|mock@1")
+    qaoa_addtest(apps/qaoa:bind:fail:mp ${MPI_TEST_CMD_LIST} 2 apps/qaoa/testing_qaoa -F keys ${_qaoa_bind} --mca device_qpu_devices "mock@0|mock@1|mock@1")
     qaoa_addtest(apps/qaoa:fail:mp ${MPI_TEST_CMD_LIST} 2 apps/qaoa/testing_qaoa -F keys ${_qaoa})
     # C-sync on three ranks, and with failing evaluations on four.
     qaoa_addtest(apps/qaoa:sync:mp:3 ${MPI_TEST_CMD_LIST} 3 apps/qaoa/testing_qaoa -y ${_qaoa})
@@ -163,6 +184,16 @@ if(PARSEC_HAVE_QPU)
                -- apps/qaoa/testing_qaoa -- --mca device_qpu_enabled 1 --mca device_qpu_backend adapter
                --mca device_qpu_adapter_address apps/qaoa/a_shared.sock
                --mca device_qpu_max_outstanding 2 --mca device_qpu_max_batch 8)
+  # Run twice against one adapter that stays up, with device_qpu_bind =
+  # finish: the first run compiles its circuits there; the second takes them
+  # from what the adapter says it holds, and the adapter says none of its jobs
+  # compiled one. Both compare with the reference.
+  set(_qaoa_twice -- --mca device_qpu_enabled 1 --mca device_qpu_backend adapter
+      --mca device_qpu_adapter_address apps/qaoa/a_twice.sock --mca device_qpu_bind finish)
+  qaoa_addtest(apps/qaoa:adapter:twice ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s apps/qaoa/a_twice.sock
+               runtime/qpu/qpu_adapter_loopback -s apps/qaoa/a_twice.sock -f 2000
+               -- apps/qaoa/testing_qaoa -i rand16 -Z 1 ${_qaoa_twice}
+               --then apps/qaoa/testing_qaoa -i rand16 -Y 0 -W 1 ${_qaoa_twice})
   if( MPI_C_FOUND )
     qaoa_addtest(apps/qaoa:adapter:mp ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s apps/qaoa/a_mp.sock
                  runtime/qpu/qpu_adapter_loopback -s apps/qaoa/a_mp.sock

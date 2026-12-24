@@ -17,6 +17,38 @@ if(PARSEC_HAVE_QPU)
     set_tests_properties(${name} PROPERTIES TIMEOUT 180)
   endfunction(qpu_addtest)
 
+  # A test of qpu_bind that also has limits on the wall clock (-t, -w and -D,
+  # before the "--"). They tell a rule that waits for nothing from one that does
+  # not, but a busy node misses them with nothing wrong in PaRSEC. So they are
+  # taken out here, and the test keeps its checks on counters and results. With
+  # PARSEC_QPU_TIMING_TESTS they stay, and the test runs alone.
+  option(PARSEC_QPU_TIMING_TESTS "Keep the wall-clock limits of the QPU tests (needs a quiet node)" OFF)
+  mark_as_advanced(PARSEC_QPU_TIMING_TESTS)
+  function(qpu_addtest_timed name)
+    set(_args ${ARGN})
+    if(NOT PARSEC_QPU_TIMING_TESTS)
+      set(_args)
+      set(_skip OFF)
+      set(_options ON)
+      foreach(_arg IN LISTS ARGN)
+        if(_arg STREQUAL "--")
+          set(_options OFF)
+        endif()
+        if(_skip)
+          set(_skip OFF)
+        elseif(_options AND _arg MATCHES "^-[twD]$")
+          set(_skip ON)
+        else()
+          list(APPEND _args "${_arg}")
+        endif()
+      endforeach()
+    endif()
+    qpu_addtest(${name} ${_args})
+    if(PARSEC_QPU_TIMING_TESTS)
+      set_tests_properties(${name} PROPERTIES RUN_SERIAL ON)
+    endif()
+  endfunction(qpu_addtest_timed)
+
   set(_qpu -- --mca device_qpu_enabled 1)
 
   add_test(NAME runtime/qpu/no_hardware_in_tests
@@ -459,6 +491,454 @@ if(PARSEC_HAVE_QPU)
   qpu_addtest(runtime/qpu/multi:badlist ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_discovery -x
               -- --mca device_qpu_enabled 1 --mca device_qpu_devices "mock slots=2|mock sluts=2")
 
+  # Which QPU takes a task (device_qpu_bind). With finish, a task that costs
+  # more on a QPU than on another (the first job of its circuit there, or
+  # jobs that take longer there) waits for the other one first, for as long
+  # as it costs more, and a QPU with a free place may leave it for as long.
+  # Here the mocks make the first job of a circuit take longer
+  # (device_qpu_mock_first_delay) and count the circuits that were new to
+  # them. Jobs of 2 ms, one place per QPU.
+  set(_qpu_b -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+             --mca device_qpu_mock_delay const:2000)
+  set(_qpu_bf ${_qpu_b} --mca device_qpu_bind finish)
+  # Every task is taken as one whose circuit was on its QPU, on none, or
+  # elsewhere; and with the default nothing of the kind is counted.
+  qpu_addtest(runtime/qpu/bind ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 3 -b finish
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock")
+  qpu_addtest(runtime/qpu/bind:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 3 -b free
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:0)
+  # Three chains, each with a circuit of its own, on three QPUs, and a first
+  # job of 30 ms: each circuit is compiled once, on the QPU that then runs
+  # its chain, and no task goes to a QPU that would compile it again. The
+  # bodies wake the QPUs in turn, so with free a chain meets several QPUs:
+  # six circuits are compiled then in three runs of four, and up to nine,
+  # but three in one run of three hundred, so that run asserts no number.
+  qpu_addtest(runtime/qpu/bind:first ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -b finish -F 3 -N -h 30 -T 20000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  qpu_addtest(runtime/qpu/bind:first:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -b free
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  # What a backend holds. With device_qpu_mock_keep_circuits a mock keeps its
+  # circuits across starts of the service, as an adapter that outlives its
+  # client: the same three chains run twice in one process, the service
+  # stopped in between, and in the second run the QPUs take the three
+  # circuits from what their mocks hold, every task goes to the QPU that
+  # holds its circuit, and nothing is compiled. Without it the second run
+  # compiles the three again; with free nothing of it is counted.
+  qpu_addtest(runtime/qpu/bind:keep ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 0 -E 0 -N -h 36 -k 3 -j 3
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1)
+  qpu_addtest(runtime/qpu/bind:keep:off ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 3 -f 3 -E 3 -e 3 -j 0 -N
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  qpu_addtest(runtime/qpu/bind:keep:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b free
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1)
+  # A circuit per task, kept by the mocks, and QPUs that remember four: the
+  # three take no more than twelve from what their mocks hold, and every
+  # answer is right. (Which four each takes, the most recent, is checked
+  # where the order is seen: qpu_mock_test, qpu_adapter_test, adapter:*:protocol.)
+  qpu_addtest(runtime/qpu/bind:keep:kept ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 4 -C task -R 2 -k 4 -j 12
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:1000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_circuits_kept 4)
+  # Kept without a first delay: the mocks still say which jobs were the first
+  # of their circuit, and what they say is what they counted, in every run.
+  qpu_addtest(runtime/qpu/bind:keep:said ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 4 -R 3 -b finish -k 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_keep_circuits 1)
+  # A held circuit whose job fails is still held: on one QPU whose every first
+  # attempt fails, the second run counts no circuit as new.
+  qpu_addtest(runtime/qpu/bind:keep:fail ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 4 -R 2 -b finish -r -u 0 -F 0 -E 0 -k 3
+              ${_qpu_bf} --mca device_qpu_devices "mock" --mca device_qpu_mock_first_delay const:5000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_mock_faults fail:first=1)
+  # What was given (first=, device_qpu_bind_first) goes before what the
+  # backend says: told 100 ms, the QPUs keep it in the second run, where the
+  # mocks would say 30.
+  qpu_addtest(runtime/qpu/bind:keep:given ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 12 -R 2 -b finish -F 0 -T 90000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_mock_keep_circuits 1 --mca device_qpu_bind_first 100000)
+  # A QPU whose table is smaller than the circuits it runs takes every job for
+  # a first job; the mock says which were, and what a job and a first job take
+  # is learnt from that.
+  qpu_addtest(runtime/qpu/bind:said:table ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 6 -T 20000 -J 1000:5000 -F 4 -f 4 -E 4 -e 4
+              ${_qpu_bf} --mca device_qpu_devices "mock" --mca device_qpu_mock_first_delay const:30000 --mca device_qpu_circuits_kept 2)
+  # Two chains on three QPUs: one QPU runs nothing at all, though it is woken
+  # for a task every third time, and leaves it to the QPU that has the
+  # circuit. Over long chains too: the tasks it leaves are taken at once
+  # where their circuit is, so no task waits beside it, and the time it
+  # stands there is not time it could have worked.
+  qpu_addtest(runtime/qpu/bind:spare ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 10 -b finish -F 2 -N -I 1 -L 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  qpu_addtest(runtime/qpu/bind:spare:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 150 -b finish -F 2 -N -I 1 -L 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  # The time a QPU stands idle beside tasks it leaves pays for one of them
+  # only while the QPUs that have its circuit are busy for at least as long
+  # as the first job it would cost. Two chains with two circuits, both
+  # compiled on QPU 0 (their first tasks name it), then taking turns there,
+  # 2 ms each: a task of one waits while QPU 0 runs the other. QPU 1 stands
+  # idle beside it all along, and is told that a first job takes 150 ms. Its
+  # idle time reaches that after some 70 jobs; QPU 0 is then never more than
+  # 2 ms from free, so the idle time is held back, and QPU 1 runs nothing.
+  # (The run is over long before the idle time held back reaches six first
+  # jobs, 900 ms.)
+  # Here that costs time: QPU 0 runs both chains, where QPU 1 would have
+  # taken one; it is what holding back costs beside a QPU that is never
+  # short of tasks, and what the six first jobs bound (bind:idle:escape).
+  # QPU 1 looks again when QPU 0 is to be free, not at once: the threads go
+  # to wait some 420 times, and would some 3,000 looking every 100 us.
+  qpu_addtest(runtime/qpu/bind:idle:held ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 80 -H 0 -b finish -F 2 -N -I 1 -P 0 -B 1 -Y 0 -K 1500
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 150000)
+  # The same run twice, the service stopped in between: the counters are
+  # those of the last run, and the idle time is held back once per look
+  # that left the tasks to the other QPU, not more (-Q).
+  qpu_addtest(runtime/qpu/bind:idle:held:twice ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 80 -H 0 -R 2 -b finish -F 2 -N -I 1 -P 0 -B 1 -Y 0 -Q
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 150000)
+  # The same with one circuit for the first two chains, compiled in 100 ms,
+  # and QPU 1 alone told that a first job takes 50 ms: the idle time is held
+  # back while the two take turns. A third chain with a circuit of its own
+  # starts 300 ms late, its first task naming QPU 0, which compiles it for
+  # 100 ms while the other two wait: then QPU 1 takes one of them for its
+  # idle time, before any has waited the 50 ms that would move it anyway.
+  # (By then its idle time is some 200 ms, short of six first jobs.)
+  qpu_addtest(runtime/qpu/bind:idle:paid ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 140 -C one -q 2 -H 0 -d 2:300000 -b finish
+              -M 1 -B 1 -Y 0
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=50000" --mca device_qpu_mock_first_delay const:100000
+              --mca device_qpu_bind_job 2000)
+  # The same with first jobs of 60 ms that count twice: QPU 1 is told 50 ms,
+  # which counts for 100, and QPU 0 compiles the third circuit for 62 ms,
+  # which counts for 124. The time the holder is busy counts as first jobs
+  # count, so QPU 1 takes a task for its idle time; counted as it is, 62 ms
+  # would fall short of 100, and no task would wait the 100 ms that moves
+  # it anyway.
+  qpu_addtest(runtime/qpu/bind:idle:paid:weight ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 3 -l 140 -C one -q 2 -H 0 -d 2:300000 -b finish
+              -M 1 -B 1 -Y 0
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=50000" --mca device_qpu_mock_first_delay const:60000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first_weight 2)
+  # Six chains of one circuit, which QPU 0 compiles, taking turns there: a
+  # task waits some 10 ms, less than the 40 ms QPU 1 alone is told a first
+  # job takes, and QPU 0 is never more than 2 ms from free. QPU 1's idle
+  # time is held back until it is six first jobs, 240 ms, and then pays all
+  # the same: QPU 1 compiles the circuit too and takes its share, as a QPU
+  # should beside one that is never short of tasks.
+  qpu_addtest(runtime/qpu/bind:idle:escape ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 100 -C one -H 0 -b finish -S 1 -B 1 -A 1:60
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock first=40000" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000)
+  # One circuit, 48 tasks at once, a first job of 10 ms, and QPUs that are
+  # told what they need: the tasks wait for the QPU that has the circuit for
+  # as long as a first job takes, 10 ms, and then the other one compiles it
+  # too and takes its half. It takes the first for the time that task has
+  # waited, not for the time it stood idle itself.
+  qpu_addtest(runtime/qpu/bind:queue ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 1 -C one -b finish
+              -F 2 -f 2 -m 1 -x 0 -A 0:12 -A 1:12
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:10000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 10000)
+  # The same with a first job that counts one and a half times: 15 ms.
+  qpu_addtest(runtime/qpu/bind:queue:deep ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 1 -C one -b finish
+              -F 2 -f 2 -m 1 -x 0 -A 0:12 -A 1:12
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:10000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 10000 --mca device_qpu_bind_first_weight 1.5)
+  # Four chains on two QPUs: each QPU has two of them, and a chain whose QPU
+  # is busy with the other chain for 2 ms waits for it, where compiling its
+  # circuit on the QPU that is free would take 30 ms. Told what a job and a
+  # first job take, and left to find out. At the start a chain's task may
+  # wait while its QPU compiles the other chain's circuit, for as long as a
+  # first job takes, and then go to the other QPU: once in about fifty runs.
+  qpu_addtest(runtime/qpu/bind:share ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 10 -b finish -F 6 -X 2
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 30000)
+  qpu_addtest(runtime/qpu/bind:share:learn ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 10 -b finish -F 6 -X 2 -T 20000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:30000)
+  # One circuit and 48 tasks again, and a first job that counts twenty times:
+  # no task waits 200 ms, and the other QPU runs nothing.
+  qpu_addtest(runtime/qpu/bind:weight ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 1 -C one -b finish -F 1 -N -I 1 -L 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:10000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 10000 --mca device_qpu_bind_first_weight 20)
+  # A job that takes far longer than its QPU was said to need: 300 ms, for
+  # 2 ms. The other QPU, for which a first job is said to take 100 ms, leaves
+  # the tasks to it at first, looks again by itself, and takes them over once
+  # they have waited that long. Nobody wakes it for that: every task was
+  # submitted at the start, and the threads sleep for 5 s.
+  qpu_addtest(runtime/qpu/bind:overrun ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 1 -C one -b finish -A 1:4 -L 1
+              ${_qpu_bf} --mca device_qpu_devices "mock delay=const:300000 job=2000 first=1|mock first=100000"
+              --mca device_qpu_bind_job 2000 --mca device_qpu_poll_max 5000)
+  # A circuit per task: nothing to wait for, every circuit is new once.
+  qpu_addtest(runtime/qpu/bind:task ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 4 -C task -b finish -F 24 -f 24 -N
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:1000)
+  # A QPU that is 30 times slower, beside two that are not. Told so, it gets
+  # no job. Left to find out, it gets the one or two it takes while nothing
+  # is known (with free five or six).
+  qpu_addtest(runtime/qpu/bind:slow ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 6 -b finish -Z 2:0 -L 1 -J 20000:70000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock delay=const:60000 job=60000" --mca device_qpu_bind_job 2000)
+  qpu_addtest(runtime/qpu/bind:slow:learn ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 30 -b finish -Z 2:3 -L 1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock delay=const:60000")
+  # A QPU that remembers one circuit only, and tasks that share jobs: every
+  # answer is right all the same.
+  qpu_addtest(runtime/qpu/bind:kept ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 6
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:5000
+              --mca device_qpu_circuits_kept 1)
+  qpu_addtest(runtime/qpu/bind:batch ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 2 -C one -b finish
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:5000
+              --mca device_qpu_max_batch 4 --mca device_qpu_mock_job_delay const:2000)
+  # With width, a QPU keeps to the number of qubits of its last task while
+  # tasks of that width and priority wait (a simulator spends time on a
+  # change of width; the mocks do not, so nothing here is about time). Half
+  # the chains have 2 qubits: free changes width often (47 to 83 times in 30
+  # runs), width rarely (2 or 3 times; at least 62 tasks taken for their
+  # width).
+  qpu_addtest(runtime/qpu/bind:width ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 12 -b width -V 12 -i 20
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_bind width)
+  qpu_addtest(runtime/qpu/bind:width:free ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 12 -b free -O 16
+              ${_qpu_b} --mca device_qpu_devices "mock|mock|mock")
+  # One wide chain among 23 of 2 qubits, on one QPU: there are 2-qubit tasks
+  # waiting nearly all the time, and a wide task passed over 16 times is taken
+  # next all the same. Measured: a wide task waited at most 81 ms (free: 47);
+  # without that bound one waited 285 ms, for the 2-qubit tasks to run out.
+  qpu_addtest_timed(runtime/qpu/bind:width:passed ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 24 -l 6 -q 1 -b width -i 16 -w 0:160
+              ${_qpu_b} --mca device_qpu_devices "mock" --mca device_qpu_bind width)
+  # A rule that does not exist is taken for the default, with a warning.
+  qpu_addtest(runtime/qpu/bind:unknown ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 2 -b free
+              ${_qpu_b} --mca device_qpu_devices "mock|mock" --mca device_qpu_bind fastest)
+  set_tests_properties(runtime/qpu/bind:unknown PROPERTIES
+                       PASS_REGULAR_EXPRESSION "device_qpu_bind is 'fastest'; expected free, finish or width[^\n]*\n(.*\n)*qpu_bind: [^\n]*: passed")
+  # What the review of the first form of the rule found; each of these
+  # failed with it.
+  # A QPU that was down comes back to six circuits that are all on the other
+  # one. No task waits there for as long as a first job takes, so none is
+  # ever its to take for itself; but tasks do wait, and it stands idle. Once
+  # it has done so for as long as a first job takes, it takes one, and so on
+  # (measured: 245 of 600 jobs). Since QPUs that are about to be free hold
+  # that idle time back until it is six first jobs: 168 of 600, 1.0 s
+  # against 0.87.
+  qpu_addtest(runtime/qpu/bind:back ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 100 -b finish -r -A 0:150 -W 1
+              ${_qpu_bf} --mca device_qpu_devices "mock faults=unavailable:for=100 unavailable_timeout=20|mock"
+              --mca device_qpu_mock_first_delay const:20000 --mca device_qpu_retry_backoff 2)
+  # A QPU that is 300 ms inside its backend with a job is not a QPU that has
+  # a free place: the other one takes the second task at once.
+  qpu_addtest_timed(runtime/qpu/bind:call ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 1 -C one -b finish -t 450 -A 0:1 -A 1:1
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_submit_delay 300000
+              --mca device_qpu_poll_max 5000)
+  # The same with two places a QPU: the one that is inside its backend has a
+  # place, and does not look at the tasks for 300 ms. Nothing is known of
+  # first jobs, so the other QPU takes the second task at once; and told that
+  # a first job adds 100 ms, it takes it after 100 ms (403 ms in all), not
+  # when the first QPU comes out of its backend (603 ms).
+  qpu_addtest_timed(runtime/qpu/bind:call:places ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 1 -C one -b finish -t 450 -A 0:1 -A 1:1
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 2 --mca device_qpu_mock_slots 2
+              --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_submit_delay 300000
+              --mca device_qpu_poll_max 5000)
+  qpu_addtest_timed(runtime/qpu/bind:call:told ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 1 -C one -b finish -t 500 -A 0:1 -A 1:1
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 2 --mca device_qpu_mock_slots 2
+              --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_devices "mock job=2000 first=100000|mock job=2000 first=100000"
+              --mca device_qpu_mock_submit_delay 300000 --mca device_qpu_poll_max 5000)
+  # The QPU the tasks are left for hangs with a job for a second: the other
+  # one, that was told it is thirty times slower, takes the other chain over
+  # once a task has waited for what a job takes longer on it, 58 ms, and not
+  # when it next wakes by itself, five seconds later.
+  qpu_addtest_timed(runtime/qpu/bind:takeover ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 60 -C one -b finish -r -c 1 -w 1:300
+              ${_qpu_bf} --mca device_qpu_devices "mock job=60000|mock job=2000 faults=hang:key=40 job_timeout=1000"
+              --mca device_qpu_max_retries 2 --mca device_qpu_poll_max 5000)
+  # Submissions that have to be 200 ms apart: the QPU looks again when it may
+  # submit, and takes what waits then (three jobs in 500 ms).
+  qpu_addtest_timed(runtime/qpu/bind:interval ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 1 -C one -p 1:0 -b finish -t 800 -A 0:3
+              ${_qpu_bf} --mca device_qpu_devices "mock job=60000 submit_interval=200|mock delay=const:500000 job=2000"
+              --mca device_qpu_poll_max 5000)
+  # Four hundred tasks that only one QPU can run, and four late ones that
+  # both can: the QPU that has nothing to do finds them behind the others.
+  qpu_addtest_timed(runtime/qpu/bind:window ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 404 -l 1 -q 400 -d 400:50000 -b finish
+              -w 1:100 -A 0:4
+              ${_qpu_bf} --mca device_qpu_devices "mock max_qubits=3|mock max_qubits=12")
+  # Twenty chains name one QPU, and the circuit of a chain that names none is
+  # there too: its tasks are not left to wait behind the four hundred. The
+  # other QPU takes the first of them once it has waited as long as a first
+  # job takes.
+  qpu_addtest_timed(runtime/qpu/bind:named ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 21 -l 20 -p 20:1 -H 1 -d 20:600000 -b finish
+              -D 1:1000 -A 0:19 -m 1 -x 0
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock" --mca device_qpu_mock_first_delay const:20000
+              --mca device_qpu_bind_job 2000 --mca device_qpu_bind_first 20000)
+  # Every circuit is on the slow QPU only, where the first task of its chain
+  # asked to be: the fast one takes all the rest.
+  qpu_addtest(runtime/qpu/bind:slow:home ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 30 -H 0 -b finish -Z 0:6 -m 6
+              ${_qpu_bf} --mca device_qpu_devices "mock delay=const:60000 job=60000|mock job=2000")
+  # Four QPUs alike whose jobs take 0.1 to 30 ms, 3 ms on average: no QPU is
+  # called slower than the others for an average that one long job made. The
+  # delays are drawn from the keys, so the run takes what free takes, 1.10 s
+  # (the first rule: 1.40 s).
+  qpu_addtest_timed(runtime/qpu/bind:vary ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 300 -C one -b finish -t 1300
+              -A 0:150 -A 1:150 -A 2:150 -A 3:150
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+              --mca device_qpu_bind finish --mca device_qpu_mock_delay lognormal:1000:1.5
+              --mca device_qpu_devices "mock|mock|mock|mock")
+  # Thirty tasks at once, each with a circuit of its own, and a QPU ten times
+  # slower beside a fast one: the slow one takes the tasks that are so far
+  # back in the queue that it is done first (two of them, in six runs of six).
+  qpu_addtest(runtime/qpu/bind:far ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 30 -l 1 -C task -b finish -A 1:1 -Z 1:5
+              ${_qpu_bf} --mca device_qpu_devices "mock job=2000|mock delay=const:20000 job=20000")
+  # Four chains on two QPUs, two on each, and a first job of 20 ms. QPU 0
+  # hangs for a second on a task of its second chain: its first chain waits
+  # for it as long as a first job takes, and then goes to QPU 1, though QPU 1
+  # always has a task of its own chains to take. A task that costs more on a
+  # QPU counts there as if it had come that much later, so it is not
+  # overtaken for good (measured: it waits 22 ms at most; taking a QPU's own
+  # circuits first whatever their age, 368 ms).
+  qpu_addtest_timed(runtime/qpu/bind:held ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4 -l 100 -G 2 -c 1 -r -w 0:150 -b finish
+              ${_qpu_bf} --mca device_qpu_mock_first_delay const:20000 --mca device_qpu_max_retries 2
+              --mca device_qpu_devices "mock faults=hang:key=4294967306 job_timeout=1000|mock")
+  # A QPU that was told it is thirty times slower, and is not. Two chains
+  # wait for each other on the fast one, 2 ms each time, never the 58 ms a
+  # job is said to take longer on the slow one (with 18 ms, a build with the
+  # sanitizers paused for that long now and then). Once it has stood idle
+  # beside them for twenty times that, it takes one to see, and then its
+  # share.
+  qpu_addtest(runtime/qpu/bind:probe ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 2 -l 400 -C one -b finish -A 0:20 -W 1
+              ${_qpu_bf} --mca device_qpu_devices "mock job=60000|mock job=2000")
+  # What the review of the second form found; each of these failed with it.
+  # Four thousand chains of two, jobs of 0.2 ms, eight QPUs of which one
+  # cannot run the tasks: a look costs what it costs with the default,
+  # however many tasks wait (measured: 0.33 s; the second form: 7.3 s).
+  qpu_addtest_timed(runtime/qpu/bind:deep ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 4000 -l 2 -b finish -t 3000
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+              --mca device_qpu_bind finish --mca device_qpu_mock_delay const:200
+              --mca device_qpu_devices "mock max_qubits=3|mock|mock|mock|mock|mock|mock|mock")
+  # Five thousand tasks that only one QPU can run, and four late ones that
+  # both can, behind them all in the heap.
+  qpu_addtest_timed(runtime/qpu/bind:window:deep ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 5004 -l 1 -q 5000 -d 5000:300000 -b finish
+              -w 1:100 -A 0:4
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+              --mca device_qpu_bind finish --mca device_qpu_mock_delay const:200
+              --mca device_qpu_devices "mock max_qubits=3|mock max_qubits=12")
+  # QPUs of 2, 6 and 20 ms a job and a first job of 20 ms, nine chains: the
+  # fast QPU is kept busy, so the slower ones keep the chains they took at
+  # the start, while nothing was known (measured: 0.94-0.99 s, as the
+  # default; the second form: 1.29 s).
+  qpu_addtest_timed(runtime/qpu/bind:speeds ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 9 -l 60 -b finish -t 1150 -A 0:300
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+              --mca device_qpu_bind finish --mca device_qpu_mock_first_delay const:20000
+              --mca device_qpu_devices "mock delay=const:2000|mock delay=const:6000|mock delay=const:20000")
+  # Four QPUs of 2 ms and two of 10 ms, six chains, and a first job of 20 ms:
+  # each slow QPU takes a chain at the start, while nothing is known. Each
+  # next job of it is done sooner there (10 ms) than with a first job on a
+  # fast QPU (22 ms), so weighing one job at a time the chain would stay. A
+  # fast QPU with a free place takes it over once it has cost the slow one
+  # what a first job costs (measured: 0.28-0.37 s, the slow QPUs 8 to 25 jobs;
+  # without that, 0.64 s and 60 jobs; the default 0.39 s).
+  qpu_addtest_timed(runtime/qpu/bind:slow:chains ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 60 -b finish -t 450 -Z 4:40 -Z 5:40
+              ${_qpu_bf} --mca device_qpu_mock_first_delay const:20000
+              --mca device_qpu_devices "mock|mock|mock|mock|mock delay=const:10000|mock delay=const:10000")
+  # Tasks that share a job, and a first job of 30 ms: what the first job
+  # added is what is left once its tasks are taken off, and not a quarter of
+  # that; and with a circuit for each chain, per circuit that was new, and
+  # not four first jobs taken for one.
+  qpu_addtest(runtime/qpu/bind:batch:first ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 2 -C one -b finish -T 20000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000
+              --mca device_qpu_max_batch 4)
+  qpu_addtest(runtime/qpu/bind:batch:circuits ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 4 -C chain -b finish -T 15000 -U 30000
+              ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:20000
+              --mca device_qpu_max_batch 4)
+  # What the third review of the rule found; each of these failed with the
+  # form it reviewed.
+  # The default limits, eight places a QPU and four jobs at once in a mock:
+  # what a backend holds beyond what it runs counts in what a task costs
+  # there, so the chains are not queued at one backend while another is
+  # idle; and a QPU whose first four jobs compiled is not taken for a slow
+  # one (measured: 0.51-0.54 s, 700 to 900 jobs on each QPU, in sixteen
+  # runs; the default 0.53 s; the form the third review saw 0.73 s; one
+  # that judged a QPU by four first jobs, 0.84 s two times in twelve).
+  qpu_addtest_timed(runtime/qpu/bind:places ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 200 -b finish -t 650 -A 0:500 -A 1:500
+              -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_mock_first_delay const:20000 --mca device_qpu_devices "mock|mock")
+  # Eight places and one job at once, four QPUs alike, no first job
+  # (measured: 0.80 s, as the default; the form it reviewed 1.13-1.25 s).
+  qpu_addtest_timed(runtime/qpu/bind:places:alike ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 200 -b finish -t 950
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 8 --mca device_qpu_mock_slots 1
+              --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish --mca device_qpu_devices "mock|mock|mock|mock")
+  # What the fourth review found. QPU 1 may submit only every 100 ms, or
+  # takes no job for 1.5 s; QPU 1 five times slower: the other QPU is not
+  # kept from its places, and the threads do not wake each other for
+  # nothing (measured: 0.80 s, 1.98 s and 0.42 s, as the default or faster,
+  # with about as many waits; the form it reviewed 3.19 s, 2.18 s for the
+  # chains not held at QPU 1, and 172,000 waits).
+  qpu_addtest_timed(runtime/qpu/bind:places:interval ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 200 -b finish -t 1100
+              -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_devices "mock|mock submit_interval=100")
+  qpu_addtest_timed(runtime/qpu/bind:places:unavailable ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 200 -c 4 -r -b finish -t 2300
+              -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_devices "mock|mock faults=unavailable:for=1500")
+  qpu_addtest_timed(runtime/qpu/bind:places:slow ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 100 -b finish -t 700 -K 10000
+              -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_devices "mock|mock delay=const:10000")
+  # What the fifth review found. Mocks that take 2 ms to start every job: that
+  # is not a queue, and the QPUs share the chains (measured: 0.43-0.44 s and
+  # 400 jobs each, the default 0.46-0.47 s; with the start taken for a
+  # queue, one QPU was held to three jobs at once, 0.48-0.69 s).
+  qpu_addtest(runtime/qpu/bind:places:latency ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 8 -l 100 -b finish -A 0:360 -A 1:360
+              -- --mca device_qpu_enabled 1 --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish
+              --mca device_qpu_mock_queue_delay const:2000 --mca device_qpu_devices "mock|mock")
+  # A QPU that may submit every 50 ms only: the other one, which leaves it
+  # the tasks of its circuit, does not look again before that QPU may submit
+  # (measured: 53 waits, as the default; looking every 100 us meanwhile,
+  # 360 now and then).
+  qpu_addtest(runtime/qpu/bind:interval:storm ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 48 -l 1 -C one -b finish -K 150
+              ${_qpu_bf} --mca device_qpu_mock_first_delay const:50000
+              --mca device_qpu_devices "mock submit_interval=50 job=2000 first=50100|mock job=2000 first=50100")
+  # Only QPU 0 compiles, 100 ms a circuit. Its first jobs are taken for what
+  # they are, and not for a slow QPU on one job, nor for jobs that cost
+  # nothing more: it keeps its own chains (measured: 1.62 s and 433 jobs on
+  # QPU 0; the default 1.49 s; the form it reviewed 2.45 s and 18 jobs, now
+  # and then). Since QPUs that are about to be free hold idle time back
+  # until it is six first jobs: 1.87 s and 292 jobs, the same within 0.5%
+  # in 100 runs on a quiet node. The limit is 2.2 s, not 2.0, so that a
+  # machine busy with other tests does not fail it.
+  qpu_addtest_timed(runtime/qpu/bind:first:long ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 6 -l 200 -b finish -t 2200 -A 0:200
+              ${_qpu_bf} --mca device_qpu_devices "mock first_delay=const:100000|mock first_delay=const:0")
+  # Submissions that take 100 ms, eight places: what a job takes is what the
+  # backend says it took, 2 ms, and not the time the thread was away in its
+  # other submissions (the form it reviewed: 252 ms, and a first job of 698
+  # ms more).
+  qpu_addtest(runtime/qpu/bind:submissions ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_bind -n 16 -l 1 -C one -b finish -J 1000:5000 -U 10000
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 8 --mca device_qpu_mock_slots 8
+              --mca device_qpu_mock_delay const:2000 --mca device_qpu_bind finish --mca device_qpu_mock_submit_delay 100000
+              --mca device_qpu_devices "mock job=2000 first=100000|mock job=2000 first=100000")
+  # The tests of several QPUs with finish, and a first job of 3 ms: tasks that
+  # name a QPU, tasks that share jobs, a faster QPU, one that is too narrow,
+  # one whose jobs fail, one that is down, one that comes back, one that
+  # loses an answer.
+  set(_qpu_mf ${_qpu_m} --mca device_qpu_bind finish --mca device_qpu_mock_first_delay const:3000)
+  set(_qpu_m0f ${_qpu_m0} --mca device_qpu_bind finish --mca device_qpu_mock_first_delay const:3000)
+  qpu_addtest(runtime/qpu/bind:multi ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 24 -l 3
+              ${_qpu_mf} --mca device_qpu_devices "mock|mock|mock")
+  qpu_addtest(runtime/qpu/bind:multi:named:half ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 24 -l 3 -P half
+              ${_qpu_mf} --mca device_qpu_devices "mock|mock|mock")
+  qpu_addtest(runtime/qpu/bind:multi:batch ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 60 -l 2
+              ${_qpu_mf} --mca device_qpu_devices "mock max_outstanding=1 slots=1|mock max_outstanding=1 slots=1"
+              --mca device_qpu_max_batch 4 --mca device_qpu_mock_job_delay const:2000)
+  qpu_addtest(runtime/qpu/bind:multi:speeds ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 60 -l 1 -M 1
+              ${_qpu_mf} --mca device_qpu_devices "mock delay=const:20000|mock delay=const:10000")
+  qpu_addtest(runtime/qpu/bind:multi:width ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 24 -l 2 -O 1
+              ${_qpu_mf} --mca device_qpu_devices "mock max_qubits=3|mock max_qubits=12")
+  qpu_addtest(runtime/qpu/bind:multi:fail ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 24 -l 2 -f 0
+              ${_qpu_mf} --mca device_qpu_devices "mock faults=fail:p=1|mock" --mca device_qpu_retry_backoff 2)
+  qpu_addtest(runtime/qpu/bind:multi:down ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 24 -l 2 -f 0
+              ${_qpu_mf} --mca device_qpu_devices "mock faults=unavailable:p=1 unavailable_timeout=60|mock"
+              --mca device_qpu_retry_backoff 2)
+  qpu_addtest(runtime/qpu/bind:multi:back ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 16 -l 12 -u 0
+              ${_qpu_m0f} --mca device_qpu_devices "mock faults=unavailable:for=300 unavailable_timeout=50|mock"
+              --mca device_qpu_retry_backoff 2 --mca device_qpu_mock_delay const:20000)
+  qpu_addtest(runtime/qpu/bind:multi:lost ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_multi -n 8 -l 2 -u 0
+              -- --mca device_qpu_enabled 1 --mca device_qpu_max_outstanding 1 --mca device_qpu_mock_slots 1
+              --mca device_qpu_devices "mock faults=lost:for=400 unavailable_timeout=50|mock"
+              --mca device_qpu_retry_backoff 2 --mca device_qpu_mock_delay const:300000
+              --mca device_qpu_bind finish --mca device_qpu_mock_first_delay const:3000)
+  if( MPI_C_FOUND )
+    # The classical tasks on two ranks, the QPUs on one; and QPUs on two ranks.
+    qpu_addtest(runtime/qpu/bind:first:mp ${MPI_TEST_CMD_LIST} 2 runtime/qpu/qpu_bind -n 3 -l 12 -b finish -F 5 -X 2
+                ${_qpu_bf} --mca device_qpu_devices "mock|mock|mock" --mca device_qpu_mock_first_delay const:30000)
+    qpu_addtest(runtime/qpu/bind:multi:mp ${MPI_TEST_CMD_LIST} 2 runtime/qpu/qpu_multi -n 24 -l 3 -E 0,1,1
+                ${_qpu_mf} --mca device_qpu_devices "mock@0|mock@1|mock@1")
+    qpu_addtest(runtime/qpu/bind:multi:mp:fail ${MPI_TEST_CMD_LIST} 2 runtime/qpu/qpu_multi -n 24 -l 2 -f 1
+                ${_qpu_mf} --mca device_qpu_devices "mock@0|mock@1 faults=fail:p=1|mock@1" --mca device_qpu_retry_backoff 2)
+  endif( MPI_C_FOUND )
+
   if( MPI_C_FOUND )
     # QPUs on two ranks, one and two of them; and ranks that own none.
     qpu_addtest(runtime/qpu/multi:mp ${MPI_TEST_CMD_LIST} 2 runtime/qpu/qpu_multi -n 24 -l 3 -E 0,1,1
@@ -578,6 +1058,39 @@ if(PARSEC_HAVE_QPU)
                       --mca device_qpu_retry_backoff 30)
   set_property(TEST runtime/qpu/adapter:restart runtime/qpu/adapter:lost_answer
                APPEND PROPERTY ENVIRONMENT "QPU_TEST_ADAPTER_UNSTEADY=1")
+  # What an adapter holds, with device_qpu_bind = finish. Two QPUs, each with
+  # an adapter of its own whose first job of a circuit takes 30 ms more; the
+  # same chains run twice in one process, the service stopped in between.
+  # The adapters outlive the clients of the first run: in the second the QPUs
+  # take the circuits from what the adapters say they hold, every task goes
+  # to the QPU whose adapter holds its circuit, and the adapters say that no
+  # job compiled one. With adapters of before "held" the QPUs take nothing
+  # from them, and are told nothing of first jobs.
+  qpu_addtest(runtime/qpu/bind:adapter:held ${SHM_TEST_CMD_LIST}
+              runtime/qpu/qpu_adapter_run -s runtime/qpu/a_held0.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_held0.sock -f 30000
+              -- runtime/qpu/qpu_adapter_run -s runtime/qpu/a_held1.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_held1.sock -f 30000
+              -- runtime/qpu/qpu_bind -n 2 -l 12 -R 2 -b finish -E 0 -N -h 24 -k 2
+              ${_qpu_bf} --mca device_qpu_devices "adapter address=runtime/qpu/a_held0.sock|adapter address=runtime/qpu/a_held1.sock")
+  qpu_addtest(runtime/qpu/bind:adapter:old ${SHM_TEST_CMD_LIST}
+              runtime/qpu/qpu_adapter_run -s runtime/qpu/a_old0.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_old0.sock -f 30000 -O
+              -- runtime/qpu/qpu_adapter_run -s runtime/qpu/a_old1.sock runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_old1.sock -f 30000 -O
+              -- runtime/qpu/qpu_bind -n 2 -l 12 -R 2 -b finish -E 0 -j 0
+              ${_qpu_bf} --mca device_qpu_devices "adapter address=runtime/qpu/a_old0.sock|adapter address=runtime/qpu/a_old1.sock")
+  # An adapter started again in the middle of a run: the QPU forgets the
+  # circuits it had there, so the next job of the other chain counts as new
+  # by its table, and the adapter says that the next job of each was a first
+  # job again. One that dropped the session and kept the circuits: the QPU
+  # takes them back from what it holds, counts nothing new, and is told no
+  # first job but the two of the start. One that only lost a connection: the
+  # session is resumed, and the QPU forgets nothing.
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:restart a_brestart -f 20000 -F forget:12 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -o 1 -g 3 -e 4 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:session a_bsession -f 20000 -F nosession:12 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -o 1 -k 2 -u 2 -E 2 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  qpu_adapter_addtest(runtime/qpu/bind:adapter:resume a_bresume -f 20000 -F drop_submit:7 RUN runtime/qpu/qpu_bind -n 2 -l 12 -b finish -r -y 0 -u 2 -E 2 --
+                      --mca device_qpu_bind finish --mca device_qpu_retry_backoff 30)
+  set_property(TEST runtime/qpu/bind:adapter:restart runtime/qpu/bind:adapter:session runtime/qpu/bind:adapter:resume
+               APPEND PROPERTY ENVIRONMENT "QPU_TEST_ADAPTER_UNSTEADY=1")
   # The hardware guard: an adapter that says it drives a quantum device (the
   # loopback with -P, which drives nothing) is closed as soon as it has said
   # so. With -N the loopback fails the test if it is given a job.
@@ -618,6 +1131,20 @@ if(PARSEC_HAVE_QPU)
       set(PARSEC_QPU_HAVE_AER_ADAPTER TRUE)
     endif()
   endif()
+  # What an adapter holds, through the protocol alone (qpu_held_check.py, which
+  # needs a Python and nothing else), first against the adapter of the tests;
+  # below against the adapter programs too.
+  set(_qpu_any_python "${_qpu_python}")
+  if(NOT _qpu_any_python)
+    set(_qpu_any_python "${PARSEC_QPU_ADAPTER_PYTHON3}")
+  endif()
+  if(_qpu_any_python)
+    qpu_addtest(runtime/qpu/adapter:protocol ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_adapter_run -s runtime/qpu/a_proto.sock
+                runtime/qpu/qpu_adapter_loopback -s runtime/qpu/a_proto.sock -f 20000
+                -- "${_qpu_any_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_proto.sock
+                --texts runtime/qpu/qasm_texts --first-ns 20000000 --no-bad-requests)
+    set_tests_properties(runtime/qpu/adapter:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+  endif()
   if(PARSEC_QPU_HAVE_AER_ADAPTER)
     message(STATUS "QPU adapter: tests with Qiskit Aer are registered (${_qpu_python})")
     set(_qpu_aer runtime/qpu/qpu_adapter_run -w 180 -s runtime/qpu/a_aer.sock
@@ -646,9 +1173,21 @@ if(PARSEC_HAVE_QPU)
                 -- runtime/qpu/qpu_adapter_run -w 180 -s runtime/qpu/a_aer_c.sock
                 "${_qpu_python}" ${PROJECT_SOURCE_DIR}/tools/qpu/parsec_qpu_adapter_qiskit.py --socket runtime/qpu/a_aer_c.sock --backend aer --seed 2
                 -- runtime/qpu/qpu_adapter_stat -a runtime/qpu/a_aer.sock -b runtime/qpu/a_aer_b.sock -B runtime/qpu/a_aer_c.sock)
-    # The five share a socket, and a Python that starts takes a few seconds: one at a time.
+    # What it holds: the same chains run twice against it, the service
+    # stopped in between, and the second run takes the two circuits from what
+    # it says it holds, and is told that no job compiled one.
+    qpu_addtest(runtime/qpu/adapter:aer:held ${SHM_TEST_CMD_LIST} ${_qpu_aer}
+                -- runtime/qpu/qpu_bind -n 2 -l 4 -R 2 -b finish -E 0 -k 2 -j 2 -a -- --mca device_qpu_enabled 1
+                --mca device_qpu_backend adapter --mca device_qpu_adapter_address runtime/qpu/a_aer.sock --mca device_qpu_bind finish)
+    # Its protocol: what it holds, in what order, a circuit it dropped (it keeps two here).
+    qpu_addtest(runtime/qpu/adapter:aer:protocol ${SHM_TEST_CMD_LIST} ${_qpu_aer} --max-prepared 2
+                -- "${_qpu_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_aer.sock
+                --texts runtime/qpu/qasm_texts --max-prepared 2)
+    set_tests_properties(runtime/qpu/adapter:aer:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+    # The seven share a socket, and a Python that starts takes a few seconds: one at a time.
     set_tests_properties(runtime/qpu/adapter:aer runtime/qpu/adapter:aer:device runtime/qpu/adapter:aer:noise
-                         runtime/qpu/adapter:aer:sessions runtime/qpu/adapter:aer:seed
+                         runtime/qpu/adapter:aer:sessions runtime/qpu/adapter:aer:seed runtime/qpu/adapter:aer:held
+                         runtime/qpu/adapter:aer:protocol
                          PROPERTIES RESOURCE_LOCK qpu_aer_socket TIMEOUT 600)
   else()
     message(STATUS "QPU adapter: no Python with qiskit, qiskit-aer and qiskit-qasm3-import; the optional tests with Qiskit Aer are not registered (PARSEC_QPU_ADAPTER_PYTHON)")
@@ -737,9 +1276,19 @@ if(PARSEC_HAVE_QPU)
     qpu_addtest(runtime/qpu/adapter:cudaq:taken ${SHM_TEST_CMD_LIST} ${_qpu_cudaq}
                 -- "${_qpu_cudaq_python}" ${PROJECT_SOURCE_DIR}/tools/qpu/parsec_qpu_adapter_cudaq.py --socket runtime/qpu/a_cudaq.sock --target qpp-cpu)
     set_tests_properties(runtime/qpu/adapter:cudaq:taken PROPERTIES PASS_REGULAR_EXPRESSION "an adapter listens at runtime/qpu/a_cudaq.sock already")
-    # The four share a socket: one at a time.
+    # What it holds, as for the adapter with Qiskit Aer.
+    qpu_addtest(runtime/qpu/adapter:cudaq:held ${SHM_TEST_CMD_LIST} ${_qpu_cudaq}
+                -- runtime/qpu/qpu_bind -n 2 -l 4 -R 2 -b finish -E 0 -k 2 -j 2 -a -- --mca device_qpu_enabled 1
+                --mca device_qpu_backend adapter --mca device_qpu_adapter_address runtime/qpu/a_cudaq.sock --mca device_qpu_bind finish)
+    # Its protocol, as for the adapter with Qiskit Aer; and it compiles at the
+    # first run, so it says what a first job takes more.
+    qpu_addtest(runtime/qpu/adapter:cudaq:protocol ${SHM_TEST_CMD_LIST} ${_qpu_cudaq} --max-prepared 2
+                -- "${_qpu_cudaq_python}" ${PROJECT_SOURCE_DIR}/tests/runtime/qpu/qpu_held_check.py --socket runtime/qpu/a_cudaq.sock
+                --texts runtime/qpu/qasm_texts --max-prepared 2 --first-costs)
+    set_tests_properties(runtime/qpu/adapter:cudaq:protocol PROPERTIES FIXTURES_REQUIRED qpu_qasm_texts)
+    # The six share a socket: one at a time.
     set_tests_properties(runtime/qpu/adapter:cudaq runtime/qpu/adapter:cudaq:sessions runtime/qpu/adapter:cudaq:seed
-                         runtime/qpu/adapter:cudaq:taken
+                         runtime/qpu/adapter:cudaq:taken runtime/qpu/adapter:cudaq:held runtime/qpu/adapter:cudaq:protocol
                          PROPERTIES RESOURCE_LOCK qpu_cudaq_socket TIMEOUT 600)
   else()
     message(STATUS "QPU adapter: no Python with cudaq; the optional tests with CUDA-Q are not registered (PARSEC_QPU_CUDAQ_PYTHON)")

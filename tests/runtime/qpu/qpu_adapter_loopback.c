@@ -26,6 +26,10 @@
  *   -q N       widest circuit taken (default 24)
  *   -c N       most circuits in one job (default 64)
  *   -m N       most shots (default 0: no limit)
+ *   -f US      the first job of a circuit here takes US microseconds more,
+ *              as a simulator that compiles it then (default 0)
+ *   -O         an adapter of before "held": it does not know that request,
+ *              and its results do not say "first"
  *   -P         say that a quantum device is driven (none is)
  *   -N         no job may be submitted: one that is counts as a broken protocol
  *   -b N       connections that may wait to be accepted (default 16)
@@ -48,6 +52,16 @@
  *      forget       forget every session, job and circuit and close every
  *                   connection, as an adapter that was started again
  *      turn         the same, and say from then on that a quantum device is driven
+ *      nosession    forget every session and job and close every connection, and
+ *                   keep the circuits, as an adapter that dropped its clients
+ *                   (--idle-drop) and holds what they ran
+ *
+ * What it holds: a circuit that ran in a job that ended here. "held" names
+ * them, the most recently used first, with what a first job takes beyond a
+ * job (-f) once a first job ended here, and each entry of "results" says
+ * whether its circuit had not run here when the job came ("first": every job
+ * of a new circuit that comes before the first one ended is a first job, and
+ * runs the -f longer).
  *
  * Beyond the protocol it answers {"op":"stats"} with its counters.
  */
@@ -76,16 +90,18 @@
 
 enum { LB_RUNNING = 0, LB_DONE, LB_FAILED, LB_CANCELLED };
 enum { F_DROP_BEFORE = 0, F_DROP_SUBMIT, F_SILENT, F_GARBAGE, F_BUSY, F_REJECT, F_FAIL, F_CANCELLED, F_BADCOUNTS,
-       F_NOCIRCUIT, F_FORGET, F_TURN, F_STALE, F_MAX };
+       F_NOCIRCUIT, F_FORGET, F_TURN, F_STALE, F_NOSESSION, F_MAX };
 static const char *fault_names[F_MAX] = {
     "drop_before", "drop_submit", "silent", "garbage", "busy", "reject", "fail", "cancelled", "badcounts",
-    "nocircuit", "forget", "turn", "stale"
+    "nocircuit", "forget", "turn", "stale", "nosession"
 };
 
 typedef struct lb_circuit_s {
     struct lb_circuit_s  *next;
     uint64_t              id;
     parsec_qpu_circuit_t *circuit;
+    int                   ran;          /* a job with it ended here */
+    uint64_t              used;         /* when it last did, in jobs that ended */
 } lb_circuit_t;
 
 typedef struct lb_job_s {
@@ -95,6 +111,8 @@ typedef struct lb_job_s {
     int64_t               t_start, t_done;
     int                   nb;
     parsec_qpu_result_t **counts;
+    uint64_t             *ids;          /* [nb] the circuit of each entry */
+    int                  *first;        /* [nb] the first job to run it here */
 } lb_job_t;
 
 typedef struct lb_conn_s {
@@ -114,18 +132,22 @@ static lb_circuit_t *circuits = NULL;
 static uint64_t      sessions[LB_MAX_SESSIONS];
 static int           nb_sessions = 0;
 static uint64_t      next_job = 1;
+static uint64_t      ended = 0;           /* jobs that ended well, for the order of "held" */
+static int           first_ended = 0;     /* a first job ended well here: "held" says what one takes */
 static parsec_qpu_sampler_t *sampler;
 static parsec_qpu_text_t     out;
 
 static uint64_t opt_seed = 1;
 static int64_t  opt_duration_ns = 2000000;
 static int      opt_qubits = 24, opt_max_circuits = 64, opt_max_shots = 0, opt_physical = 0, opt_no_job = 0, opt_backlog = 16;
+static int64_t  opt_first_ns = 0;
+static int      opt_old = 0;
 static const char *opt_transcript = NULL, *opt_secret = NULL;
 static long     faults[F_MAX];
 
 static struct {
     long hellos, resumes, prepares, submits, jobs, tag_hits, waits, wakes, results, unknown_results,
-         cancels, abandons, abandon_hits, byes, violations, lines;
+         cancels, abandons, abandon_hits, byes, violations, lines, helds, firsts;
 } counters;
 
 static volatile sig_atomic_t stop = 0;
@@ -189,6 +211,8 @@ static void job_free(lb_job_t *job)
 {
     for( int i = 0; i < job->nb; i++ ) free(job->counts[i]);
     free(job->counts);
+    free(job->ids);
+    free(job->first);
     free(job);
 }
 
@@ -347,6 +371,13 @@ static int do_submit(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *requ
     for( int f = 0; f < F_MAX; f++ ) {
         if( faults[f] == nth ) fault = f;
     }
+    if( F_NOSESSION == fault ) {
+        /* The sessions and their jobs go, the circuits stay. */
+        while( NULL != jobs ) job_remove(jobs);
+        nb_sessions = 0;
+        while( nb_conns > 0 ) conn_close(&conns[0]);
+        return 1;
+    }
     if( (F_FORGET == fault) || (F_TURN == fault) ) {
         if( F_TURN == fault ) opt_physical = 1;
         forget_all();
@@ -398,6 +429,8 @@ static int do_submit(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *requ
     job->session = conn->session;
     job->nb      = nb;
     job->counts  = (parsec_qpu_result_t**)calloc((size_t)nb, sizeof(parsec_qpu_result_t*));
+    job->ids     = (uint64_t*)calloc((size_t)nb, sizeof(uint64_t));
+    job->first   = (int*)calloc((size_t)nb, sizeof(int));
     job->t_start = parsec_qpu_now_ns();
     job->t_done  = job->t_start + opt_duration_ns;
     job->end_as  = (F_FAIL == fault) ? LB_FAILED : (F_CANCELLED == fault) ? LB_CANCELLED : LB_DONE;
@@ -414,6 +447,13 @@ static int do_submit(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *requ
         (void)parsec_qpu_json_next(&entries, &entry);
         (void)member_u64(&entry, "circuit", &id);
         known = circuit_find(id);
+        /* The first job to run its circuit here, and it takes the longer for it. */
+        job->ids[i]   = id;
+        job->first[i] = !known->ran;
+        for( int j = 0; j < i; j++ ) {
+            if( job->ids[j] == id ) job->first[i] = 0;
+        }
+        if( job->first[i] ) job->t_done += opt_first_ns;
         if( !member_u64(&entry, "key", &key) || !member_int(&entry, "shots", &shots) || !member_int(&entry, "attempt", &attempt) ||
             (PARSEC_SUCCESS != parsec_qpu_json_member(&entry, "params", &params)) || (shots < 1) || (attempt < 1) ||
             ((opt_max_shots > 0) && (shots > opt_max_shots)) ) {
@@ -484,8 +524,11 @@ static void do_results(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *re
     parsec_qpu_text_add(&out, ",\"entries\":[");
     for( int i = 0; i < job->nb; i++ ) {
         const parsec_qpu_result_t *counts = job->counts[i];
-        parsec_qpu_text_add(&out, "%s{\"since_start_ns\":%lld,\"since_end_ns\":%lld,\"counts\":[", (i > 0) ? "," : "",
+        parsec_qpu_text_add(&out, "%s{\"since_start_ns\":%lld,\"since_end_ns\":%lld,", (i > 0) ? "," : "",
                             (long long)(now - job->t_start), (long long)(now - job->t_done));
+        if( !opt_old ) parsec_qpu_text_add(&out, "\"first\":%s,", job->first[i] ? "true" : "false");
+        if( job->first[i] ) counters.firsts++;
+        parsec_qpu_text_add(&out, "\"counts\":[");
         for( uint32_t e = 0, written = 0; e < counts->nb_entries; e++ ) {
             uint64_t bits;
             uint32_t count;
@@ -499,6 +542,47 @@ static void do_results(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *re
     parsec_qpu_text_add(&out, "]");
     reply_send(conn);
     job_remove(job);
+}
+
+static int held_order(const void *a, const void *b)
+{
+    const lb_circuit_t *x = *(lb_circuit_t * const *)a, *y = *(lb_circuit_t * const *)b;
+
+    return (x->used > y->used) ? -1 : ((x->used < y->used) ? 1 : 0);
+}
+
+/* The circuits that ran here, the most recently used first. */
+static void do_held(lb_conn_t *conn, int64_t seq, const parsec_qpu_json_t *request)
+{
+    lb_circuit_t **ran = NULL;
+    int64_t max = -1;
+    long n = 0, cap = 0;
+
+    counters.helds++;
+    if( !member_int(request, "max", &max) || (max < 0) ) {
+        violation("held without max");
+        reply_error(conn, seq, "bad_request", "held takes max");
+        return;
+    }
+    for( lb_circuit_t *c = circuits; NULL != c; c = c->next ) {
+        if( !c->ran ) continue;
+        if( n == cap ) {
+            cap = (0 == cap) ? 64 : 2 * cap;
+            ran = (lb_circuit_t**)realloc(ran, (size_t)cap * sizeof(lb_circuit_t*));
+        }
+        ran[n++] = c;
+    }
+    if( n > 1 ) qsort(ran, (size_t)n, sizeof(lb_circuit_t*), held_order);
+    reply_begin(seq, 1);
+    parsec_qpu_text_add(&out, ",\"circuits\":[");
+    for( long i = 0; (i < n) && (i < max); i++ ) {
+        parsec_qpu_text_add(&out, "%s\"0x%llx\"", (i > 0) ? "," : "", (unsigned long long)ran[i]->id);
+    }
+    /* What a first job takes here beyond a job, once one ended: what it was told to add. */
+    parsec_qpu_text_add(&out, "]");
+    if( first_ended ) parsec_qpu_text_add(&out, ",\"first_ns\":%lld", (long long)opt_first_ns);
+    reply_send(conn);
+    free(ran);
 }
 
 /* One line from a client. Returns 1 when the connection is gone. */
@@ -574,10 +658,12 @@ static int handle(lb_conn_t *conn, const char *line, size_t length)
         reply_begin(seq, 1);
         parsec_qpu_text_add(&out, ",\"hellos\":%ld,\"resumes\":%ld,\"prepares\":%ld,\"submits\":%ld,\"jobs\":%ld,\"tag_hits\":%ld,"
                             "\"waits\":%ld,\"wakes\":%ld,\"results\":%ld,\"unknown_results\":%ld,\"cancels\":%ld,\"abandons\":%ld,"
-                            "\"abandon_hits\":%ld,\"byes\":%ld,\"violations\":%ld,\"live_jobs\":%ld,\"circuits\":%ld,\"sessions\":%d",
+                            "\"abandon_hits\":%ld,\"byes\":%ld,\"violations\":%ld,\"live_jobs\":%ld,\"circuits\":%ld,\"sessions\":%d,"
+                            "\"helds\":%ld,\"firsts\":%ld",
                             counters.hellos, counters.resumes, counters.prepares, counters.submits, counters.jobs, counters.tag_hits,
                             counters.waits, counters.wakes, counters.results, counters.unknown_results, counters.cancels,
-                            counters.abandons, counters.abandon_hits, counters.byes, counters.violations, live, nb_circuits, nb_sessions);
+                            counters.abandons, counters.abandon_hits, counters.byes, counters.violations, live, nb_circuits, nb_sessions,
+                            counters.helds, counters.firsts);
         reply_send(conn);
         return 0;
     }
@@ -587,6 +673,12 @@ static int handle(lb_conn_t *conn, const char *line, size_t length)
         return 0;
     }
     if( parsec_qpu_json_is(&op, "prepare") ) { do_prepare(conn, seq, &request); return 0; }
+    if( parsec_qpu_json_is(&op, "held") && !opt_old ) { do_held(conn, seq, &request); return 0; }
+    if( parsec_qpu_json_is(&op, "held") ) {
+        /* What an adapter of before this request answers; the client is not wrong to ask. */
+        reply_error(conn, seq, "bad_request", "no such request");
+        return 0;
+    }
     if( parsec_qpu_json_is(&op, "submit") )  return do_submit(conn, seq, &request);
     if( parsec_qpu_json_is(&op, "results") ) { do_results(conn, seq, &request); return 0; }
     if( parsec_qpu_json_is(&op, "wait") ) {
@@ -675,11 +767,13 @@ int main(int argc, char *argv[])
     struct sigaction sa;
     int listener, opt;
 
-    while( -1 != (opt = getopt(argc, argv, "s:S:d:q:c:m:PNb:T:E:F:")) ) {
+    while( -1 != (opt = getopt(argc, argv, "s:S:d:f:q:c:m:OPNb:T:E:F:")) ) {
         switch( opt ) {
         case 's': path = optarg; break;
         case 'S': opt_seed = strtoull(optarg, NULL, 10); break;
         case 'd': opt_duration_ns = atoll(optarg) * 1000LL; break;
+        case 'f': opt_first_ns = atoll(optarg) * 1000LL; break;
+        case 'O': opt_old = 1; break;
         case 'q': opt_qubits = atoi(optarg); break;
         case 'c': opt_max_circuits = atoi(optarg); break;
         case 'm': opt_max_shots = atoi(optarg); break;
@@ -690,7 +784,7 @@ int main(int argc, char *argv[])
         case 'E': opt_secret = optarg; break;
         case 'F': parse_faults(optarg); break;
         default:
-            fprintf(stderr, "usage: %s -s <socket> [-S seed] [-d us] [-q qubits] [-c circuits] [-m shots] [-P] [-T file] [-E text] [-F faults]\n", argv[0]);
+            fprintf(stderr, "usage: %s -s <socket> [-S seed] [-d us] [-f us] [-q qubits] [-c circuits] [-m shots] [-O] [-P] [-T file] [-E text] [-F faults]\n", argv[0]);
             return 2;
         }
     }
@@ -724,7 +818,18 @@ int main(int argc, char *argv[])
         /* Jobs end, and those who wait for them hear it. */
         for( lb_job_t *job = jobs; NULL != job; job = job->next ) {
             if( LB_RUNNING != job->state ) continue;
-            if( job->t_done <= now ) job->state = job->end_as;
+            if( job->t_done <= now ) {
+                job->state = job->end_as;
+                if( LB_DONE == job->state ) {
+                    /* Its circuits ran here: they are held, if they are still here. */
+                    ended++;
+                    for( int i = 0; i < job->nb; i++ ) {
+                        lb_circuit_t *c = circuit_find(job->ids[i]);
+                        if( NULL != c ) { c->ran = 1; c->used = ended; }
+                        if( job->first[i] ) first_ended = 1;
+                    }
+                }
+            }
             else if( job->t_done < next ) next = job->t_done;
         }
         for( int i = 0; i < nb_conns; i++ ) {

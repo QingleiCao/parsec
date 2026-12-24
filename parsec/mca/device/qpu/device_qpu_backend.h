@@ -144,6 +144,20 @@ typedef struct parsec_qpu_backend_ops_s {
     int (*abandon)(parsec_qpu_backend_t *backend, uint64_t tag);
 
     int (*close)(parsec_qpu_backend_t *backend);
+
+    /** The circuits the backend holds ready to run, compiled where it
+     *  compiles: the digests (parsec_qpu_circuit_digest()) of up to max of
+     *  them, the most recently used first, written to ids. Returns how many,
+     *  or a negative PaRSEC error, and then nothing is known. With them,
+     *  *first_ns: what the first job of a circuit takes there beyond a job,
+     *  as the backend has seen it, in nanoseconds; -1 when it does not say.
+     *  Sets *epoch at every call: a number that changes when what the
+     *  backend held is gone (an adapter that answers now was started again).
+     *  With ids NULL or max 0 it does nothing else, and asks nothing of
+     *  anybody: the progress thread looks at the number after each wait().
+     *  For device_qpu_bind = finish. A backend that keeps nothing of the kind
+     *  leaves this NULL. */
+    int (*held)(parsec_qpu_backend_t *backend, uint64_t *ids, int max, uint64_t *epoch, int64_t *first_ns);
 } parsec_qpu_backend_ops_t;
 
 /** Every backend starts with this. */

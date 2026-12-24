@@ -253,6 +253,28 @@ static void qpu_module_print_statistics(const parsec_device_qpu_module_t *qpu)
     } else {
         printf("no job was timed\n");
     }
+    if( stats.bind_home + stats.bind_new + stats.bind_moved + stats.bind_left + stats.first_circuits > 0 ) {
+        /* device_qpu_bind = finish */
+        printf("    of the tasks that named no QPU it took %"PRIu64" whose circuit it had, %"PRIu64" whose circuit no QPU had "
+               "and %"PRIu64" whose circuit other QPUs had (%"PRIu64" of these for the time it had stood idle); %"PRIu64
+               " of all of them before they had waited what they cost more here, for that time or to measure again; "
+               "its idle time was held back %"PRIu64" time(s), a QPU with the circuit being about to be free, and paid "
+               "all the same %"PRIu64" time(s), once it was six first jobs; %"PRIu64
+               " circuit(s) were new to it; it left the tasks that "
+               "waited to other QPUs %"PRIu64" time(s); a job is taken for %.3f ms here, and a first job for %.3f ms more\n",
+               stats.bind_home, stats.bind_new, stats.bind_moved, stats.bind_moved_idle, stats.bind_waited,
+               stats.bind_idle_held, stats.bind_idle_escaped, stats.first_circuits, stats.bind_left,
+               (double)stats.est_job_ns * 1e-6, (double)((stats.est_first_ns > 0) ? stats.est_first_ns : 0) * 1e-6);
+        if( stats.held_circuits + stats.held_lost + stats.first_said > 0 ) {
+            printf("    its backend said it held %"PRIu64" circuit(s), lost what it held %"PRIu64" time(s), and said %"PRIu64
+                   " entries of its jobs were first jobs of their circuit\n", stats.held_circuits, stats.held_lost, stats.first_said);
+        }
+    }
+    if( stats.width_changes + stats.width_taken > 0 ) {
+        printf("    %"PRIu64" of its tasks had a circuit of another width than the task before them here; "
+               "it took %"PRIu64" before the task the default gave it, for the width of its last task\n",
+               stats.width_changes, stats.width_taken);
+    }
     if( 0 == qpu->service ) {
         /* What is counted for the rank, once. */
         printf("QPUs of rank %d: %"PRIu64" task(s) in all, %"PRIu64" without a job, %"PRIu64" ended without a result; "

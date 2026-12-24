@@ -60,6 +60,16 @@
  *                  with both kinds of circuit, and its final states have to
  *                  be the same, bit for bit; and the updates of the run have
  *                  to have run the reference's circuits
+ *   -A N           with an instance named (-i or -g): run it N times, the QPU
+ *                  service stopped in between, as an application started
+ *                  again against backends that stay up
+ *   -Y MAX         with device_qpu_bind = finish: the backends said of at most
+ *                  MAX entries of jobs that they were the first of their
+ *                  circuit, since the QPU service last started
+ *                  (PARSEC_QPU_RESULT_FIRST)
+ *   -Z MIN         and at least MIN
+ *   -W MIN         the QPUs took at least MIN circuits from what their
+ *                  backends said they held
  *   -v             one line per round
  *
  * The seed of the samples is the mock's (--mca device_qpu_mock_seed); -S is
@@ -289,6 +299,9 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
     }
 
     parsec_qpu_service_stats(&before);
+    /* A service that is not running starts again from nothing: what it
+     * counted last (a run before this one, -A) is not where this run starts. */
+    if( !before.running ) memset(&before, 0, sizeof(before));
     parsec_qpu_mock_stats(&mock_before);
     parsec_qpu_adapter_stats(&adapter_before);
     if( FAIL_KEYS == fail_mode ) parsec_qpu_mock_set_fault_fn(fault_by_key, NULL);
@@ -419,14 +432,15 @@ static int run_one(parsec_context_t *parsec, int rank, int world, const qaoa_ins
         qaoa_taskpool_log(&jobs, &updates);
         snprintf(path, sizeof(path), "%s.%d.jobs", log_prefix, rank);
         if( (NULL != jobs) && (NULL != (file = fopen(path, "w"))) ) {
-            fprintf(file, "# r b t e t_hook t_submit t_start t_end t_retrieve t_eval batch attempts status (ns, the run began at %lld)\n",
-                    (long long)t0);
+            fprintf(file, "# r b t e t_hook t_submit t_start t_end t_retrieve t_eval batch attempts status qpu circuit "
+                    "(ns, the run began at %lld)\n", (long long)t0);
             for( int r = 0; r < R; r++ ) for( int b = 0; b < K; b++ ) for( int t = 0; t < T; t++ ) for( int e = 0; e < 2; e++ ) {
                 const qaoa_job_record_t *j = &jobs[(((size_t)r * K + b) * T + t) * 2 + e];
                 if( !j->done ) continue;
-                fprintf(file, "%d %d %d %d %lld %lld %lld %lld %lld %lld %u %u %u\n", r, b, t, e,
+                fprintf(file, "%d %d %d %d %lld %lld %lld %lld %lld %lld %u %u %u %u %016llx\n", r, b, t, e,
                         (long long)j->t_hook, (long long)j->t_submit, (long long)j->t_start, (long long)j->t_end,
-                        (long long)j->t_retrieve, (long long)j->t_eval, j->batch, j->attempts, j->status);
+                        (long long)j->t_retrieve, (long long)j->t_eval, j->batch, j->attempts, j->status, j->qpu,
+                        (unsigned long long)j->circuit);
             }
             fclose(file);
         } else {
@@ -647,7 +661,7 @@ int main(int argc, char *argv[])
     int rank = 0, world = 1, rc, pargc = 0, test_argc = argc, chosen = 0;
     int64_t in, out;
     char **pargv = NULL;
-    long errors = 0;
+    long errors = 0, max_said = -1, min_said = -1, min_held = -1, again = 1;
 
     for( int i = 1; i < argc; i++ ) {
         if( 0 == strcmp(argv[i], "--") ) {
@@ -676,6 +690,10 @@ int main(int argc, char *argv[])
         else if( 0 == strcmp(argv[i], "-S") ) { cfg.seed = strtoull(argv[++i], NULL, 0); chosen = 1; }
         else if( 0 == strcmp(argv[i], "-c") ) compare = atoi(argv[++i]);
         else if( 0 == strcmp(argv[i], "-L") ) log_prefix = argv[++i];
+        else if( 0 == strcmp(argv[i], "-A") ) again = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-Y") ) max_said = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-Z") ) min_said = atol(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-W") ) min_held = atol(argv[++i]);
         else if( 0 == strcmp(argv[i], "-F") ) {
             const char *mode = argv[++i];
             if(      0 == strcmp(mode, "none") )  fail_mode = FAIL_NONE;
@@ -699,7 +717,17 @@ int main(int argc, char *argv[])
             fprintf(stderr, "testing_qaoa: no instance named %s\n", name);
             parsec_tests_abort(parsec, 1);
         }
-        errors += run_one(parsec, rank, world, &inst, &cfg, "as asked");
+        for( long a = 0; a < again; a++ ) {
+            errors += run_one(parsec, rank, world, &inst, &cfg, "as asked");
+            if( a + 1 < again ) {
+                /* Stopped and started again with the next run: what the backends hold stays there. */
+                const int abandoned = parsec_qpu_service_fini();
+                if( 0 != abandoned ) {
+                    fprintf(stderr, "testing_qaoa: %d task(s) were still with the QPU service after the run\n", abandoned);
+                    errors++;
+                }
+            }
+        }
         qaoa_instance_free(&inst);
     } else {
         /* Every instance under the four settings of the reference program. */
@@ -752,6 +780,38 @@ int main(int argc, char *argv[])
         if( expect_shared && (0 == all_shared_tasks) ) {
             fprintf(stderr, "testing_qaoa: tasks were to share jobs in this run, and every job carried one\n");
             errors++;
+        }
+    }
+
+    /* What the backends held and said, over the ranks that own a QPU. */
+    if( (max_said >= 0) || (min_said >= 0) || (min_held >= 0) ) {
+        parsec_qpu_stats_t stats;
+        int64_t local[2], total[2];
+
+        parsec_qpu_service_stats(&stats);
+        local[0] = total[0] = (int64_t)stats.first_said;
+        local[1] = total[1] = (int64_t)stats.held_circuits;
+        if( PARSEC_SUCCESS != parsec_tests_allreduce(parsec, local, total, 2, parsec_datatype_int64_t, PARSEC_TESTS_REDUCE_SUM) ) {
+            total[0] = local[0]; total[1] = local[1];
+        }
+        if( 0 == rank ) {
+            printf("the backends said %lld entries were first jobs; the QPUs took %lld circuits from what the backends held\n",
+                   (long long)total[0], (long long)total[1]);
+            if( (max_said >= 0) && (total[0] > max_said) ) {
+                fprintf(stderr, "testing_qaoa: the backends said %lld entries were first jobs, more than %ld\n",
+                        (long long)total[0], max_said);
+                errors++;
+            }
+            if( (min_said >= 0) && (total[0] < min_said) ) {
+                fprintf(stderr, "testing_qaoa: the backends said %lld entries were first jobs, fewer than %ld\n",
+                        (long long)total[0], min_said);
+                errors++;
+            }
+            if( (min_held >= 0) && (total[1] < min_held) ) {
+                fprintf(stderr, "testing_qaoa: the QPUs took %lld circuits from what their backends held, fewer than %ld\n",
+                        (long long)total[1], min_held);
+                errors++;
+            }
         }
     }
 
