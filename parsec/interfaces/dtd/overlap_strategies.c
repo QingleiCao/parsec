@@ -299,6 +299,7 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
             desc_op_type = (FLOW_OF(current_desc, desc_flow_index)->op_type & PARSEC_GET_OP_TYPE);
 
             int get_out = 0, tmp_desc_flow_index, release_parent = 0;
+            int behind_reader = 0;  /* the successor at hand was reached through a reader */
             parsec_dtd_task_t *nextinline = current_desc;
             /* The successors are activated one after the other, and the first ones
              * can run, complete and let go of their references on the data while the
@@ -339,6 +340,7 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                         desc_flow_index =  (DESC_OF(current_desc, desc_flow_index))->flow_index;
                         desc_op_type    = (FLOW_OF(nextinline, desc_flow_index)->op_type & PARSEC_GET_OP_TYPE);
                         get_out = 0;  /* We have a successor, keep going */
+                        behind_reader = 1;
                         if( nextinline == current_desc ) {
                             /* We have same descendant using same data in multiple flows
                              * So we activate the successor once and skip the other times
@@ -405,6 +407,12 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 /* releasing remote tasks that is a descendant of a local task */
                 if(action_mask & PARSEC_ACTION_RELEASE_LOCAL_DEPS) {
                     if( parsec_dtd_task_is_remote(current_desc) && parsec_dtd_task_is_local(current_task) ) {
+                        parsec_dtd_remote_task_release( current_desc );
+                    }
+                    /* and the remote writer that ends the local readers of a remote task: it
+                     * was kept for us to find it there, see
+                     * parsec_dtd_remote_writer_follows_pending_reader() */
+                    else if( behind_reader && parsec_dtd_task_is_remote(current_desc) ) {
                         parsec_dtd_remote_task_release( current_desc );
                     }
                     if(release_parent) {
