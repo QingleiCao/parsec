@@ -451,6 +451,12 @@ static inline double parsec_qpu_unit(uint64_t bits)
     return (double)(bits >> 11) * (1.0 / 9007199254740992.0);
 }
 
+/** A number for a circuit, from its bytes: two tasks have the same circuit
+ *  when they have the same number, up to the odds of two 64-bit hashes being
+ *  equal. `check`, when it is asked for, receives a second value from the same
+ *  bytes that shares nothing with the first. (device_qpu_circuit.c) */
+PARSEC_DECLSPEC uint64_t parsec_qpu_circuit_digest(const parsec_qpu_circuit_t *circuit, uint64_t *check);
+
 END_C_DECLS
 
 #endif  /* PARSEC_DEVICE_QPU_INTERNAL_H_HAS_BEEN_INCLUDED */

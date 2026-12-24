@@ -7,6 +7,7 @@
 #include "parsec/parsec_config.h"
 #include "parsec/constants.h"
 #include "parsec/mca/device/qpu/device_qpu.h"
+#include "parsec/mca/device/qpu/device_qpu_internal.h"
 
 #include <math.h>
 
@@ -96,4 +97,26 @@ uint64_t parsec_qpu_circuit_measured(const parsec_qpu_circuit_t *circuit)
         }
     }
     return measured;
+}
+
+uint64_t parsec_qpu_circuit_digest(const parsec_qpu_circuit_t *circuit, uint64_t *check)
+{
+    const unsigned char *bytes = (const unsigned char*)circuit;
+    const size_t size = parsec_qpu_circuit_size(circuit);
+    uint64_t id = 0xcbf29ce484222325ULL;
+
+    /* FNV-1a over the bytes. */
+    for( size_t i = 0; i < size; i++ ) {
+        id = (id ^ bytes[i]) * 0x100000001b3ULL;
+    }
+    if( NULL != check ) {
+        /* And a chain of splitmix64 over the same bytes with their position. */
+        uint64_t second = 0x6a09e667f3bcc908ULL;
+
+        for( size_t i = 0; i < size; i++ ) {
+            second = parsec_qpu_mix64(second ^ (((uint64_t)bytes[i]) << 8) ^ (uint64_t)i);
+        }
+        *check = second;
+    }
+    return parsec_qpu_mix64(id ^ (uint64_t)size);
 }
