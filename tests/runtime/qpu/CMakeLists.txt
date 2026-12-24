@@ -74,6 +74,11 @@ if(PARSEC_HAVE_QPU)
     target_compile_definitions(qpu_termination_dynamic PRIVATE QPU_TERMINATION_DYNAMIC)
   endif(MPI_C_FOUND)
 
+  # A result that is written into a second tile while a successor overwrites
+  # the first one.
+  qpu_addtest_executable(qpu_writeback)
+  target_ptg_sources(qpu_writeback PRIVATE "qpu_writeback.jdf")
+
   qpu_addtest_executable(dtd_qpu_chain SOURCES dtd_qpu_chain.c)
   qpu_addtest_executable(dtd_qpu_mixed SOURCES dtd_qpu_mixed.c)
 

@@ -183,6 +183,21 @@ if(PARSEC_HAVE_QPU)
                 ${_qpu} --mca device_qpu_mock_delay const:100000)
   endif( MPI_C_FOUND )
 
+  # A result written into a second tile. With MPI calls from one thread
+  # (":queued") the completion of the quantum task waits for that copy; so it
+  # does with several QPUs, and with the QPU on the last of several ranks.
+  qpu_addtest(runtime/qpu/writeback ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_writeback -L 5 ${_qpu})
+  if( MPI_C_FOUND )
+    qpu_addtest(runtime/qpu/writeback:queued ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_writeback -L 5
+                ${_qpu} --mca runtime_comm_thread_multiple 0)
+    qpu_addtest(runtime/qpu/writeback:queued:multi ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_writeback -L 5
+                ${_qpu} --mca runtime_comm_thread_multiple 0 --mca device_qpu_devices "mock|mock|mock")
+    foreach(_np 2 4)
+      qpu_addtest(runtime/qpu/writeback:queued:mp:${_np} ${MPI_TEST_CMD_LIST} ${_np} runtime/qpu/qpu_writeback -L 5 -q 99
+                  ${_qpu} --mca runtime_comm_thread_multiple 0 --mca device_qpu_owner_rank -1)
+    endforeach()
+  endif( MPI_C_FOUND )
+
   # Races between submission, completion and sleep: many tasks, no delay or
   # next to none, with all workers, with one, and with two virtual processes.
   qpu_addtest(runtime/qpu/stress ${SHM_TEST_CMD_LIST} runtime/qpu/qpu_chain -n 400 -l 5
