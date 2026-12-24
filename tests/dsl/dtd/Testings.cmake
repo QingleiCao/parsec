@@ -203,6 +203,7 @@ if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_flush_late_users)
   parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:3 ${MPI_TEST_CMD_LIST} 3 dsl/dtd/dtd_test_flush_late_users)
   parsec_addtest_cmd(dsl/dtd/flush_late_users:mp:4 ${MPI_TEST_CMD_LIST} 4 dsl/dtd/dtd_test_flush_late_users)
+  parsec_addtest_cmd(dsl/dtd/remote_writer_behind_reader:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_remote_writer_behind_reader)
   parsec_addtest_cmd(dsl/dtd/tile_version:mp:2 ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_tile_version)
   # Force the returned tile through a temporary copy and a write-back to its owner.
   parsec_addtest_cmd(dsl/dtd/tile_version:mp:2:inline ${MPI_TEST_CMD_LIST} 2 dsl/dtd/dtd_test_tile_version --mca dtd_recv_inplace 0 --mca runtime_comm_thread_multiple 1)
