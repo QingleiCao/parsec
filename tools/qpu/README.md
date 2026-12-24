@@ -8,13 +8,16 @@ completed, and its successors released, when the job has ended. Its inputs
 are ordinary flows, so quantum tasks sit in the same task graph as classical
 ones, across ranks.
 
-There are two backends. The **mock** runs in the process, samples the circuits
-exactly, and models a provider's slots, queue and job times. The **adapter**
-backend is the client of a separate program that runs the jobs; the two
-adapters that exist, `parsec_qpu_adapter_qiskit.py` and
-`parsec_qpu_adapter_cudaq.py` in this directory, run them on simulators,
-Qiskit Aer and CUDA-Q's. No test and no default setting can reach a quantum
-device, and nothing in this tree has code that could.
+There are two backends, and a third in a build that asks for it. The **mock**
+runs in the process, samples the circuits exactly, and models a provider's
+slots, queue and job times. The **adapter** backend is the client of a
+separate program that runs the jobs; the two adapters that exist,
+`parsec_qpu_adapter_qiskit.py` and `parsec_qpu_adapter_cudaq.py` in this
+directory, run them on simulators, Qiskit Aer and CUDA-Q's. The **qrmi**
+backend, built only with `-DPARSEC_QPU_WITH_QRMI=ON`, sends jobs to IBM's
+Sampler through QRMI; it is the one backend in this tree that could reach a
+quantum device, and it opens only with `device_qpu_allow_hardware`. No test
+and no default setting can reach a quantum device.
 
 The API is documented in
 [`parsec/mca/device/qpu/device_qpu.h`](../../parsec/mca/device/qpu/device_qpu.h).
@@ -28,7 +31,8 @@ cmake -DPARSEC_DEVICE_WITH_QPU=ON ...
 Off by default. It needs no provider SDK and no Python: the adapter backend is
 plain C over a socket, and the adapter program is neither built nor installed
 with PaRSEC. With the component off, a task class that has a QPU body and a
-CPU body still builds; its QPU body is left out.
+CPU body still builds; its QPU body is left out. The qrmi backend is a second
+option, off by default, with its own dependencies: see "The qrmi backend".
 
 ## Writing a quantum task
 
@@ -272,7 +276,9 @@ A run has one QPU by default. `device_qpu_devices` lists several:
   one can run it. A QPU whose backend takes no job for `unavailable_timeout`
   is given up on: its tasks go to the others, a task that named it completes
   as unavailable, and it is tried again with one job after a while, then
-  after twice as long. A QPU whose backend cannot be opened is left out, with
+  after twice as long. A job its backend has not taken by then is asked once
+  more before it is given up, since its answer may have come since it was
+  last asked. A QPU whose backend cannot be opened is left out, with
   a warning, and the others are used.
 - **Nothing can reach a quantum device** through a list either: one entry
   whose backend drives hardware, without `device_qpu_allow_hardware`, and no
@@ -456,6 +462,149 @@ came later than the rest, in the same version: an adapter that refuses
 `held` is taken to hold nothing, and results without `first` say nothing of
 first jobs.
 
+## The qrmi backend: IBM's Sampler through QRMI
+
+With `-DPARSEC_QPU_WITH_QRMI=ON`, a QPU can send its jobs to IBM's Sampler
+itself, in C, through QRMI (the Quantum Resource Management Interface), and
+compile its circuits with Qiskit's C library. **No provider has taken a job
+from it yet**: what it writes for the service is checked against Qiskit's own
+writer and Aer, and what it reads back against results Aer's Sampler gave,
+written as IBM's service writes them, and against a fake service in the
+tests; see the end of this section for what that leaves unknown.
+
+```bash
+cmake -DPARSEC_DEVICE_WITH_QPU=ON -DPARSEC_QPU_WITH_QRMI=ON \
+      -DQISKIT_C_ROOT=<qiskit sources>/dist/c -DQRMI_ROOT=<QRMI install prefix> \
+      -DQISKIT_C_PYTHON_LIBRARY=<the libpython Qiskit's C library was built against> ...
+```
+
+- **What it needs.** Qiskit's C library 2.6 (built from Qiskit's sources with
+  `make c`), QRMI's C library and header (checked with QRMI 0.28.1), and zlib.
+  Qiskit's library needs the libpython it was built against, to link and to
+  run, and starts no interpreter. The configure stops when one of them is
+  missing, or when that libpython does not go with the library. With the
+  option off nothing of it is searched for, and the build is as before.
+- **It drives a device**, so it opens only with `device_qpu_allow_hardware 1`:
+  without it the QPU is not used, and a warning says why. No test may name it
+  (`runtime/qpu/no_hardware_in_tests`); the tests run the same code as
+  `qrmi_test`, on a fake service inside the test program. Every test sets
+  `device_qpu_allow_hardware` to 0 in its own environment, so that a shell
+  or a file of MCA parameters that allows hardware does not reach the tests
+  (`runtime/qpu/hardware_guard:environment`).
+- **Credentials.** The backend reads none. QRMI reads its settings from the
+  environment of the process: for a resource `R` of IBM's Quantum Compute
+  Service, `R_QRMI_IBM_QCS_ENDPOINT`, `R_QRMI_IBM_QCS_IAM_ENDPOINT`,
+  `R_QRMI_IBM_QCS_IAM_APIKEY` and `R_QRMI_IBM_QCS_SERVICE_CRN` (read in QRMI's
+  sources, 0.28.1). Keep them out of scripts and logs. The backend never
+  logs QRMI's error messages, since nothing says what they may hold; the
+  kind of an error is. QRMI writes log records of its own to standard error
+  (`RUST_LOG`, `warn` by default): keep it at `warn` or above, and use a
+  release build of QRMI, since a debug build logs its connections at
+  `trace`.
+
+A QPU of the qrmi backend is one QRMI resource, named in `device_qpu_devices`
+with the keys below, besides those every QPU takes (`max_outstanding`,
+`max_batch`, `job_timeout`, ...):
+
+```bash
+--mca device_qpu_allow_hardware 1 --mca device_qpu_devices "qrmi resource=<name> max_circuits=8"
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `resource` | | The QRMI resource the jobs go to; required |
+| `type` | `ibm-quantum-compute-service` | QRMI's type of that resource |
+| `target` | | A file with the device's `{"configuration": ..., "properties": ...}` in JSON, read instead of asking QRMI for it (its path without spaces: the list is split at them) |
+| `optimization` | 2 | Level of Qiskit's transpiler, 0 to 3 |
+| `seed` | 12345 | Seed of the transpiler |
+| `max_circuits` | 1 | Circuits a Sampler job carries; with `max_batch`, the tasks a job may carry |
+| `max_shots` | the target's | Most shots a task may ask for |
+| `poll` | 500 | Milliseconds before the first question about a job's state; each next one comes twice as late |
+| `poll_max` | 5000 | The longest wait between two questions |
+| `call_timeout` | `device_qpu_qrmi_call_timeout` | Milliseconds the runtime waits for one call to QRMI before it takes it for unanswered (see "A call that does not return") |
+
+- **How a circuit is sent.** It is lowered to a Qiskit circuit, every gate
+  first, then a barrier on every qubit, then the measures (otherwise the
+  transpiler moves measures into the middle of the circuit); transpiled once,
+  on the QPU's progress thread, against the target, with its parameters left
+  symbolic; written as OpenQASM 3 on physical qubits, with an `input
+  float[64]` for each parameter the transpiler left; and kept by its digest
+  for the life of the QPU. A job's tasks that share a circuit with parameters
+  are one pub, with a set of values each; the result of a job that compiled
+  a circuit says it was the first (`FIRST`).
+- **The target** is read once, when the QPU opens: a later calibration is not
+  followed. Qubits and gates the properties mark as not operational are left
+  out; fractional gates are not used.
+- **A start QRMI cannot confirm.** QRMI gives IBM's tasks no tag, and nothing
+  finds a task again by one, so a start that fails is final for its job, and
+  its tasks are retried as new jobs. When QRMI cannot say whether the task was
+  created, one may run, and be paid for, that nobody reads: a warning says so
+  once, and `device_qpu_verbose 3` each time. A start that has not returned by
+  its deadline is kept under the job's tag (see below). A start whose credentials are
+  refused created nothing: the QPU is taken as out of reach, the same job is
+  asked again later, and the QPU is given up after
+  `device_qpu_unavailable_timeout`, as for any provider out of reach.
+- **Waiting.** QRMI tells nothing by itself: the backend asks. A job whose
+  state or result cannot be read for `unavailable_timeout` fails, and is
+  stopped at the provider; a question refused for another reason than the
+  task being unknown (credentials that expired, say) counts as no answer.
+  Only a task QRMI says it does not know fails at once. A job the provider
+  cancels is not retried: its tasks complete as cancelled.
+- **A call that does not return.** QRMI's HTTP client for
+  `ibm-quantum-compute-service` sets no time limit on a call, and none can be
+  set (read in QRMI's sources, 0.28.1, and reqwest's, 0.12.28: TCP keepalive
+  ends a connection whose peer disappeared, in about a minute, and not one
+  whose peer stays and does not answer). So no thread of the runtime makes a
+  call on a QRMI handle (the one that opens the backend creates the handle):
+  each QPU has a thread of its own that makes every call, one at a time, as
+  QRMI requires of a handle, and the runtime waits for an answer for
+  `call_timeout` (20 s by default). Then:
+  - a question about a job's state or result is taken for no answer, and the
+    time without one counts from the question: the job fails after
+    `unavailable_timeout` of silence, as when QRMI answers with errors;
+  - a start is kept under the job's tag, and the backend answers that the
+    job is pending. The runtime asks again with the tag every `retry_backoff`
+    (100 ms), without doubling, and the backend answers from what it kept,
+    without a call: still pending; the job runs, once the start has returned
+    with a task; the provider is out of reach, once it has returned with the
+    credentials refused; the start failed, once it has returned refused or
+    unknown. A pending job is no sign of a provider out of reach: the job
+    that tells whether a QPU that was down is back waits for its start, and
+    the QPU is up again when the start returns with a task. A job is given
+    up when it has waited `unavailable_timeout` (it is asked once more
+    first, as any job is, above); then the task is stopped when the start
+    returns, but it may have run, and been paid for, and the job's tasks
+    run elsewhere. So a start may take longer than `call_timeout`, but not
+    longer than `unavailable_timeout`. A QPU whose starts do not come back
+    is taken for down by the runtime's own rules;
+  - stops are not waited for: they are sent when the thread is free;
+  - the target, at open: the QPU does not open.
+
+  While that thread is in a call past its deadline, the calls asked of it are
+  not made, and fail at once. The end of the context waits at most two
+  deadlines for the progress threads and one per QPU to close its backend
+  (60 s with one QPU and the default). A call still unanswered then is left
+  to the QPU's thread, with a warning: it stops a task its start created
+  late, sends the stops it owes, frees the handle, and ends; if the process
+  ends first, they are never sent. A provider whose questions take longer
+  than `call_timeout`, but answer, has its jobs failed and retried as a
+  silent one would: raise it for such a provider, and keep it under half of
+  `unavailable_timeout` (a warning says when it is not).
+- **Threads.** Qiskit's transpiler and QRMI's runtime each start a pool of
+  threads as wide as the node unless told otherwise: `device_qpu_qrmi_threads`
+  (2) sets `RAYON_NUM_THREADS` and `TOKIO_WORKER_THREADS` in `parsec_init`,
+  before the runtime starts its threads, when the list of QPUs names a qrmi
+  backend, unless the environment sets them already. Each library reads its
+  variable once per process, so setting them in the environment before the
+  program starts is what works whatever else the program runs.
+
+**Not known until a provider takes a job**: that the service accepts the
+input (the text on physical qubits, the barrier, the `float[64]` inputs, the
+values by position); the body of a result as the service sends it (the
+decoder reads what qiskit-ibm-runtime's encoder writes, as transcribed from
+its sources); a real target's JSON and its units; the limits on pubs, shots
+and the size of an input; and what a job costs.
+
 ## Parameters
 
 All are MCA parameters (`--mca device_qpu_<name> <value>`, or
@@ -465,7 +614,7 @@ All are MCA parameters (`--mca device_qpu_<name> <value>`, or
 |---|---|---|
 | `enabled` | 0 | QPUs in the next context; with `devices`, it only has to be set |
 | `devices` | | The QPUs, when they are not all alike: see "Several QPUs" |
-| `backend` | `mock` | The backend of the QPUs that `devices` does not describe: `mock` or `adapter` |
+| `backend` | `mock` | The backend of the QPUs that `devices` does not describe: `mock` or `adapter` (or `qrmi`, which needs a list for its `resource`) |
 | `allow_hardware` | 0 | Let a backend that drives a quantum device open |
 | `owner_rank` | 0 | The rank of the QPUs for which `devices` names none (-1: the last) |
 | `max_outstanding` | 8 | Jobs at the backend of one QPU at once; the others wait, by task priority then arrival |
@@ -474,7 +623,7 @@ All are MCA parameters (`--mca device_qpu_<name> <value>`, or
 | `max_retries` | 2 | Jobs a task may have after its first |
 | `job_timeout` | 0 | Milliseconds a job of one task may take (n times that for a job of n tasks); 0: no limit |
 | `unavailable_timeout` | 60000 | Milliseconds a backend may take nothing before its QPU is given up on; the tasks that no other QPU can run complete as unavailable |
-| `retry_backoff` | 100 | Milliseconds before a submission that was not taken is asked again (doubles, up to 30 s) |
+| `retry_backoff` | 100 | Milliseconds before a submission that was not taken is asked again (doubles, up to 30 s); a submission the backend says is pending is asked again at this interval, without doubling |
 | `poll_max` | 1000 | Longest a progress thread sleeps (each QPU has one) |
 | `bind` | `free` | Which waiting task a QPU with a free place takes: `free`, the first it may run; `finish`, a task that costs more on it than on another QPU (a first job of its circuit, slower jobs, jobs its backend holds ahead of it, a submission interval) waits for the other first, for as long as it costs more (see "Several QPUs") |
 | `bind_first_weight` | 1 | With `finish`: how much of what a first job adds counts in the comparison (0: none of it) |
@@ -507,6 +656,13 @@ The adapter backend:
 |---|---|---|
 | `adapter_address` | | Path of the Unix-domain socket the adapter listens on; a QPU of `devices` may name its own with `address=` |
 | `adapter_timeout` | 60000 | Milliseconds the client waits for the answer to one request before it takes the adapter for out of reach and connects again (`timeout=` in `devices`) |
+
+The qrmi backend:
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `qrmi_threads` | 2 | Threads of Qiskit's transpiler and of QRMI's runtime, each set in `parsec_init` when the list names a qrmi backend, unless the environment sets `RAYON_NUM_THREADS` or `TOKIO_WORKER_THREADS` |
+| `qrmi_call_timeout` | 20000 | Milliseconds the runtime waits for one call to QRMI (a start, a question about a job, the target) before it takes it for unanswered; `call_timeout=` in `devices` |
 
 `device_show_statistics 1` prints one line per QPU (tasks, jobs, failures,
 retries, the most jobs outstanding, the jobs that carried several tasks, and
