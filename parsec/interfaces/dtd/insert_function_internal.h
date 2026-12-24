@@ -347,6 +347,8 @@ struct parsec_dtd_task_class_s {
     int8_t                     atomic_write_fence; /**< prologue or epilogue of an ATOMIC_WRITE run */
     int8_t                     ordering_only;      /**< takes its data INOUT to order the other tasks, see
                                                     *   parsec_dtd_is_ordering_only() */
+    parsec_hook_t             *qpu_func_ptr;       /**< body of the QPU chore, which runs on the host as the
+                                                    *   CPU chore does: a class can have one of each */
 };
 
 #define RANK_SENT_TO_OF(TASK, INDEX) (TASK_FLOW_OF((TASK), (INDEX))->rank_sent_to)

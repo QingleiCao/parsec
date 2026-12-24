@@ -1,0 +1,202 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * A quantum task that writes its result into a second tile.
+ *
+ * QEXEC(k) computes in tile R(k), and its result goes to two places: into
+ * T(k), a tile of another collection, which the runtime copies when the task
+ * completes, and to REUSE(k), which overwrites R(k) in place. T(k) must hold
+ * the result all the same, so the copy has to be over before REUSE(k) runs.
+ *
+ * When PaRSEC makes its MPI calls from one thread (runtime_comm_thread_multiple
+ * 0), the copy is made by the communication thread, and the completion of the
+ * task waits for it: the worker that completes a quantum task gives it up a
+ * second time. tests/collections/reshape/writeback_reuse is the same test with
+ * CPU tasks; here the tasks were handed over by the thread of a QPU first.
+ *
+ * Options, before "--":
+ *   -n NT    quantum tasks (default 100)
+ *   -L N     N taskpools one after the other, on the same tiles (default 1)
+ *   -s SHOTS shots per job (default 100)
+ *   -q RANK  rank that runs the quantum tasks and holds the tiles (default 0)
+ *   -v       verbose
+ */
+
+#include "qpu_test_common.h"
+#include "parsec/sys/atomic.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* What REUSE leaves in its tile. */
+#define REUSED  0x5a
+
+static int32_t reuse_bad = 0;
+%}
+
+W        [ type = "parsec_data_collection_t*" ]
+R        [ type = "parsec_data_collection_t*" ]
+T        [ type = "parsec_data_collection_t*" ]
+NT       [ type = int ]
+SHOTS    [ type = int ]
+
+PREP(k)
+
+k = 0 .. NT-1
+
+: W(k)
+
+WRITE C  -> C  QEXEC(k)
+WRITE TH -> TH QEXEC(k)
+
+BODY
+{
+    qpu_test_make_circuit(C, k, 0, 0);
+    qpu_test_make_params(TH, k, 0);
+}
+END
+
+QEXEC(k)
+
+k = 0 .. NT-1
+
+: R(k)
+
+READ C   <- C  PREP(k)
+READ TH  <- TH PREP(k)
+RW   RES <- R(k)
+         -> T(k)
+         -> X REUSE(k)
+
+BODY [type=QPU]
+{
+    /* Whatever a previous taskpool left in the tile must not pass for the
+     * result of this one. */
+    memset(RES, 0xff, QPU_TEST_BLOCK);
+    return PARSEC_QPU_SUBMIT_KEYED(C, TH, RES, SHOTS, qpu_test_key(k, 0));
+}
+END
+
+REUSE(k)
+
+k = 0 .. NT-1
+
+: R(k)
+
+RW   X <- RES QEXEC(k)
+       -> R(k)
+
+BODY
+{
+    if( PARSEC_QPU_RESULT_VERSION != ((const parsec_qpu_result_t*)X)->version ) {
+        (void)parsec_atomic_fetch_inc_int32(&reuse_bad);
+    }
+    memset(X, REUSED, QPU_TEST_BLOCK);
+}
+END
+
+extern "C" %{
+
+/* Is the result of every quantum task in T, and what REUSE wrote in R?
+ * Returns the number of problems. */
+static int check_tiles(parsec_data_collection_t *R, parsec_data_collection_t *T, int nt, int shots)
+{
+    unsigned char circuit[QPU_TEST_BLOCK], params[QPU_TEST_BLOCK];
+    int problems = 0;
+
+    for( int k = 0; k < nt; k++ ) {
+        const unsigned char *reused = (const unsigned char*)qpu_test_tiles_ptr(R, k);
+
+        qpu_test_make_circuit(circuit, k, 0, 0);
+        qpu_test_make_params(params, k, 0);
+        problems += qpu_test_check_result(qpu_test_tiles_ptr(T, k), circuit, params, shots, qpu_test_key(k, 0), "T", k, 0);
+        for( int b = 0; b < QPU_TEST_BLOCK; b++ ) {
+            if( REUSED == reused[b] ) continue;
+            fprintf(stderr, "R(%d) does not hold what REUSE(%d) wrote\n", k, k);
+            problems++;
+            break;
+        }
+        memset(qpu_test_tiles_ptr(T, k), 0, QPU_TEST_BLOCK);
+    }
+    return problems;
+}
+
+int main(int argc, char *argv[])
+{
+    parsec_context_t *parsec;
+    parsec_data_collection_t *W, *R, *T;
+    parsec_datatype_t block;
+    int nt = 100, shots = 100, qrank = 0, loops = 1, verbose = 0;
+    int rank, world, rc, test_argc, pargc, errors = 0;
+    char **pargv;
+
+    qpu_test_split_args(argc, argv, &test_argc, &pargc, &pargv);
+    for( int i = 1; i < test_argc; i++ ) {
+        if( 0 == strcmp(argv[i], "-v") ) { verbose = 1; continue; }
+        if( i + 1 >= test_argc ) break;
+        if( 0 == strcmp(argv[i], "-n") ) nt = atoi(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-L") ) loops = atoi(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-s") ) shots = atoi(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-q") ) qrank = atoi(argv[++i]);
+    }
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED, &pargc, &pargv, &parsec, &rank, &world);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+    if( qrank >= world ) qrank = world - 1;
+
+    W = qpu_test_placement_new(rank, world, -1);
+    R = qpu_test_tiles_new(rank, world, qrank, nt);
+    T = qpu_test_tiles_new(rank, world, qrank, nt);
+    /* A tile that is copied into another needs the type of the collection's tiles. */
+    rc = parsec_type_create_contiguous(QPU_TEST_BLOCK, parsec_datatype_uint8_t, &block);
+    PARSEC_CHECK_ERROR(rc, "parsec_type_create_contiguous");
+    R->default_dtt = T->default_dtt = block;
+
+    for( int loop = 0; loop < loops; loop++ ) {
+        parsec_qpu_writeback_taskpool_t *tp = parsec_qpu_writeback_new(W, R, T, nt, shots);
+
+        qpu_test_block_type_set(&tp->arenas_datatypes[PARSEC_qpu_writeback_DEFAULT_ADT_IDX]);
+        rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+        rc = parsec_context_start(parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+        rc = parsec_context_wait(parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+        if( rank == qrank ) errors += check_tiles(R, T, nt, shots);
+        /* Among the rest: no device holds a load, so a completion that was
+         * given up and taken again was counted once. */
+        errors += qpu_test_check_service(rank == qrank, (long)nt * (loop + 1), 0, verbose && (rank == qrank));
+
+        qpu_test_block_type_unset(&tp->arenas_datatypes[PARSEC_qpu_writeback_DEFAULT_ADT_IDX]);
+        PARSEC_OBJ_DESTRUCT(&tp->arenas_datatypes[PARSEC_qpu_writeback_DEFAULT_ADT_IDX]);
+        parsec_taskpool_free((parsec_taskpool_t*)tp);
+    }
+    if( reuse_bad ) {
+        fprintf(stderr, "%d of the REUSE tasks did not find the result they read\n", reuse_bad);
+        errors++;
+    }
+    errors = (int)qpu_test_sum(parsec, errors);
+
+    qpu_test_tiles_free(R);
+    qpu_test_tiles_free(T);
+    qpu_test_placement_free(W);
+    (void)parsec_type_free(&block);
+
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+
+    if( 0 == rank ) {
+        printf("qpu_writeback: %d quantum task(s), %d taskpool(s), %d rank(s): %s\n",
+               nt, loops, world, errors ? "FAILED" : "passed");
+    }
+    return errors ? 1 : 0;
+}
+
+%}

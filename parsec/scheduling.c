@@ -196,12 +196,13 @@ int __parsec_execute( parsec_execution_stream_t* es,
     if( waiting_for_writeback ) return PARSEC_HOOK_RETURN_AGAIN;
 #endif  /* accelerator support */
 
-    if( PARSEC_DEV_IS_GPU(task->selected_device->type) ) {
+    if( PARSEC_DEV_HAS_LOAD(task->selected_device->type) ) {
         /* counting load on CPU is useless because it would move from 0->1->0 during the span of execute.
          * If we run get_best_device, the caller core is available to run a task, so directly using time_estimate with a 0 base is accurate. */
         parsec_atomic_fetch_add_int64(&task->selected_device->device_load, task->load);
     }
-    else {
+    /* A device that holds no data (a CPU, a QPU) reads its inputs on the host. */
+    if( !PARSEC_DEV_IS_GPU(task->selected_device->type) ) {
         /* For every input flow, check if we received a GPU copy, and revert to the
          * CPU copy since this is a CPU hook. Note: at this point copy versions
          * should be synchronized already from a pushout. */
@@ -748,7 +749,7 @@ int __parsec_complete_execution( parsec_execution_stream_t *es,
     }
 
     if( !resuming && task->selected_device /* not set for startup tasks */
-     && PARSEC_DEV_IS_GPU(task->selected_device->type) /* load not counted on CPU devices, see the task_load add comment */ ) {
+     && PARSEC_DEV_HAS_LOAD(task->selected_device->type) /* load not counted on CPU devices, see the task_load add comment */ ) {
         parsec_atomic_fetch_add_int64(&task->selected_device->device_load, -task->load);
         assert(task->selected_device->device_load >= 0);
     }
