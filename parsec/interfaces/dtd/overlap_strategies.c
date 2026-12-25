@@ -298,8 +298,9 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
             desc_flow_index = (DESC_OF(current_task, current_dep))->flow_index;
             desc_op_type = (FLOW_OF(current_desc, desc_flow_index)->op_type & PARSEC_GET_OP_TYPE);
 
-            int get_out = 0, tmp_desc_flow_index, release_parent = 0;
+            int get_out = 0, tmp_desc_flow_index, release_parent = 0, count_reader = 0;
             parsec_dtd_task_t *nextinline = current_desc;
+            int message_reader = 0;  /* a reader counted for the message, until it counts itself */
             /* The successors are activated one after the other, and the first ones
              * can run, complete and let go of their references on the data while the
              * next ones are still being handed it. This task keeps no reference on
@@ -326,11 +327,38 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                        current_desc->super.data[desc_flow_index].data_in = output;
                         /* We retain local, remote data for each successor */
                         parsec_dtd_retain_data_copy(output);
+                    } else if( !message_reader && parsec_dtd_task_is_local(current_task) &&
+                               !(PARSEC_OUTPUT == desc_op_type || PARSEC_INOUT == desc_op_type) ) {
+                        /* A reader on another rank reads the data through the message
+                         * that carries it there, and the message counts itself among the
+                         * readers of the copy it sends only once it is activated, after
+                         * this walk. Before that the walk may tell the tile that this
+                         * reader is its last user, and from then on a writer inserted on
+                         * the tile is released by its own insertion and checks the readers
+                         * at once. Count one for the message until it counts itself, on
+                         * the tile: a writer checks the tile first, whichever copy it is
+                         * handed, and a late one is handed the latest copy of the data,
+                         * not necessarily this one (the host copy, when this one is on a
+                         * device that pushed the same version out).
+                         */
+                        parsec_dtd_tile_reader_retain(tile);
+                        message_reader = 1;
                     }
                 }
 
                 get_out = 1;  /* by default escape */
                 if( !(PARSEC_OUTPUT == desc_op_type || PARSEC_INOUT == desc_op_type) ) {
+                    /* Count this reader before looking for what follows it. If
+                     * nothing does, the tile is told below that it has no live
+                     * user left, and from then on a writer inserted on the tile
+                     * is released by its own insertion: this count is the only
+                     * thing that makes it wait for the reader.
+                     */
+                    count_reader = (action_mask & PARSEC_ACTION_RELEASE_LOCAL_DEPS) &&
+                                   parsec_dtd_task_is_local(current_desc);
+                    if( count_reader ) {
+                        parsec_dtd_tile_reader_retain(tile);
+                    }
 
                   look_for_next:
                     nextinline = (DESC_OF(current_desc, desc_flow_index))->task;
@@ -343,6 +371,10 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                             /* We have same descendant using same data in multiple flows
                              * So we activate the successor once and skip the other times
                              */
+                            if( count_reader ) {
+                                /* It is counted as a reader for the last of these flows only */
+                                parsec_dtd_tile_reader_release(tile);
+                            }
                             if( releasing && parsec_dtd_task_is_remote(current_desc) ) {
                                 /* releasing remote read task that is in the chain */
                                 parsec_dtd_remote_task_release( current_desc );
@@ -360,12 +392,6 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                                 goto look_for_next;
                             }
 
-                        }
-                    }
-
-                    if(action_mask & PARSEC_ACTION_RELEASE_LOCAL_DEPS) {
-                        if(parsec_dtd_task_is_local(current_desc)){
-                           parsec_dtd_tile_reader_retain(tile);
                         }
                     }
                 } else {
@@ -428,6 +454,11 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
                 arg->remote_deps = NULL;
             }
 #endif
+            if( message_reader ) {
+                /* The message now counts itself, or no message was needed: the
+                 * rank of the reader already has the data from an earlier one. */
+                parsec_dtd_tile_reader_release(tile);
+            }
         }
     }
 }
