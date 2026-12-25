@@ -427,6 +427,13 @@ static char* dump_rank(void** elem, void *arg)
 }
 
 /**
+ * Set while malloc_and_dump_jdf_expr_list() dumps expressions for the
+ * messages of the sanity checks: dump_expr() then gives inline C code as it
+ * is written in the JDF.
+ */
+static int dump_c_code_as_written = 0;
+
+/**
  * dump_expr:
  *   dumps the jdf_expr* pointed to by elem into arg->sa, prefixing each
  *   non-global variable with arg->prefix
@@ -608,10 +615,15 @@ char * dump_expr(void **elem, void *arg)
         string_arena_add_string(sa, "%s", e->jdf_var);
         break;
     case JDF_C_CODE:
-        if(  NULL == e->jdf_c_code.fname ) {
-            /* Keep the output clean. Don't add anything to could make this string unique,
-             * as it is used for validation purposes in the jdf_sanity_check_remote_memory_references.
+        if( dump_c_code_as_written ) {
+            /* For a message: the code as the user wrote it. Don't add anything that
+             * could make this string unique, as jdf_sanity_check_remote_memory_references
+             * compares these strings.
              */
+            string_arena_add_string(sa, "%%{%s%%}", e->jdf_c_code.code);
+        } else if(  NULL == e->jdf_c_code.fname ) {
+            /* In generated code, an expression whose function was not generated
+             * stops the C compiler. */
             string_arena_add_string(sa, "\n#error Expression %s has not been generated\n",
                                     e->jdf_c_code.code);
         } else if( e->jdf_c_code.dep_context ) {
@@ -1302,6 +1314,214 @@ static jdf_expr_t *jdf_expr_lv_next(jdf_expr_t *head, jdf_expr_t *cur)
     return head;
 }
 
+/**
+ * Tell if the expression e reads one of the local definitions of the stack
+ * defs, the named ranges and named values of a dependency or of a call. A
+ * variable reads the definition of its name. Inline C code reads all the
+ * definitions that were in scope where it was written: the function generated
+ * for it loads them from the ldef[] array of the locals it is given.
+ */
+static int jdf_expr_reads_local_defs(const jdf_expr_t *e, const jdf_expr_t *defs)
+{
+    const jdf_expr_t *ld;
+
+    if( (NULL == e) || (NULL == defs) )
+        return 0;
+    switch( e->op ) {
+    case JDF_CST:
+    case JDF_STRING:
+        return 0;
+    case JDF_VAR:
+        for(ld = defs; NULL != ld; ld = ld->next) {
+            if( 0 == strcmp(ld->alias, e->jdf_var) )
+                return 1;
+        }
+        return 0;
+    case JDF_C_CODE:
+        return NULL != e->local_variables;
+    case JDF_NOT:
+        return jdf_expr_reads_local_defs(e->jdf_ua, defs);
+    case JDF_TERNARY:
+    case JDF_RANGE:
+        return jdf_expr_reads_local_defs(e->u.ternary.arg1, defs) ||
+               jdf_expr_reads_local_defs(e->u.ternary.arg2, defs) ||
+               jdf_expr_reads_local_defs(e->u.ternary.arg3, defs);
+    default:
+        return jdf_expr_reads_local_defs(e->jdf_ba1, defs) ||
+               jdf_expr_reads_local_defs(e->jdf_ba2, defs);
+    }
+}
+
+static int jdf_datatype_reads_local_defs(const jdf_datatransfer_type_t *dt, const jdf_expr_t *defs)
+{
+    return jdf_expr_reads_local_defs(dt->type, defs) ||
+           jdf_expr_reads_local_defs(dt->layout, defs) ||
+           jdf_expr_reads_local_defs(dt->count, defs) ||
+           jdf_expr_reads_local_defs(dt->displ, defs);
+}
+
+static int jdf_call_reads_local_defs(const jdf_call_t *call, const jdf_expr_t *defs)
+{
+    const jdf_expr_t *el;
+
+    for(el = call->parameters; NULL != el; el = el->next) {
+        if( jdf_expr_reads_local_defs(el, defs) )
+            return 1;
+    }
+    return 0;
+}
+
+/**
+ * Tell if the code generated to find the data of a flow in data_lookup reads
+ * the local definitions of the dependency dl. An input dependency gives the
+ * guard, the source of the data and the datatypes to reshape it with. An
+ * output dependency, of a flow without input, gives the guard and the
+ * datatype to allocate the data with. A shape stands for these datatypes.
+ */
+static int jdf_dep_data_lookup_reads_local_defs(const jdf_dep_t *dl)
+{
+    const jdf_expr_t *defs = dl->local_defs;
+    const jdf_call_t *call;
+
+    if( NULL == defs )
+        return 0;
+    if( (JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) &&
+        jdf_expr_reads_local_defs(dl->guard->guard, defs) )
+        return 1;
+    if( jdf_datatype_reads_local_defs(&dl->datatype_local, defs) ||
+        jdf_expr_reads_local_defs(dl->shape, defs) )
+        return 1;
+    if( dl->dep_flags & JDF_DEP_FLOW_OUT )
+        return 0;
+    if( jdf_datatype_reads_local_defs(&dl->datatype_data, defs) )
+        return 1;
+    for(call = dl->guard->calltrue; NULL != call;
+        call = (call == dl->guard->calltrue) ? dl->guard->callfalse : NULL) {
+        /* The definitions of a call may be computed from the ones of the dependency */
+        if( (NULL != call->local_defs) || jdf_call_reads_local_defs(call, defs) )
+            return 1;
+    }
+    return 0;
+}
+
+static int jdf_local_defs_have_range(const jdf_expr_t *defs)
+{
+    for( ; NULL != defs; defs = defs->next ) {
+        if( JDF_RANGE == defs->op )
+            return 1;
+    }
+    return 0;
+}
+
+/* A reference to a data collection, rather than to a task or to NEW / NULL */
+#define JDF_CALL_IS_DATA_COLLECTION(CALL) ((NULL == (CALL)->var) && (NULL != (CALL)->parameters))
+
+/**
+ * Tell if the final write of the output dependency dl, toward a data
+ * collection, reads the local definitions of the dependency: its guard, the
+ * parameters of the data collection, or the datatypes or the shape it is
+ * written with.
+ */
+static int jdf_dep_final_write_reads_local_defs(const jdf_dep_t *dl)
+{
+    const jdf_expr_t *defs = dl->local_defs;
+    const jdf_call_t *call;
+    int to_memory = 0, reads = 0;
+
+    if( NULL == defs )
+        return 0;
+    for(call = dl->guard->calltrue; NULL != call;
+        call = (call == dl->guard->calltrue) ? dl->guard->callfalse : NULL) {
+        if( NULL != call->var )
+            continue;
+        to_memory = 1;
+        reads |= jdf_call_reads_local_defs(call, defs);
+    }
+    if( !to_memory )
+        return 0;
+    return reads ||
+           ((JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) &&
+            jdf_expr_reads_local_defs(dl->guard->guard, defs)) ||
+           jdf_datatype_reads_local_defs(&dl->datatype_local, defs) ||
+           jdf_datatype_reads_local_defs(&dl->datatype_data, defs) ||
+           jdf_expr_reads_local_defs(dl->shape, defs);
+}
+
+/**
+ * Tell if call, one of the calls of the output dependency dl, writes a data
+ * collection with the same tile and the same datatypes for every index of
+ * the ranges of dl: neither its parameters nor the datatypes or the shape of
+ * dl read the local definitions of dl, of which one at least is a range.
+ */
+static int jdf_dep_final_write_is_index_free(const jdf_dep_t *dl, const jdf_call_t *call)
+{
+    const jdf_expr_t *defs = dl->local_defs;
+
+    return JDF_CALL_IS_DATA_COLLECTION(call) &&
+           jdf_local_defs_have_range(defs) &&
+           !jdf_call_reads_local_defs(call, defs) &&
+           !jdf_datatype_reads_local_defs(&dl->datatype_local, defs) &&
+           !jdf_datatype_reads_local_defs(&dl->datatype_data, defs) &&
+           !jdf_expr_reads_local_defs(dl->shape, defs);
+}
+
+/**
+ * Bring the local definitions of the stack defs in scope, from the outermost
+ * to the innermost: add to sa a block that declares each of them and, for a
+ * range, a loop over its values. Each value is also stored in the ldef[]
+ * array of ldef_holder, where the inline C code reads it. The expressions
+ * are dumped with info. The definitions of the stack outer, the outermost
+ * ones of defs, are supposed to be in scope already and are left out.
+ *
+ * @return the number of blocks to close with jdf_local_defs_close().
+ */
+static int jdf_local_defs_open(string_arena_t *sa, const char *spaces,
+                               jdf_expr_t *defs, jdf_expr_t *outer,
+                               const char *ldef_holder, expr_info_t *info)
+{
+    jdf_expr_t *ld;
+    int nbopen = 0;
+
+    if( NULL == defs )
+        return 0;
+    for(ld = (NULL == outer) ? jdf_expr_lv_first(defs) : jdf_expr_lv_next(defs, outer);
+        NULL != ld; ld = jdf_expr_lv_next(defs, ld)) {
+        assert(NULL != ld->alias);
+        assert(-1 != ld->ldef_index);
+        if( JDF_RANGE == ld->op ) {
+            string_arena_add_string(sa,
+                                    "%s%s{  /* local definition '%s' */\n"
+                                    "%s%s  int %s;\n"
+                                    "%s%s  for( %s = %s;",
+                                    spaces, indent(nbopen), ld->alias,
+                                    spaces, indent(nbopen), ld->alias,
+                                    spaces, indent(nbopen), ld->alias, dump_expr((void**)ld->jdf_ta1, info));
+            string_arena_add_string(sa, " %s <= %s;",
+                                    ld->alias, dump_expr((void**)ld->jdf_ta2, info));
+            string_arena_add_string(sa, " %s += %s ) {\n"
+                                    "%s%s    %sldef[%d].value = %s;\n",
+                                    ld->alias, dump_expr((void**)ld->jdf_ta3, info),
+                                    spaces, indent(nbopen), ldef_holder, ld->ldef_index, ld->alias);
+            nbopen += 2;
+        } else {
+            string_arena_add_string(sa,
+                                    "%s%s{  /* local definition '%s' */\n"
+                                    "%s%s  int %s = %sldef[%d].value = %s; (void)%s;\n",
+                                    spaces, indent(nbopen), ld->alias,
+                                    spaces, indent(nbopen), ld->alias, ldef_holder, ld->ldef_index,
+                                    dump_expr((void**)ld, info), ld->alias);
+            nbopen += 1;
+        }
+    }
+    return nbopen;
+}
+
+static void jdf_local_defs_close(string_arena_t *sa, const char *spaces, int nbopen)
+{
+    while( nbopen-- > 0 )
+        string_arena_add_string(sa, "%s%s}\n", spaces, indent(nbopen));
+}
+
 static void jdf_prettycomment(jdf_output_fn_t output, char marker, const char *format, ...)
 {
     int ls, rs, i, length, vs;
@@ -1773,18 +1993,24 @@ jdf_generate_function_without_expression(const jdf_t *jdf,
     string_arena_t *sa2 = string_arena_new(64);
     expr_info_t info = EMPTY_EXPR_INFO;
     assignment_info_t ai;
+    int reads_ldefs, nb_open_ldef = 0;
 
     (void)jdf;
 
     assert( !jdf_expr_is_range(e) );
 
-    coutput("static inline %s %s%s(const __parsec_%s_internal_taskpool_t *__parsec_tp, const %s *locals)\n"
+    /* An expression that reads local definitions (not ranges, here) needs
+     * them in scope: they are computed from the locals, and stored in the
+     * ldef[] array of these locals for the inline C code. */
+    reads_ldefs = jdf_expr_reads_local_defs(e, e->local_variables);
+
+    coutput("static inline %s %s%s(const __parsec_%s_internal_taskpool_t *__parsec_tp, %s%s *locals)\n"
             "{\n",
-            rettype, name, suffix, jdf_basename, parsec_get_name(jdf, f, "parsec_assignment_t"));
-    if( !(JDF_OP_IS_C_CODE(e->op) || (JDF_OP_IS_CST(e->op))) ) {
+            rettype, name, suffix, jdf_basename, reads_ldefs ? "" : "const ", parsec_get_name(jdf, f, "parsec_assignment_t"));
+    if( reads_ldefs || !(JDF_OP_IS_C_CODE(e->op) || (JDF_OP_IS_CST(e->op))) ) {
         ai.sa = sa;
         ai.holder = "locals->";
-        ai.expr = e;
+        ai.expr = reads_ldefs ? NULL : e;
 
         coutput("%s\n",
                 UTIL_DUMP_LIST(sa2, f->locals, next, dump_local_assignments, &ai,
@@ -1800,10 +2026,20 @@ jdf_generate_function_without_expression(const jdf_t *jdf,
     info.suffix = "";
     info.assignments = "locals";
 
+    if( reads_ldefs ) {
+        string_arena_init(sa2);
+        nb_open_ldef = jdf_local_defs_open(sa2, "  ", e->local_variables, NULL, "locals->", &info);
+        coutput("%s", string_arena_get_string(sa2));
+    }
     coutput("  (void)__parsec_tp; (void)locals;\n"
-            "  return %s;\n"
-            "}\n",
+            "  return %s;\n",
             dump_expr((void**)e, &info));
+    if( reads_ldefs ) {
+        string_arena_init(sa2);
+        jdf_local_defs_close(sa2, "  ", nb_open_ldef);
+        coutput("%s", string_arena_get_string(sa2));
+    }
+    coutput("}\n");
     string_arena_free(sa);
     string_arena_free(sa2);
 }
@@ -2070,6 +2306,64 @@ static void jdf_generate_expression( const jdf_t *jdf, const jdf_function_entry_
                 enum_type_name(0),
                 JDF_OBJECT_ONAME(e));
     }
+}
+
+/**
+ * The guard of a dependency toward a data collection, when it reads a range of
+ * the dependency: the runtime evaluates it as a function of the locals (to
+ * count the inputs of a data flow, or to list the final outputs), not as a
+ * range. It holds if the guard, negated if asked, holds for some index of the
+ * range: an output then writes every such tile, an input reads the first one.
+ */
+static void jdf_generate_cond_over_range(const jdf_t *jdf, const jdf_function_entry_t *f,
+                                         const jdf_expr_t *guard, int negate,
+                                         jdf_expr_t *defs, const char *name)
+{
+    string_arena_t *sa = string_arena_new(64);
+    string_arena_t *sa2 = string_arena_new(64);
+    string_arena_t *sa3 = string_arena_new(64);
+    expr_info_t info = EMPTY_EXPR_INFO;
+    assignment_info_t ai;
+    int nb_open_ldef;
+
+    info.sa = sa;
+    info.prefix = "";
+    info.suffix = "";
+    info.assignments = "locals";
+
+    ai.sa = sa;
+    ai.holder = "locals->";
+    ai.expr = NULL;
+
+    coutput("static inline int %s_fct(const __parsec_%s_internal_taskpool_t *__parsec_tp, %s *locals)\n"
+            "{\n"
+            "%s\n",
+            name, jdf_basename, parsec_get_name(jdf, f, "parsec_assignment_t"),
+            UTIL_DUMP_LIST(sa2, f->locals, next, dump_local_assignments, &ai,
+                           "", "  ", "\n", "\n"));
+    coutput("%s\n"
+            "  (void)__parsec_tp;\n",
+            UTIL_DUMP_LIST_FIELD(sa3, f->locals, next, name, dump_string, NULL,
+                                 "", "  (void)", ";", ";"));
+    string_arena_init(sa2);
+    nb_open_ldef = jdf_local_defs_open(sa2, "  ", defs, NULL, "locals->", &info);
+    coutput("%s", string_arena_get_string(sa2));
+    coutput("    if( %s(%s) ) return 1;\n", negate ? "!" : "", dump_expr((void**)guard, &info));
+    string_arena_init(sa2);
+    jdf_local_defs_close(sa2, "  ", nb_open_ldef);
+    coutput("%s"
+            "  return 0;\n"
+            "}\n"
+            "static const parsec_expr_t %s = {\n"
+            "  .op = PARSEC_EXPR_OP_INLINE,\n"
+            "  .u_expr.v_func = { .type = %s, /* PARSEC_RETURN_TYPE_INT32 */\n"
+            "                     .func = { .inline_func_int32 = (parsec_expr_op_int32_inline_func_t)%s_fct }\n"
+            "                   }\n"
+            "};\n",
+            string_arena_get_string(sa2), name, enum_type_name(0), name);
+    string_arena_free(sa);
+    string_arena_free(sa2);
+    string_arena_free(sa3);
 }
 
 static void jdf_generate_affinity( const jdf_t *jdf, const jdf_function_entry_t *f, const char *name)
@@ -2503,7 +2797,9 @@ static void jdf_generate_ctl_gather_compute(const jdf_t *jdf, const jdf_function
 }
 
 static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
-                                              const jdf_expr_t *parameters,
+                                              const jdf_call_t *call,
+                                              jdf_expr_t *local_defs,
+                                              const jdf_expr_t *guard, int negate,
                                               const jdf_function_entry_t *f,
                                               const char *function_name)
 {
@@ -2514,6 +2810,8 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
     string_arena_t *sa3 = string_arena_new(64);
     string_arena_t *sa4 = string_arena_new(64);
     string_arena_t *sa5 = string_arena_new(64);
+    const jdf_expr_t *parameters = call->parameters;
+    int nb_open_ldef;
 
     info.sa = sa5;
     info.prefix = "";
@@ -2523,6 +2821,61 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
     ai.sa = sa2;
     ai.holder = "assignments->";
     ai.expr = NULL;
+
+    if( jdf_call_reads_local_defs(call, local_defs) ) {
+        /* The parameters read the local definitions of the dependency:
+         * compute them in a copy of the locals, and the data inside their
+         * scope. Over a range, this is the data of the first index for which
+         * the guard holds, as in data_lookup: the search stops there, and
+         * gives NULL if that tile is remote. */
+        string_arena_t *sa6 = string_arena_new(64);
+        string_arena_t *sa7 = string_arena_new(64);
+
+        info.assignments = "&"JDF2C_NAMESPACE"_tmp_locals";
+        UTIL_DUMP_LIST(sa4, parameters, next,
+                       dump_expr, (void*)&info,
+                       "", "", ", ", "");
+        if( jdf_local_defs_have_range(local_defs) ) {
+            if( NULL != guard )
+                string_arena_add_string(sa7, "  if( %s(%s) )\n  ", negate ? "!" : "", dump_expr((void**)guard, &info));
+            string_arena_add_string(sa7, "  return (__parsec_tp->super.super.context->my_rank == (int32_t)rank_of_%s(%s)) ? data_of_%s(%s) : NULL;\n",
+                                    mem, string_arena_get_string(sa4),
+                                    mem, string_arena_get_string(sa4));
+        } else {
+            string_arena_add_string(sa7, "  if( (__parsec_tp->super.super.context->my_rank == (int32_t)rank_of_%s(%s)) )\n"
+                                    "    return data_of_%s(%s);\n",
+                                    mem, string_arena_get_string(sa4),
+                                    mem, string_arena_get_string(sa4));
+        }
+        nb_open_ldef = jdf_local_defs_open(sa6, "  ", local_defs, NULL,
+                                           JDF2C_NAMESPACE"_tmp_locals.", &info);
+        coutput("static parsec_data_t *%s(const __parsec_%s_internal_taskpool_t *__parsec_tp, const %s *assignments)\n"
+                "{\n"
+                "%s\n"
+                "  /* Silence Warnings: should look into parameters to know what variables are useful */\n"
+                "%s\n"
+                "  %s "JDF2C_NAMESPACE"_tmp_locals = *assignments; (void)"JDF2C_NAMESPACE"_tmp_locals;\n"
+                "%s"
+                "%s",
+                function_name, jdf_basename, parsec_get_name(jdf, f, "parsec_assignment_t"),
+                UTIL_DUMP_LIST(sa1, f->locals, next,
+                               dump_local_assignments, &ai, "", "  ", "\n", "\n"),
+                UTIL_DUMP_LIST_FIELD(sa3, f->locals, next, name,
+                                     dump_string, NULL, "", "  (void)", ";\n", ";"),
+                parsec_get_name(jdf, f, "parsec_assignment_t"),
+                string_arena_get_string(sa6),
+                string_arena_get_string(sa7));
+        string_arena_init(sa6);
+        jdf_local_defs_close(sa6, "  ", nb_open_ldef);
+        coutput("%s"
+                "  return NULL;\n"
+                "}\n"
+                "\n",
+                string_arena_get_string(sa6));
+        string_arena_free(sa6);
+        string_arena_free(sa7);
+        goto done;
+    }
 
     UTIL_DUMP_LIST(sa4, parameters, next,
                    dump_expr, (void*)&info,
@@ -2546,6 +2899,7 @@ static void jdf_generate_direct_data_function(const jdf_t *jdf, const char *mem,
             mem, string_arena_get_string(sa4),
             mem, string_arena_get_string(sa4));
 
+ done:
     string_arena_free(sa1);
     string_arena_free(sa2);
     string_arena_free(sa3);
@@ -2566,12 +2920,14 @@ static int jdf_generate_dependency( const jdf_t *jdf, jdf_dataflow_t *flow, jdf_
     JDF_OBJECT_ONAME(call) = strdup(depname);
 
     if( dep->dep_flags & JDF_DEP_FLOW_IN ) {
+        int range_in_parameters;
         /* First: do we have a control gather because of the parameters? */
         for( le = call->parameters; le != NULL; le = le->next ) {
             if( le->op == JDF_RANGE ) {
                 break;
             }
         }
+        range_in_parameters = (NULL != le);
         if( NULL == le ) {
             /* If not, do we have one because the call has a ranged local definition ? */
             for(le = call->local_defs; le != NULL; le = le->next) {
@@ -2588,7 +2944,11 @@ static int jdf_generate_dependency( const jdf_t *jdf, jdf_dataflow_t *flow, jdf_
                 }
             }
         }
-        if( NULL != le ) {
+        if( (NULL != le) && !range_in_parameters && JDF_CALL_IS_DATA_COLLECTION(call) ) {
+            /* A range of the dependency toward a data collection: the flow
+             * reads the tile of the first index for which the guard holds */
+            string_arena_add_string(sa2, "NULL");
+        } else if( NULL != le ) {
             /* At least one range in input: must be a control gather */
             if( !(flow->flow_flags & JDF_FLOW_TYPE_CTL) ) {
                 jdf_fatal(JDF_OBJECT_LINENO(dep), "This dependency features a range as input but is not a Control dependency\n");
@@ -2644,7 +3004,8 @@ static int jdf_generate_dependency( const jdf_t *jdf, jdf_dataflow_t *flow, jdf_
         if ( NULL != call->parameters ) {
             tmp_fct_name = string_arena_new(64);
             string_arena_add_string(tmp_fct_name, "%s_direct_access", JDF_OBJECT_ONAME(dep));
-            jdf_generate_direct_data_function(jdf, call->func_or_mem, call->parameters, f,
+            jdf_generate_direct_data_function(jdf, call->func_or_mem, call, dep->local_defs,
+                                              dep->guard->guard, (call == dep->guard->callfalse), f,
                                               string_arena_get_string(tmp_fct_name));
             string_arena_add_string(sa,
                                     "  .task_class_id = PARSEC_LOCAL_DATA_TASK_CLASS_ID, /* %s_%s */\n"
@@ -2733,7 +3094,10 @@ static int jdf_generate_dataflow( const jdf_t *jdf, const jdf_function_entry_t* 
             sprintf(sep, ",\n ");
         } else if( dl->guard->guard_type == JDF_GUARD_BINARY ) {
             sprintf(condname, "expr_of_cond_for_%s", JDF_OBJECT_ONAME(dl));
-            jdf_generate_expression(jdf, f, dl->guard->guard, condname);
+            if( JDF_CALL_IS_DATA_COLLECTION(dl->guard->calltrue) && jdf_expr_is_range(dl->guard->guard) )
+                jdf_generate_cond_over_range(jdf, f, dl->guard->guard, 0, dl->local_defs, condname);
+            else
+                jdf_generate_expression(jdf, f, dl->guard->guard, condname);
             sprintf(condname, "&expr_of_cond_for_%s", JDF_OBJECT_ONAME(dl));
             indepnorange = jdf_generate_dependency(jdf, flow, dl, dl->guard->calltrue,
                                                    JDF_OBJECT_ONAME(dl), condname, f) && indepnorange;
@@ -2744,7 +3108,10 @@ static int jdf_generate_dataflow( const jdf_t *jdf, const jdf_function_entry_t* 
 
             sprintf(depname, "%s_iftrue", JDF_OBJECT_ONAME(dl));
             sprintf(condname, "expr_of_cond_for_%s", depname);
-            jdf_generate_expression(jdf, f, dl->guard->guard, condname);
+            if( JDF_CALL_IS_DATA_COLLECTION(dl->guard->calltrue) && jdf_expr_is_range(dl->guard->guard) )
+                jdf_generate_cond_over_range(jdf, f, dl->guard->guard, 0, dl->local_defs, condname);
+            else
+                jdf_generate_expression(jdf, f, dl->guard->guard, condname);
             sprintf(condname, "&expr_of_cond_for_%s", depname);
             indepnorange = jdf_generate_dependency(jdf, flow, dl, dl->guard->calltrue, depname, condname, f) && indepnorange;
             string_arena_add_string(psa, "%s&%s", sep, depname);
@@ -2754,7 +3121,13 @@ static int jdf_generate_dataflow( const jdf_t *jdf, const jdf_function_entry_t* 
             sprintf(condname, "expr_of_cond_for_%s", depname);
             not.op = JDF_NOT;
             not.jdf_ua = dl->guard->guard;
-            jdf_generate_expression(jdf, f, &not, condname);
+            /* The negation reads the local definitions that the guard reads */
+            if( jdf_expr_reads_local_defs(dl->guard->guard, dl->guard->guard->local_variables) )
+                not.local_variables = dl->guard->guard->local_variables;
+            if( JDF_CALL_IS_DATA_COLLECTION(dl->guard->callfalse) && jdf_expr_is_range(dl->guard->guard) )
+                jdf_generate_cond_over_range(jdf, f, dl->guard->guard, 1, dl->local_defs, condname);
+            else
+                jdf_generate_expression(jdf, f, &not, condname);
             sprintf(condname, "&expr_of_cond_for_%s", depname);
             indepnorange = jdf_generate_dependency(jdf, flow, dl, dl->guard->callfalse, depname, condname, f) && indepnorange;
             string_arena_add_string(psa, "%s&%s", sep, depname);
@@ -4943,8 +5316,11 @@ char *malloc_and_dump_jdf_expr_list(const jdf_expr_t *el)
     info.suffix = "";
     info.assignments = "assignments";
 
+    /* For the messages of the sanity checks: no inline C function is generated yet */
+    dump_c_code_as_written = 1;
     UTIL_DUMP_LIST(sa, el, next,
                    dump_expr, (void*)&info, "", "", ", ", "");
+    dump_c_code_as_written = 0;
     res = strdup( string_arena_get_string(sa) );
     string_arena_free(sa);
     string_arena_free(sa2);
@@ -5042,10 +5418,17 @@ static char *jdf_create_code_assignments_calls(string_arena_t *sa, int spaces,
   return string_arena_get_string(sa);
 }
 
+/**
+ * Add to sa the arena datatype of a dependency. When it is given as inline C
+ * code, assignments is what the generated function is called with: the locals
+ * it reads, then the task; dep_ctx is the parsec_dep_context_t * it is given
+ * (NULL outside the datatype lookup: parsec_dep_context_none).
+ */
 static void
-jdf_generate_arena_string_from_datatype_ctx(string_arena_t *sa,
-                                            jdf_datatransfer_type_t datatype,
-                                            const char *dep_ctx)
+jdf_generate_arena_string_from_datatype_with(string_arena_t *sa,
+                                             jdf_datatransfer_type_t datatype,
+                                             char *assignments,
+                                             const char *dep_ctx)
 {
     expr_info_t info = EMPTY_EXPR_INFO;
     string_arena_t *sa2 = string_arena_new(64);
@@ -5053,7 +5436,7 @@ jdf_generate_arena_string_from_datatype_ctx(string_arena_t *sa,
     info.sa = sa2;
     info.prefix = "";
     info.suffix = "";
-    info.assignments = "&this_task->locals, this_task ";
+    info.assignments = assignments;
     info.dep_ctx = dep_ctx;
     if( JDF_CST == datatype.type->op ) {
         string_arena_add_string(sa, "%d", datatype.type->jdf_cst);
@@ -5069,7 +5452,7 @@ static void
 jdf_generate_arena_string_from_datatype(string_arena_t *sa,
                                         jdf_datatransfer_type_t datatype)
 {
-    jdf_generate_arena_string_from_datatype_ctx(sa, datatype, NULL);
+    jdf_generate_arena_string_from_datatype_with(sa, datatype, "&this_task->locals, this_task ", NULL);
 }
 
 /*
@@ -5111,17 +5494,20 @@ jdf_generate_spec_set(string_arena_t *sa, const char *spaces, const char *side, 
     string_arena_free(sa_mask);
 }
 
-/* The fields of one side of the spec that the properties of a dependency write */
+/* The fields of one side of the spec that the properties of a dependency write.
+ * assignments is what the inline C code of the type is called with, see
+ * jdf_generate_arena_string_from_datatype_with(). */
 static void
-jdf_generate_type_spec(string_arena_t *sa, const char *spaces, const char *side,
-                       jdf_datatransfer_type_t datatype, int flags, expr_info_t *info)
+jdf_generate_type_spec_with(string_arena_t *sa, const char *spaces, const char *side,
+                            jdf_datatransfer_type_t datatype, int flags, expr_info_t *info,
+                            char *assignments)
 {
     string_arena_t *sa_adt = string_arena_new(64);
     int type_undefined = (DEP_UNDEFINED_DATATYPE == jdf_dep_undefined_type(datatype));
     int undefined = type_undefined && ((flags & JDF_SPEC_TYPE_ONLY) || (NULL == datatype.layout));
     unsigned fields = 0;
 
-    jdf_generate_arena_string_from_datatype_ctx(sa_adt, datatype, info->dep_ctx);
+    jdf_generate_arena_string_from_datatype_with(sa_adt, datatype, assignments, info->dep_ctx);
 
     if( (flags & JDF_SPEC_ARENA_ALWAYS) || ((flags & JDF_SPEC_ARENA_IF_DEFINED) && !undefined) ) {
         string_arena_add_string(sa, "%s" JDF_DEP_SPEC ".%s.arena = %s->arena;\n",
@@ -5150,6 +5536,13 @@ jdf_generate_type_spec(string_arena_t *sa, const char *spaces, const char *side,
     }
     jdf_generate_spec_set(sa, spaces, side, fields);
     string_arena_free(sa_adt);
+}
+
+static void
+jdf_generate_type_spec(string_arena_t *sa, const char *spaces, const char *side,
+                       jdf_datatransfer_type_t datatype, int flags, expr_info_t *info)
+{
+    jdf_generate_type_spec_with(sa, spaces, side, datatype, flags, info, "&this_task->locals, this_task ");
 }
 
 /* A control carries nothing: no arena, no datatype, a count of 0 */
@@ -5547,6 +5940,7 @@ jdf_generate_code_call_initialization(const jdf_t *jdf, const jdf_call_t *call,
     const jdf_dataflow_t* tflow = NULL;
     const jdf_function_entry_t* targetf = NULL;
     const char *fname = f->fname;
+    int nb_open_ldef = 0;
     sa = string_arena_new(64);
     sa2 = string_arena_new(64);
 
@@ -5554,6 +5948,15 @@ jdf_generate_code_call_initialization(const jdf_t *jdf, const jdf_call_t *call,
     info.prefix = "";
     info.suffix = "";
     info.assignments = "&this_task->locals";
+
+    /* The parameters of the call may read the local definitions of the call:
+     * bring them in scope. The ones of the dependency already are. */
+    if( jdf_call_reads_local_defs(call, call->local_defs) ) {
+        nb_open_ldef = jdf_local_defs_open(sa, spaces, call->local_defs, dl->local_defs,
+                                           "this_task->locals.", &info);
+        coutput("%s", string_arena_get_string(sa));
+        string_arena_init(sa);
+    }
 
     if( call->var != NULL ) {
         targetf = find_target_function(jdf, call->func_or_mem);
@@ -5723,6 +6126,11 @@ jdf_generate_code_call_initialization(const jdf_t *jdf, const jdf_call_t *call,
                 spaces, JDF_OBJECT_ONAME( flow ),
                 spaces);
     }
+    if( nb_open_ldef > 0 ) {
+        string_arena_init(sa);
+        jdf_local_defs_close(sa, spaces, nb_open_ldef);
+        coutput("%s", string_arena_get_string(sa));
+    }
     string_arena_free(sa);
     string_arena_free(sa2);
 }
@@ -5835,6 +6243,7 @@ static void jdf_generate_code_flow_initialization(const jdf_t *jdf,
     expr_info_t info = EMPTY_EXPR_INFO;
     string_arena_t *sa, *sa2 = NULL;
     int cond_index = 0, has_output_deps = 0;
+    int scoped = 0, nb_open_ldef = 0;
     char* condition[] = {"    if( %s ) {\n", "    else if( %s ) {\n"};
 
     if( JDF_FLOW_TYPE_CTL & flow->flow_flags ) {
@@ -5878,25 +6287,68 @@ static void jdf_generate_code_flow_initialization(const jdf_t *jdf,
     info.suffix = "";
     info.assignments = "    &this_task->locals";
 
+    /* The dependencies of the flow are tried in turn, as the branches of one
+     * "if ... else if ... else" statement. When what is generated for one of
+     * them reads its local definitions, these must be in scope around its
+     * guard, and around its guard only: each dependency then is a statement
+     * of its own, inside the blocks and loops of its definitions, that jumps
+     * to the end of the flow once it applies. In the loop of a range the
+     * first index for which the guard holds is the one that applies. */
+    for(dl = flow->deps; dl != NULL; dl = dl->next) {
+        if( (flow->flow_flags & JDF_FLOW_TYPE_READ) && (dl->dep_flags & JDF_DEP_FLOW_OUT) ) continue;
+        scoped |= jdf_dep_data_lookup_reads_local_defs(dl);
+    }
+#define JDF_CODE_LOCAL_DEFS_OPEN(DEP)                                   \
+    do {                                                                \
+        if( scoped && jdf_dep_data_lookup_reads_local_defs((DEP)) ) {   \
+            sa2 = string_arena_new(64);                                 \
+            nb_open_ldef = jdf_local_defs_open(sa2, "    ", (DEP)->local_defs, NULL, \
+                                               "this_task->locals.", &info); \
+            coutput("%s", string_arena_get_string(sa2));                \
+            string_arena_free(sa2);                                     \
+            sa2 = NULL;                                                 \
+        }                                                               \
+    } while(0)
+#define JDF_CODE_LOCAL_DEFS_DONE(DEP)                                   \
+    do {                                                                \
+        if( scoped )                                                    \
+            coutput("    goto "JDF2C_NAMESPACE"flow_%s_ready;\n", flow->varname); \
+    } while(0)
+#define JDF_CODE_LOCAL_DEFS_CLOSE(DEP)                                  \
+    do {                                                                \
+        if( nb_open_ldef > 0 ) {                                        \
+            sa2 = string_arena_new(64);                                 \
+            jdf_local_defs_close(sa2, "    ", nb_open_ldef);            \
+            coutput("%s", string_arena_get_string(sa2));                \
+            string_arena_free(sa2);                                     \
+            sa2 = NULL;                                                 \
+            nb_open_ldef = 0;                                           \
+        }                                                               \
+    } while(0)
+
     if ( flow->flow_flags & JDF_FLOW_TYPE_READ ) {
         int check = 1;
         for(dl = flow->deps; dl != NULL; dl = dl->next) {
             if( dl->dep_flags & JDF_DEP_FLOW_OUT ) continue;
 
             check = 0;
+            JDF_CODE_LOCAL_DEFS_OPEN(dl);
             switch( dl->guard->guard_type ) {
             case JDF_GUARD_UNCONDITIONAL:
                 if( 0 != cond_index ) coutput("    else {\n");
                 jdf_generate_code_call_initialization( jdf, dl->guard->calltrue, f, flow, dl,
                                                        (0 != cond_index ? "  " : "") );
                 if( 0 != cond_index ) coutput("    }\n");
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
+                JDF_CODE_LOCAL_DEFS_CLOSE(dl);
                 goto done_with_input;
             case JDF_GUARD_BINARY:
                 coutput( (0 == cond_index ? condition[0] : condition[1]),
                          dump_expr((void**)dl->guard->guard, &info));
                 jdf_generate_code_call_initialization( jdf, dl->guard->calltrue, f, flow, dl, "  " );
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
                 coutput("    }\n");
-                cond_index++;
+                if( !scoped ) cond_index++;
                 break;
             case JDF_GUARD_TERNARY:
                 coutput( (0 == cond_index ? condition[0] : condition[1]),
@@ -5905,8 +6357,11 @@ static void jdf_generate_code_flow_initialization(const jdf_t *jdf,
                 coutput("    } else {\n");
                 jdf_generate_code_call_initialization( jdf, dl->guard->callfalse, f, flow, dl, "  " );
                 coutput("    }\n");
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
+                JDF_CODE_LOCAL_DEFS_CLOSE(dl);
                 goto done_with_input;
             }
+            JDF_CODE_LOCAL_DEFS_CLOSE(dl);
         }
         if ( check ) {
             jdf_fatal(JDF_OBJECT_LINENO(flow),
@@ -5930,18 +6385,22 @@ static void jdf_generate_code_flow_initialization(const jdf_t *jdf,
 
             /* This is the case of a pure output data.
              */
+            JDF_CODE_LOCAL_DEFS_OPEN(dl);
             switch( dl->guard->guard_type ) {
             case JDF_GUARD_UNCONDITIONAL:
                 if( 0 != cond_index ) coutput("    else {\n");
                 jdf_generate_code_call_init_output(jdf, dl->guard->calltrue, flow, f->fname, dl, "  ");
                 if( 0 != cond_index ) coutput("    }\n");
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
+                JDF_CODE_LOCAL_DEFS_CLOSE(dl);
                 goto done_with_input;
             case JDF_GUARD_BINARY:
                 coutput( (0 == cond_index ? condition[0] : condition[1]),
                          dump_expr((void**)dl->guard->guard, &info));
                 jdf_generate_code_call_init_output(jdf, dl->guard->calltrue, flow, f->fname, dl, "  ");
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
                 coutput("    }\n");
-                cond_index++;
+                if( !scoped ) cond_index++;
                 break;
             case JDF_GUARD_TERNARY:
                 coutput( (0 == cond_index ? condition[0] : condition[1]),
@@ -5950,11 +6409,19 @@ static void jdf_generate_code_flow_initialization(const jdf_t *jdf,
                 coutput("    } else {\n");
                 jdf_generate_code_call_init_output(jdf, dl->guard->callfalse, flow, f->fname, dl, "  ");
                 coutput("    }\n");
+                JDF_CODE_LOCAL_DEFS_DONE(dl);
+                JDF_CODE_LOCAL_DEFS_CLOSE(dl);
                 goto done_with_input;
             }
+            JDF_CODE_LOCAL_DEFS_CLOSE(dl);
         }
     }
  done_with_input:
+#undef JDF_CODE_LOCAL_DEFS_OPEN
+#undef JDF_CODE_LOCAL_DEFS_DONE
+#undef JDF_CODE_LOCAL_DEFS_CLOSE
+     if( scoped )
+         coutput(" "JDF2C_NAMESPACE"flow_%s_ready:\n", flow->varname);
      coutput("    this_task->data._f_%s.data_in     = chunk;\n"
              "    this_task->data._f_%s.source_repo       = consumed_repo;\n"
              "    this_task->data._f_%s.source_repo_entry = consumed_entry;\n",
@@ -6096,6 +6563,30 @@ static void jdf_generate_code_call_final_write(const jdf_t *jdf,
     string_arena_free(sa_spec);
 }
 
+/**
+ * The final write of call, inside the guard of dl. When once is not NULL, it
+ * names a flag, initialized to 0 outside the ranges of dl, that lets only
+ * the first index for which the guard holds write the tile.
+ */
+static void
+jdf_generate_code_call_final_write_once(const jdf_t *jdf,
+                                        const jdf_function_entry_t *f,
+                                        const jdf_dep_t *dl,
+                                        const jdf_call_t *call,
+                                        const char *once,
+                                        const jdf_dataflow_t *flow)
+{
+    if( NULL == once ) {
+        jdf_generate_code_call_final_write( jdf, f, call, dl, "  ", flow );
+        return;
+    }
+    coutput("    if( !%s ) {\n"
+            "      %s = 1;\n",
+            once, once);
+    jdf_generate_code_call_final_write( jdf, f, call, dl, "    ", flow );
+    coutput("    }\n");
+}
+
 static void
 jdf_generate_code_flow_final_writes(const jdf_t *jdf,
                                     const jdf_function_entry_t* f,
@@ -6113,9 +6604,37 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
     info.assignments = "&this_task->locals";
 
     for(dl = flow->deps; dl != NULL; dl = dl->next) {
+        int nb_open_ldef = 0;
+        const char *once_true = NULL, *once_false = NULL;
+
         if( dl->dep_flags & JDF_DEP_FLOW_IN )
             /** No final write for input-only flows */
             continue;
+
+        if( jdf_dep_final_write_reads_local_defs(dl) ) {
+            string_arena_t *sa_ldef = string_arena_new(64);
+
+            /* Over a range, a tile that does not depend on the index is the
+             * same for every index whose guard holds: write it once */
+            if( (JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) &&
+                jdf_dep_final_write_is_index_free(dl, dl->guard->calltrue) )
+                once_true = JDF2C_NAMESPACE"written_true";
+            if( (JDF_GUARD_TERNARY == dl->guard->guard_type) &&
+                jdf_dep_final_write_is_index_free(dl, dl->guard->callfalse) )
+                once_false = JDF2C_NAMESPACE"written_false";
+            if( (NULL != once_true) || (NULL != once_false) ) {
+                coutput("  {  /* Tiles written once over the range */\n");
+                if( NULL != once_true )
+                    coutput("    int %s = 0;\n", once_true);
+                if( NULL != once_false )
+                    coutput("    int %s = 0;\n", once_false);
+            }
+
+            nb_open_ldef = jdf_local_defs_open(sa_ldef, "  ", dl->local_defs, NULL,
+                                               "this_task->locals.", &info);
+            coutput("%s", string_arena_get_string(sa_ldef));
+            string_arena_free(sa_ldef);
+        }
 
         switch( dl->guard->guard_type ) {
         case JDF_GUARD_UNCONDITIONAL:
@@ -6127,7 +6646,7 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
             if( dl->guard->calltrue->var == NULL ) {
                 coutput("  if( %s ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->calltrue, dl, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->calltrue, once_true, flow );
                 coutput("  }\n");
             }
             break;
@@ -6135,20 +6654,28 @@ jdf_generate_code_flow_final_writes(const jdf_t *jdf,
             if( dl->guard->calltrue->var == NULL ) {
                 coutput("  if( %s ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->calltrue, dl, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->calltrue, once_true, flow );
                 if( dl->guard->callfalse->var == NULL ) {
                     coutput("  } else {\n");
-                    jdf_generate_code_call_final_write( jdf, f, dl->guard->callfalse, dl, "  ", flow );
+                    jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->callfalse, once_false, flow );
                 }
                 coutput("  }\n");
             } else if ( dl->guard->callfalse->var == NULL ) {
                 coutput("  if( !(%s) ) {\n",
                         dump_expr((void**)dl->guard->guard, &info));
-                jdf_generate_code_call_final_write( jdf, f, dl->guard->callfalse, dl, "  ", flow );
+                jdf_generate_code_call_final_write_once( jdf, f, dl, dl->guard->callfalse, once_false, flow );
                 coutput("  }\n");
             }
             break;
         }
+        if( nb_open_ldef > 0 ) {
+            string_arena_t *sa_ldef = string_arena_new(64);
+            jdf_local_defs_close(sa_ldef, "  ", nb_open_ldef);
+            coutput("%s", string_arena_get_string(sa_ldef));
+            string_arena_free(sa_ldef);
+        }
+        if( (NULL != once_true) || (NULL != once_false) )
+            coutput("  }\n");
     }
 
     string_arena_free(sa);
@@ -6277,8 +6804,9 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     string_arena_t *sa_cond       = string_arena_new(256);
 
     int last_datatype_idx, continue_dependencies, type, skip_condition, generate_exit_label = 0;
+    int own_scope, nb_open_ldef = 0;
     uint32_t current_mask = 0;
-    expr_info_t info = EMPTY_EXPR_INFO;
+    expr_info_t info = EMPTY_EXPR_INFO, info_ldef = EMPTY_EXPR_INFO, *dinfo;
 
     sa  = string_arena_new(64);
     sa2 = string_arena_new(64);
@@ -6288,6 +6816,13 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     info.suffix = "";
     info.assignments = "&this_task->locals";
     info.dep_ctx = "&__parsec_dep_ctx";
+
+    /* For the dependencies looked up with their local definitions in scope */
+    info_ldef.sa = sa2;
+    info_ldef.prefix = "";
+    info_ldef.suffix = "";
+    info_ldef.assignments = "&"JDF2C_NAMESPACE"_tmp_locals";
+    info_ldef.dep_ctx = info.dep_ctx;
 
     ai.sa = sa2;
     ai.holder = "this_task->locals.";
@@ -6339,9 +6874,31 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
         for(dl = fl->deps; NULL != dl; dl = dl->next) {
             if( !(dl->dep_flags & type) ) continue;
 
+            /* A dependency whose guard, or whose remote datatype or shape, reads
+             * the local definitions of the dependency is looked up alone, with
+             * these definitions in scope. In the loop of a range the first
+             * index for which the guard holds returns: such a dependency
+             * applies if its guard holds for some index, and has the datatype
+             * of the first one. One datatype is returned for the dependency,
+             * whatever the number of tasks its range covers. */
+            own_scope = ((JDF_GUARD_BINARY == dl->guard->guard_type) &&
+                         jdf_expr_reads_local_defs(dl->guard->guard, dl->local_defs)) ||
+                        jdf_datatype_reads_local_defs(&dl->datatype_remote, dl->local_defs) ||
+                        jdf_expr_reads_local_defs(dl->shape, dl->local_defs);
+            dinfo = own_scope ? &info_ldef : &info;
+
             /* Prepare the memory layout of the output dependency. */
-            if( last_datatype_idx != dl->dep_datatype_index ) {
+            if( own_scope || (last_datatype_idx != dl->dep_datatype_index) ) {
                 JDF_CODE_DATATYPE_DUMP(sa_coutput, current_mask, sa_cond, sa_datatype, skip_condition);
+                if( own_scope ) {
+                    string_arena_add_string(sa_coutput,
+                                            "    if( (*flow_mask) & 0x%xU ) {  /* dependency of line %d, with its local definitions */\n"
+                                            "      %s "JDF2C_NAMESPACE"_tmp_locals = this_task->locals; (void)"JDF2C_NAMESPACE"_tmp_locals;\n",
+                                            (type == JDF_DEP_FLOW_OUT ? (1U << dl->dep_index) : (1U << fl->flow_index)),
+                                            JDF_OBJECT_LINENO(dl), parsec_get_name(jdf, f, "parsec_assignment_t"));
+                    nb_open_ldef = jdf_local_defs_open(sa_coutput, "      ", dl->local_defs, NULL,
+                                                       JDF2C_NAMESPACE"_tmp_locals.", &info_ldef);
+                }
                 /************************************/
                 /* REMOTE DATATYPE USED FOR RECV    */
                 /************************************/
@@ -6349,13 +6906,15 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
                 jdf_generate_spec_declare(sa_datatype, "      ");
                 if( NULL != dl->shape ) {
                     const char *refusal = jdf_auto_receive_refusal(fl, dl);
-                    jdf_generate_shape_call(sa_datatype, "      ", dl, &info);
+                    jdf_generate_shape_call(sa_datatype, "      ", dl, dinfo);
                     if( NULL != refusal ) {
                         jdf_generate_auto_check(sa_datatype, "      ", fl, dl, JDF_SHAPE_DATA_SIDE, refusal);
                     }
                 } else {
-                    jdf_generate_type_spec(sa_datatype, "      ", "data", dl->datatype_remote,
-                                           JDF_SPEC_ARENA_ALWAYS | JDF_SPEC_OPAQUE_IF_UNDEFINED, &info);
+                    jdf_generate_type_spec_with(sa_datatype, "      ", "data", dl->datatype_remote,
+                                                JDF_SPEC_ARENA_ALWAYS | JDF_SPEC_OPAQUE_IF_UNDEFINED, dinfo,
+                                                own_scope ? "&"JDF2C_NAMESPACE"_tmp_locals, this_task "
+                                                          : "&this_task->locals, this_task ");
                 }
                 if( (NULL != dl->shape) && (JDF_DEP_FLOW_IN == type) ) {
                     /* The receive of an input: what the shape leaves out is left to the
@@ -6390,12 +6949,20 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
                     string_arena_add_string(sa_cond, " || ");
                 string_arena_add_string(sa_cond,
                                         "%s",
-                                        dump_expr((void**)dl->guard->guard, &info));
+                                        dump_expr((void**)dl->guard->guard, dinfo));
                 break;
             }
 
             /* update the mask before the next dump */
             current_mask |= (type == JDF_DEP_FLOW_OUT ? (1U << dl->dep_index) : (1U << fl->flow_index));
+
+            if( own_scope ) {
+                /* Dump this dependency now, in the scope of its definitions */
+                JDF_CODE_DATATYPE_DUMP(sa_coutput, current_mask, sa_cond, sa_datatype, skip_condition);
+                jdf_local_defs_close(sa_coutput, "      ", nb_open_ldef);
+                string_arena_add_string(sa_coutput, "    }\n");
+                last_datatype_idx = -1;  /* the next dependency does not share this lookup */
+            }
 
             if( !continue_dependencies ) break;
         }
@@ -6590,6 +7157,58 @@ static int jdf_has_gpu_chore(const jdf_t *jdf, const char *fname, const char *dn
         if( NULL != fname ) return 0;
     }
     return 0;
+}
+
+/**
+ * In the hook of a GPU body: the test that sends the data of the flow number
+ * di back to the host if the guard of the output dependency dl holds (does not
+ * hold, if negate is set), for a guard that reads the local definitions of dl.
+ * The definitions are brought in scope and stored in a copy of the locals of
+ * the task, where a guard written as inline C reads them. Over a range, the
+ * data goes back if the guard holds for some index: the dependency then
+ * reaches a task that needs the data on the host, or a data collection.
+ */
+static void jdf_generate_code_pushout_with_local_defs(const jdf_t *jdf,
+                                                      const jdf_function_entry_t *f,
+                                                      const jdf_dep_t *dl,
+                                                      int negate, int di)
+{
+    string_arena_t *sa = string_arena_new(64);
+    string_arena_t *sa2 = string_arena_new(64);
+    expr_info_t info = EMPTY_EXPR_INFO;
+    char *spaces;
+    int nb_open_ldef;
+
+    info.sa = sa2;
+    info.prefix = "";
+    info.suffix = "";
+    info.assignments = "&"JDF2C_NAMESPACE"_tmp_locals";
+
+    coutput("  {  /* dependency of line %d, with its local definitions */\n"
+            "    %s "JDF2C_NAMESPACE"_tmp_locals = this_task->locals; (void)"JDF2C_NAMESPACE"_tmp_locals;\n",
+            JDF_OBJECT_LINENO(dl), parsec_get_name(jdf, f, "parsec_assignment_t"));
+    nb_open_ldef = jdf_local_defs_open(sa, "    ", dl->local_defs, NULL,
+                                       JDF2C_NAMESPACE"_tmp_locals.", &info);
+    spaces = strdup(indent(nb_open_ldef));
+    coutput("%s"
+            "    %sif( %s(%s) ) {\n"
+            "    %s  gpu_task->pushout |= (1 << %d);\n"
+            "    %s  goto "JDF2C_NAMESPACE"pushout_of_dep_%d;\n"
+            "    %s}\n",
+            string_arena_get_string(sa),
+            spaces, negate ? "!" : "", dump_expr((void**)dl->guard->guard, &info),
+            spaces, di,
+            spaces, dl->dep_index,
+            spaces);
+    string_arena_init(sa);
+    jdf_local_defs_close(sa, "    ", nb_open_ldef);
+    coutput("%s"
+            "  }\n"
+            "  "JDF2C_NAMESPACE"pushout_of_dep_%d: ;\n",
+            string_arena_get_string(sa), dl->dep_index);
+    free(spaces);
+    string_arena_free(sa);
+    string_arena_free(sa2);
 }
 
 static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
@@ -6955,6 +7574,14 @@ static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
                 testfalse = (dl->guard->callfalse != NULL) &&
                     ((dl->guard->callfalse->var == NULL ) ||
                      (!jdf_has_gpu_chore(jdf, dl->guard->callfalse->func_or_mem, dev_lower)));
+
+                /* A guard that decides, and reads the local definitions of
+                 * the dependency, is tested with them in scope */
+                if( (JDF_GUARD_UNCONDITIONAL != dl->guard->guard_type) && (testtrue != testfalse) &&
+                    jdf_expr_reads_local_defs(dl->guard->guard, dl->local_defs) ) {
+                    jdf_generate_code_pushout_with_local_defs(jdf, f, dl, testfalse, di);
+                    continue;
+                }
 
                 switch( dl->guard->guard_type ) {
                 case JDF_GUARD_UNCONDITIONAL:
