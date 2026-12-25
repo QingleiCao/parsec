@@ -63,6 +63,11 @@ if(PARSEC_HAVE_CUDA)
 
   endif( NOT TARGET CUDA::cublas )
 
+  # CUDA bodies that decline the device: every task falls back to its CPU body
+  parsec_addtest_executable(C gpu_decline)
+  target_include_directories(gpu_decline PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_decline PRIVATE "gpu_decline.jdf")
+
   # Testing for getting best device
   parsec_addtest_executable(C testing_get_best_device SOURCES "testing_get_best_device.c")
   target_link_libraries(testing_get_best_device PRIVATE tests_runtime_common)
@@ -202,6 +207,11 @@ if(PARSEC_HAVE_CUDA)
   # A GPU writer waits for the message that still reads what the previous one wrote
   parsec_addtest_executable(C dtd_gpu_remote_reader SOURCES dtd_gpu_remote_reader.c)
   target_link_libraries(dtd_gpu_remote_reader PRIVATE tests_common tests_runtime_common CUDA::cudart)
+
+  # A task that could have run on a GPU reads on the host what a GPU task wrote
+  include(ParsecCompilePTG)
+  parsec_addtest_executable(C host_read_writeback)
+  target_ptg_sources(host_read_writeback PRIVATE "host_read_writeback.jdf")
 endif(PARSEC_HAVE_CUDA)
 
 parsec_addtest_executable(C zonemalloc SOURCES zonemalloc.c)
