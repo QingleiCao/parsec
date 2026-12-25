@@ -6276,7 +6276,7 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     string_arena_t *sa_datatype   = string_arena_new(1024);
     string_arena_t *sa_cond       = string_arena_new(256);
 
-    int last_datatype_idx, continue_dependencies, type, skip_condition, generate_exit_label = 0;
+    int last_datatype_idx, continue_dependencies, type, skip_condition;
     uint32_t current_mask = 0;
     expr_info_t info = EMPTY_EXPR_INFO;
 
@@ -6406,21 +6406,21 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     }
 
     if( type == JDF_DEP_FLOW_IN ) {
-        if( 0 < strlen(string_arena_get_string(sa_coutput)) ) {
-            coutput("  if( (*flow_mask) & 0x80000000U ) { /* these are the input dependencies remote datatypes  */\n"
-                    "%s"
-                    "    goto no_mask_match;\n"
-                    "  }\n",
-                    string_arena_get_string(sa_coutput));
-            generate_exit_label = 1;
-        }
+        /* A query about an input carries the index of a flow, while the output
+         * section below matches masks of dependency indexes. Keep it out of
+         * that section even when the class has no data input: its control
+         * inputs are asked about too, and must match nothing. */
+        coutput("  if( (*flow_mask) & 0x80000000U ) { /* these are the input dependencies remote datatypes  */\n"
+                "%s"
+                "    goto no_mask_match;\n"
+                "  }\n",
+                string_arena_get_string(sa_coutput));
         type = JDF_DEP_FLOW_OUT;
         goto redo;  /* generate the code for the output dependencies */
     } else {
         coutput("\n  /* these are the output dependencies remote datatypes */\n%s", string_arena_get_string(sa_coutput));
     }
-    if( generate_exit_label )
-        coutput(" no_mask_match:\n");
+    coutput(" no_mask_match:\n");
 
     coutput("  data->data                             = NULL;\n"
             "  data->wire.forward.datatype = data->wire.layout.datatype = PARSEC_DATATYPE_NULL;\n"
@@ -6602,11 +6602,9 @@ static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
     jdf_def_list_t *stage_out_property;
     jdf_def_list_t *size_property;
     jdf_def_list_t *desc_property;
-    jdf_def_list_t *device_property;
     jdf_def_list_t *prop;
     const char *dyld;
     const char *dyldtype;
-    const char *device_expr;
     string_arena_t *sa, *sa2, *sa3;
     assignment_info_t ai;
     init_from_data_info_t ai2;
@@ -6805,42 +6803,6 @@ static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
     info.prefix = "";
     info.suffix = "";
     info.assignments = "&this_task->locals";
-    /* Generate the evaluate if a device type is set */
-    /* Get the hint for static and/or external gpu scheduling */
-    jdf_find_property( body->properties, "device", &device_property );
-    if ( NULL != device_property ) {
-        device_expr = dump_expr((void**)device_property->expr, &info);
-        coutput("static int eval_%s_%s_select_device(%s *this_task)\n"
-                "{\n"
-                "  __parsec_%s_internal_taskpool_t *__parsec_tp = (__parsec_%s_internal_taskpool_t *)this_task->taskpool; (void)__parsec_tp;\n"
-                "  int dev_prop = %s;\n"
-                "  int nb_devs_of_type, dev_index;\n"
-                "  if( NULL != this_task->selected_device ) {\n"
-                "    char tmp[MAX_TASK_STRLEN];\n"
-                "    parsec_warning(\"Task %%s property device (value %%d) has been ignored \"\n"
-                "                   \"because the task already has a selected device %%d %%s\",\n"
-                "       parsec_task_snprintf(tmp, MAX_TASK_STRLEN, (parsec_task_t *)this_task), dev_prop,\n"
-                "       this_task->selected_device->device_index, this_task->selected_device->name);\n"
-                "    return PARSEC_HOOK_RETURN_DONE;\n"
-                "  }\n"
-                "  for( dev_index = nb_devs_of_type = 0; dev_index < parsec_mca_device_enabled(); dev_index++ )\n"
-                "    if( __parsec_tp->super.super.devices_index_mask & (1 << dev_index)\n"
-                "     && parsec_mca_device_get(dev_index)->type & PARSEC_DEV_%s )\n"
-                "      nb_devs_of_type++;\n"
-                "  if( 0 == nb_devs_of_type ) return PARSEC_HOOK_RETURN_NEXT;\n"
-                "  for( int skip = dev_prop %% nb_devs_of_type, dev_index = 0; skip > 0; dev_index++)\n"
-                "    if( __parsec_tp->super.super.devices_index_mask & (1 << dev_index)\n"
-                "     && parsec_mca_device_get(dev_index)->type & PARSEC_DEV_%s )\n"
-                "      skip--;\n"
-                "  this_task->selected_device = parsec_mca_device_get(dev_index);\n"
-                "  return PARSEC_HOOK_RETURN_DONE;\n"
-                "}\n\n",
-                name, dev_upper, parsec_get_name(jdf, f, "task_t"),
-                jdf_basename, jdf_basename,
-                device_expr,
-                dev_upper,
-                dev_upper);
-    }
 
     if( is_dpcpp ) {
         /* The kernel_submit lives in the DPCPP file */
@@ -7008,6 +6970,84 @@ static void jdf_generate_code_hook_gpu(const jdf_t *jdf,
     string_arena_free(sa3);
 }
 
+/**
+ * The property device of a body becomes the evaluate of its chore, unless the
+ * body has an evaluate of its own (jdf_generate_function_incarnation_list).
+ * Among the devices of the type of the body that are enabled for the
+ * taskpool, in the order of their index, it selects the one of rank value
+ * modulo their number, counting from 0. A negative value leaves the choice to
+ * the runtime, as if the property was not there. Without a device of that
+ * type the chore is not used.
+ */
+static void jdf_generate_code_select_device(const jdf_t *jdf,
+                                            const jdf_function_entry_t *f,
+                                            const jdf_body_t *body,
+                                            const char *name,
+                                            const char *type_upper)
+{
+    jdf_def_list_t *device_property = NULL, *evaluate_property = NULL;
+    expr_info_t info = EMPTY_EXPR_INFO;
+    assignment_info_t ai;
+    string_arena_t *sa, *sa2;
+
+    jdf_find_property(body->properties, "device", &device_property);
+    jdf_find_property(body->properties, JDF_BODY_PROP_EVALUATE, &evaluate_property);
+    if( (NULL == device_property) || (NULL != evaluate_property) )
+        return;
+
+    sa  = string_arena_new(64);
+    sa2 = string_arena_new(64);
+    ai.sa = sa2;
+    ai.holder = "this_task->locals.";
+    ai.expr = NULL;
+    coutput("static int eval_%s_%s_select_device(%s *this_task)\n"
+            "{\n"
+            "  __parsec_%s_internal_taskpool_t *__parsec_tp = (__parsec_%s_internal_taskpool_t *)this_task->taskpool;\n"
+            "%s",
+            name, type_upper, parsec_get_name(jdf, f, "task_t"),
+            jdf_basename, jdf_basename,
+            UTIL_DUMP_LIST(sa, f->locals, next,
+                           dump_local_assignments, &ai, "", "  ", "\n", "\n"));
+
+    info.sa = sa;
+    info.prefix = "";
+    info.suffix = "";
+    info.assignments = "&this_task->locals";
+    coutput("  int dev_prop = %s;\n"
+            "  int nb_devs_of_type = 0, dev_index;\n"
+            "  (void)__parsec_tp;\n"
+            "\n"
+            "  if( NULL != this_task->selected_device ) {\n"
+            "    char tmp[MAX_TASK_STRLEN];\n"
+            "    parsec_warning(\"Task %%s property device (value %%d) has been ignored \"\n"
+            "                   \"because the task already has a selected device %%d %%s\",\n"
+            "       parsec_task_snprintf(tmp, MAX_TASK_STRLEN, (parsec_task_t *)this_task), dev_prop,\n"
+            "       this_task->selected_device->device_index, this_task->selected_device->name);\n"
+            "    return PARSEC_HOOK_RETURN_DONE;\n"
+            "  }\n"
+            "  if( dev_prop < 0 ) return PARSEC_HOOK_RETURN_DONE;  /* the runtime chooses */\n"
+            "  for( dev_index = 0; dev_index < parsec_mca_device_enabled(); dev_index++ )\n"
+            "    if( (__parsec_tp->super.super.devices_index_mask & (1 << dev_index))\n"
+            "     && (parsec_mca_device_get(dev_index)->type & PARSEC_DEV_%s) )\n"
+            "      nb_devs_of_type++;\n"
+            "  if( 0 == nb_devs_of_type ) return PARSEC_HOOK_RETURN_NEXT;\n"
+            "  dev_prop %%= nb_devs_of_type;\n"
+            "  for( dev_index = 0; dev_index < parsec_mca_device_enabled(); dev_index++ )\n"
+            "    if( (__parsec_tp->super.super.devices_index_mask & (1 << dev_index))\n"
+            "     && (parsec_mca_device_get(dev_index)->type & PARSEC_DEV_%s)\n"
+            "     && (0 == dev_prop--) )\n"
+            "      break;\n"
+            "  assert(dev_index < parsec_mca_device_enabled());\n"
+            "  this_task->selected_device = parsec_mca_device_get(dev_index);\n"
+            "  return PARSEC_HOOK_RETURN_DONE;\n"
+            "}\n\n",
+            dump_expr((void**)device_property->expr, &info),
+            type_upper, type_upper);
+
+    string_arena_free(sa);
+    string_arena_free(sa2);
+}
+
 static void jdf_generate_code_hook(const jdf_t *jdf,
                                    const jdf_function_entry_t *f,
                                    const jdf_body_t* body,
@@ -7043,6 +7083,7 @@ static void jdf_generate_code_hook(const jdf_t *jdf,
     }
     type_upper = strdup_upper(NULL == type_property ? "CPU" : type_property->expr->jdf_var);
     coutput("#if defined(PARSEC_HAVE_DEV_%s_SUPPORT)\n", type_upper);
+    jdf_generate_code_select_device(jdf, f, body, name, type_upper);
     if( NULL != type_property) {
 
         if (!strcasecmp(type_property->expr->jdf_var, "cuda")
@@ -7717,6 +7758,31 @@ static void jdf_check_relatives( jdf_function_entry_t *f, jdf_dep_flags_t flow_t
         string_arena_init((SA_DATATYPE));                               \
     }
 
+/**
+ * The local definitions of a dependency that are not nested in a range of that
+ * dependency are declared in the block of the flow, which all the dependencies
+ * of the flow that go in the direction flow_type share. Tell if a dependency
+ * that comes before dep in the flow has declared name there, in which case dep
+ * reuses the variable: a second declaration in the same block does not compile.
+ */
+static int
+jdf_ldef_declared_by_previous_dep(const jdf_dataflow_t *fl, const jdf_dep_t *dep,
+                                  jdf_dep_flags_t flow_type, const char *name)
+{
+    const jdf_dep_t *prev;
+    jdf_expr_t *ld;
+
+    for(prev = fl->deps; prev != dep; prev = prev->next) {
+        if( !(prev->dep_flags & flow_type) ) continue;
+        if( JDF_IS_DEP_WRITE_ONLY_INPUT_TYPE(prev) ) continue;
+        for(ld = jdf_expr_lv_first(prev->local_defs); ld != NULL; ld = jdf_expr_lv_next(prev->local_defs, ld)) {
+            if( 0 == strcmp(ld->alias, name) ) return 1;
+            if( JDF_RANGE == ld->op ) break;  /* the following ones are declared inside the loop on this one */
+        }
+    }
+    return 0;
+}
+
 static void
 jdf_generate_code_iterate_successors_or_predecessors(const jdf_t *jdf,
                                                      const jdf_function_entry_t *f,
@@ -7880,7 +7946,10 @@ jdf_generate_code_iterate_successors_or_predecessors(const jdf_t *jdf,
                 for(ld = jdf_expr_lv_first(dl->local_defs); ld != NULL; ld = jdf_expr_lv_next(dl->local_defs, ld)) {
                     assert(NULL != ld->alias);
                     assert(-1 != ld->ldef_index);
-                    string_arena_add_string(sa_coutput, "%s  int %s;\n", indent(nb_open_ldef), ld->alias);
+                    if( (nb_open_ldef > 0) ||
+                        !jdf_ldef_declared_by_previous_dep(fl, dl, flow_type, ld->alias) ) {
+                        string_arena_add_string(sa_coutput, "%s  int %s;\n", indent(nb_open_ldef), ld->alias);
+                    }
                     if(JDF_RANGE == ld->op) {
                         string_arena_add_string(sa_coutput,
                                                 "%s  for( %s = %s;",
