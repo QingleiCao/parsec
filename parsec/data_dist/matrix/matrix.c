@@ -152,6 +152,11 @@ parsec_tiled_matrix_destroy( parsec_tiled_matrix_t *tdesc )
     parsec_data_collection_t *dc = (parsec_data_collection_t*)tdesc;
     parsec_type_free(&dc->default_dtt);
 
+    if( tdesc->dtype & parsec_matrix_sbc_type ) {
+        parsec_matrix_sbc_t *sbc = (parsec_matrix_sbc_t*)tdesc;
+        free(sbc->col_offset);
+        sbc->col_offset = NULL;
+    }
     parsec_tiled_matrix_destroy_data( tdesc );
     parsec_data_collection_destroy( dc );
 }
