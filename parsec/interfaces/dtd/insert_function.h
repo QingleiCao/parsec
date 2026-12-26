@@ -272,6 +272,11 @@ parsec_dtd_tile_t * parsec_dtd_tile_new(parsec_taskpool_t *dtd_tp, int rank);
 /**
  * Thread-safety contract for DTD insertion.
  *
+ * The threads that insert or flush must be threads of PaRSEC: the thread that called
+ * parsec_init(), or a thread that executes the body of a task. Any other thread,
+ * such as one from pthread_create() or the workers of an OpenMP region, stops the
+ * program with an error.
+ *
  * A DTD taskpool may be fed by multiple producer threads once all task classes
  * used by those producers have been created, fully configured with chores, and
  * registered in the taskpool. Task-class creation, direct-insert first use that

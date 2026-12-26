@@ -36,6 +36,10 @@ parsec_addtest_cmd(dsl/dtd/tile_version ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_ti
 parsec_addtest_cmd(dsl/dtd/global_id_for_dc_assumed ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_global_id_for_dc_assumed)
 parsec_addtest_cmd(dsl/dtd/hierarchy ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_hierarchy)
 parsec_addtest_cmd(dsl/dtd/insert_task_interface ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_task_interface)
+foreach(_case first again)
+  parsec_addtest_cmd(dsl/dtd/insert_unknown_thread:${_case} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_unknown_thread ${_case})
+  set_tests_properties(dsl/dtd/insert_unknown_thread:${_case} PROPERTIES PASS_REGULAR_EXPRESSION "can only be inserted or flushed by the thread")
+endforeach()
 parsec_addtest_cmd(dsl/dtd/flag_dont_track ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_flag_dont_track)
 parsec_addtest_cmd(dsl/dtd/atomic_write ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_atomic_write)
 
