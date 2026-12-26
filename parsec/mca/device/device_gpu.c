@@ -1753,6 +1753,29 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                     gpu_mem_lru_cycling = (NULL == gpu_mem_lru_cycling) ? lru_gpu_elem : gpu_mem_lru_cycling;  /* update the cycle detector */
                     goto find_another_data;
                 }
+                /* An emptied copy is in none of our lists: its data releases
+                 * it, and nothing else does. The data of a collection goes with
+                 * the collection, and self-contained data that only its copies
+                 * hold goes with the last of them. Self-contained data that
+                 * somebody else holds too, as the data of a NEW flow is, may
+                 * never be released, and the copy left attached to it would
+                 * still be alive when this device is torn down. Copies attach
+                 * under the lock we hold, so the two counts are read together;
+                 * a reference taken for the time of a call makes us keep a copy
+                 * we could have emptied, which costs a retry and nothing else.
+                 */
+                if( keep_as_placeholder && (NULL == oldmaster->dc) &&
+                    (oldmaster->super.obj_reference_count > oldmaster->nb_copies) ) {
+                    parsec_list_nolock_push_back(&gpu_device->gpu_mem_lru, &lru_gpu_elem->super);
+                    gpu_mem_lru_cycling = (NULL == gpu_mem_lru_cycling) ? lru_gpu_elem : gpu_mem_lru_cycling;  /* update the cycle detector */
+                    PARSEC_DEBUG_VERBOSE(20, parsec_gpu_output_stream,
+                                         "GPU[%d:%s]:%s: Push back LRU-retrieved GPU copy %p [ref_count %d] original %p : its data may outlive the device",
+                                         gpu_device->super.device_index, gpu_device->super.name, task_name,
+                                         lru_gpu_elem, lru_gpu_elem->super.super.obj_reference_count,
+                                         lru_gpu_elem->original);
+                    parsec_atomic_unlock( &oldmaster->lock );
+                    goto find_another_data;
+                }
                 for( j = 0; j < i; j++ ) {
                     if( NULL == this_task->data[j].data_in ) continue;
                     if( this_task->data[j].data_in->original == oldmaster ) {
