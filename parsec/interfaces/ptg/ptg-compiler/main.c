@@ -500,6 +500,13 @@ int main(int argc, char *argv[])
               &current_jdf) < 0 ) {
         return 1;
     }
+    /* Some fatal errors are found while the code is generated. Remove the
+     * incomplete files, or make would consider them up to date. */
+    if( jdf_nb_fatal_errors > 0 ) {
+        (void)remove(JDF_COMPILER_GLOBAL_ARGS.output_c);
+        (void)remove(JDF_COMPILER_GLOBAL_ARGS.output_h);
+        return 1;
+    }
 
     /* Compile the file */
     if(JDF_COMPILER_GLOBAL_ARGS.compile) {

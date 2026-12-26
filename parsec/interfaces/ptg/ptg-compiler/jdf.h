@@ -24,6 +24,7 @@
 void jdf_prepare_parsing(void);
 void jdf_warn(int lineno, const char *format, ...);
 void jdf_fatal(int lineno, const char *format, ...);
+extern int jdf_nb_fatal_errors;  /**< Number of calls to jdf_fatal */
 
 typedef struct jdf_object_t {
     uint32_t    refcount;
