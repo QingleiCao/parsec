@@ -57,7 +57,8 @@ typedef enum PARSEC_PINS_FLAG {
 extern uint64_t parsec_pins_enable_mask;
 extern const char *parsec_pins_enable_default_names;
 
-#define PARSEC_PINS_FLAG_MASK(_flag) ((_flag)>>1)
+/* One bit per event, shared by its BEGIN and END flags */
+#define PARSEC_PINS_FLAG_MASK(_flag) (UINT64_C(1) << ((_flag)>>1))
 #define PARSEC_PINS_FLAG_ENABLED(_flag) (parsec_pins_enable_mask & PARSEC_PINS_FLAG_MASK(_flag))
 
 BEGIN_C_DECLS
