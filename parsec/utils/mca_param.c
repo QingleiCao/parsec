@@ -103,7 +103,6 @@ static bool initialized = false;
 #if defined(__WINDOWS__)
 static int read_keys_from_registry(HKEY hKey, char *sub_key, char *current_name);
 #endif  /* defined(__WINDOWS__) */
-static int read_files(char *file_list);
 static int param_register(const char *type_name,
                           const char *component_name,
                           const char *param_name,
@@ -213,7 +212,7 @@ int parsec_mca_param_recache_files(void)
                                           "Path for MCA configuration files containing default parameter values",
                                           false, false, files, &new_files);
 
-    read_files(new_files);
+    parsec_mca_param_read_files(new_files);
 #if defined(__WINDOWS__)
     read_keys_from_registry(HKEY_LOCAL_MACHINE, "SOFTWARE\\PARSEC", NULL);
     read_keys_from_registry(HKEY_CURRENT_USER, "SOFTWARE\\PARSEC", NULL);
@@ -907,9 +906,9 @@ int parsec_mca_param_finalize(void)
     return PARSEC_SUCCESS;
 }
 
-static int read_files(char *file_list)
+int parsec_mca_param_read_files(char *file_list)
 {
-    int i, count;
+    int i, count, rc = PARSEC_SUCCESS;
     char **files;
 
     /* Iterate through all the files passed in -- read them in reverse
@@ -921,12 +920,14 @@ static int read_files(char *file_list)
 
     parsec_util_keyval_parse_init();
     for (i = count - 1; i >= 0; --i) {
-        parsec_mca_parse_paramfile(files[i]);
+        if (PARSEC_ERR_NOT_FOUND == parsec_mca_parse_paramfile(files[i])) {
+            rc = PARSEC_ERR_NOT_FOUND;
+        }
     }
     parsec_util_keyval_parse_finalize();
     parsec_argv_free(files);
 
-    return PARSEC_SUCCESS;
+    return rc;
 }
 
 /**
