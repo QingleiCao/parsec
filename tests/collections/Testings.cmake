@@ -11,6 +11,10 @@ set_tests_properties(collections/vector_distrib PROPERTIES TIMEOUT 30)
 if( MPI_C_FOUND )
     parsec_addtest_cmd(collections/redistribute:mp ${MPI_TEST_CMD_LIST} 8 collections/redistribute/testing_redistribute -M 2400 -N 2400 -a 2400 -A 2400 -t 300 -T 300 -b 200 -B 200 -m 2000 -n 2000 -I 30 -J 40 -i 100 -j 121 -v -z -x -P 2 -Q 4 -p 4 -q 2)
 
+    # Every element type, on one process and on four
+    parsec_addtest_cmd(collections/redistribute_types ${SHM_TEST_CMD_LIST} collections/redistribute/testing_redistribute_types)
+    parsec_addtest_cmd(collections/redistribute_types:mp ${MPI_TEST_CMD_LIST} 4 collections/redistribute/testing_redistribute_types)
+
     set(PARSEC_REDISTRIBUTE_SMALL_ARGS
         -M 12 -N 12 -a 12 -A 12
         -t 2 -T 2 -b 2 -B 2

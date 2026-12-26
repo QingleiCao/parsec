@@ -28,6 +28,7 @@ parsec_redistribute_New(parsec_tiled_matrix_t *dcY,
                         int disi_T, int disj_T)
 {
     parsec_taskpool_t* redistribute_taskpool;
+    parsec_datatype_t elt_type;
     int num_cols;
 
     if( size_row < 1 || size_col < 1 ) {
@@ -69,6 +70,13 @@ parsec_redistribute_New(parsec_tiled_matrix_t *dcY,
         return NULL;
     }
 
+    if( !redistribute_same_element_size(dcY, dcT) ) {
+        if( 0 == dcY->super.myrank )
+            parsec_warning("ERROR: SOURCE and TARGET should have elements of the same size\n");
+        return NULL;
+    }
+    parsec_translate_matrix_type(dcY->mtype, &elt_type);
+
     /* Check distribution, and determine batch size: num_col */
     num_cols = redistribute_pair_num_cols(dcY, dcT, size_col);
     if( num_cols <= 0 ) {
@@ -92,7 +100,7 @@ parsec_redistribute_New(parsec_tiled_matrix_t *dcY,
         taskpool->_g_NT = (n_T_END-n_T_START)/taskpool->_g_num_col;
 
         parsec_matrix_adt_define_rect(&taskpool->arenas_datatypes[PARSEC_redistribute_reshuffle_DEFAULT_ADT_IDX],
-                         MY_TYPE, dcY->mb, dcY->nb, dcY->mb);
+                         elt_type, dcY->mb, dcY->nb, dcY->mb);
         /* General version */
     } else {
         parsec_redistribute_taskpool_t* taskpool = NULL;
@@ -101,7 +109,7 @@ parsec_redistribute_New(parsec_tiled_matrix_t *dcY,
          */
         int R = 0;
 
-        taskpool = parsec_redistribute_new(dcY, dcT, size_row, size_col, disi_Y, disj_Y, disi_T, disj_T, R);
+        taskpool = parsec_redistribute_new(dcY, dcT, size_row, size_col, disi_Y, disj_Y, disi_T, disj_T, R, elt_type);
         taskpool->_g_num_col = num_cols;
         redistribute_taskpool = (parsec_taskpool_t*)taskpool;
 
@@ -111,16 +119,16 @@ parsec_redistribute_New(parsec_tiled_matrix_t *dcY,
         taskpool->_g_NT = (n_T_END-n_T_START)/taskpool->_g_num_col;
 
         parsec_matrix_adt_define_square(&taskpool->arenas_datatypes[PARSEC_redistribute_DEFAULT_ADT_IDX],
-                         MY_TYPE, 1);
+                         elt_type, 1);
 
         int Y_LDA = dcY->storage == PARSEC_MATRIX_LAPACK ? dcY->llm : dcY->mb;
         int T_LDA = dcT->storage == PARSEC_MATRIX_LAPACK ? dcT->llm : dcT->mb;
 
         parsec_matrix_adt_define_rect(&taskpool->arenas_datatypes[PARSEC_redistribute_TARGET_ADT_IDX],
-                         MY_TYPE, dcT->mb, dcT->nb, T_LDA);
+                         elt_type, dcT->mb, dcT->nb, T_LDA);
 
         parsec_matrix_adt_define_rect(&taskpool->arenas_datatypes[PARSEC_redistribute_INNER_ADT_IDX],
-                         MY_TYPE, dcY->mb-2*R, dcY->nb-2*R, Y_LDA);
+                         elt_type, dcY->mb-2*R, dcY->nb-2*R, Y_LDA);
     }
 
     return redistribute_taskpool;

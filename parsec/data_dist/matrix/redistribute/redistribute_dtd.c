@@ -24,6 +24,7 @@ static int SOURCE;
  * @details
  * Copy data for Y to T
  *
+ * @param [in] elt_size: size of an element, in bytes
  * @param [out] T: data, already distributed and allocated
  * @param [in] Y: data, already distributed and allocated
  * @param [in] mb_Y: row tile size
@@ -46,7 +47,7 @@ static int SOURCE;
  * @param [in] j_start_T: column displacement of T
  */
 void
-CORE_redistribute_dtd(DTYPE *T, DTYPE *Y, int mb_Y, int nb_Y, int m_Y, int n_Y,
+CORE_redistribute_dtd(size_t elt_size, void *T, void *Y, int mb_Y, int nb_Y, int m_Y, int n_Y,
                       int m_Y_start, int m_Y_end, int n_Y_start, int n_Y_end, int i_start,
                       int i_end, int j_start, int j_end, int mb_T, int mb_T_inner,
                       int nb_T_inner, int R, int i_start_T, int j_start_T)
@@ -67,45 +68,45 @@ CORE_redistribute_dtd(DTYPE *T, DTYPE *Y, int mb_Y, int nb_Y, int m_Y, int n_Y,
     if( m_Y == m_Y_start ){
         /* North west corner */
         if( n_Y == n_Y_start ){
-            MOVE_SUBMATRIX(TL_row, TL_col, Y, i_start+R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, TL_row, TL_col, Y, i_start+R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* North bar*/
         else if( (n_Y > n_Y_start) && (n_Y < n_Y_end) ){
-            MOVE_SUBMATRIX(TL_row, nb_Y_inner, Y, i_start+R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, TL_row, nb_Y_inner, Y, i_start+R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* North east corner */
         else if( (n_Y == n_Y_end) && (n_Y_start != n_Y_end) ){
-            MOVE_SUBMATRIX(TL_row, j_end+1, Y, i_start+R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, TL_row, j_end+1, Y, i_start+R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
     }
 
     else if( (m_Y > m_Y_start) && (m_Y < m_Y_end) ){
         /* West bar*/
         if( n_Y == n_Y_start ){
-            MOVE_SUBMATRIX(mb_Y_inner, TL_col, Y, R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, mb_Y_inner, TL_col, Y, R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* Inner tile*/
         else if( (n_Y > n_Y_start) && (n_Y < n_Y_end) ){
-            MOVE_SUBMATRIX(mb_Y_inner, nb_Y_inner, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, mb_Y_inner, nb_Y_inner, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* East bar*/
         else if( (n_Y == n_Y_end) && (n_Y_start != n_Y_end) ){
-            MOVE_SUBMATRIX(mb_Y_inner, j_end+1, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, mb_Y_inner, j_end+1, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
     }
 
     else if( (m_Y == m_Y_end) && (m_Y_start != m_Y_end) ){
         /* South west corner */
         if( n_Y == n_Y_start ){
-            MOVE_SUBMATRIX(i_end+1, TL_col, Y, R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, i_end+1, TL_col, Y, R, j_start+R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* South bar*/
         else if( (n_Y > n_Y_start) && (n_Y < n_Y_end) ){
-            MOVE_SUBMATRIX(i_end+1, nb_Y_inner, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, i_end+1, nb_Y_inner, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
         /* South east corner */
         else if( (n_Y == n_Y_end) && (n_Y_start != n_Y_end) ){
-            MOVE_SUBMATRIX(i_end+1, j_end+1, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
+            MOVE_SUBMATRIX_ESIZE(elt_size, i_end+1, j_end+1, Y, R, R, mb_Y, T, i_start_T, j_start_T, mb_T);
         }
     }
 }
@@ -135,12 +136,13 @@ static int parsec_core_redistribute_dtd(parsec_execution_stream_t *es, parsec_ta
     int nb_T_inner;
     int i_start_T;
     int j_start_T;
+    int elt_size;
 
     parsec_dtd_unpack_args(this_task, &T, &Y, &mb_Y, &nb_Y, &m_Y, &n_Y, &m_Y_start, &m_Y_end,
                                       &n_Y_start, &n_Y_end, &i_start, &i_end, &j_start, &j_end,
-                                      &mb_T, &mb_T_inner, &nb_T_inner, &i_start_T, &j_start_T);
+                                      &mb_T, &mb_T_inner, &nb_T_inner, &i_start_T, &j_start_T, &elt_size);
 
-    CORE_redistribute_dtd(T, Y, mb_Y, nb_Y, m_Y, n_Y, m_Y_start, m_Y_end, n_Y_start,
+    CORE_redistribute_dtd(elt_size, T, Y, mb_Y, nb_Y, m_Y, n_Y, m_Y_start, m_Y_end, n_Y_start,
                             n_Y_end, i_start, i_end, j_start, j_end, mb_T, mb_T_inner,
                             nb_T_inner, 0, i_start_T, j_start_T);
 
@@ -168,6 +170,7 @@ insert_task(parsec_execution_stream_t *es, parsec_task_t *this_task)
     int sizei_T, sizej_T, i_start_T, j_start_T;
     int m_Y_start, n_Y_start, m_Y_end, n_Y_end;
     int mb_T_inner, nb_T_inner;
+    int elt_size = parsec_datadist_getsizeoftype(dcY->mtype);
 
     /* Global parameters */
     int mb_Y_INNER = dcY->mb;
@@ -224,6 +227,7 @@ insert_task(parsec_execution_stream_t *es, parsec_task_t *this_task)
                                              sizeof(int), &nb_T_inner, PARSEC_VALUE,
                                              sizeof(int), &i_start_T, PARSEC_VALUE,
                                              sizeof(int), &j_start_T, PARSEC_VALUE,
+                                             sizeof(int), &elt_size, PARSEC_VALUE,
                                              PARSEC_DTD_ARG_END );
                 }
             }
@@ -249,13 +253,14 @@ static int parsec_core_redistribute_reshuffle_dtd(parsec_execution_stream_t *es,
     int lda;
     int m_T;
     int m_T_END;
+    int elt_size;
 
-    parsec_dtd_unpack_args(this_task, &T, &Y, &mb, &nb, &lda, &m_T, &m_T_END);
+    parsec_dtd_unpack_args(this_task, &T, &Y, &mb, &nb, &lda, &m_T, &m_T_END, &elt_size);
 
     if( m_T == m_T_END ) {
-        CORE_redistribute_reshuffle_copy(T, Y, mb, nb, lda, lda);
+        CORE_redistribute_reshuffle_copy(elt_size, T, Y, mb, nb, lda, lda);
     } else {
-        memcpy((void *)T, (void *)Y, mb*nb*sizeof(DTYPE));
+        memcpy(T, Y, (size_t)elt_size*mb*nb);
     }
 
     return PARSEC_HOOK_RETURN_DONE;
@@ -278,6 +283,7 @@ insert_task_reshuffle(parsec_execution_stream_t *es, parsec_task_t *this_task)
 
     /* Parameters */
     int m_Y, n_Y, m_T, n_T, mb, nb, count = 0;
+    int elt_size = parsec_datadist_getsizeoftype(dcY->mtype);
     int m_Y_START = disi_Y / dcY->mb;
     int n_Y_START = disj_Y / dcY->nb;
     int m_T_START = disi_T / dcT->mb;
@@ -304,6 +310,7 @@ insert_task_reshuffle(parsec_execution_stream_t *es, parsec_task_t *this_task)
                                    sizeof(int), &dcT->mb, PARSEC_VALUE,
                                    sizeof(int), &m_T, PARSEC_VALUE,
                                    sizeof(int), &m_T_END, PARSEC_VALUE,
+                                   sizeof(int), &elt_size, PARSEC_VALUE,
                                    PARSEC_DTD_ARG_END );
         }
     }
@@ -336,6 +343,7 @@ parsec_redistribute_New_dtd(parsec_context_t *parsec,
                             int disi_T, int disj_T)
 {
     parsec_arena_datatype_t *adt;
+    parsec_datatype_t elt_type;
     if( size_row < 1 || size_col < 1 ) {
         if( 0 == dcY->super.myrank )
             parsec_warning("ERROR: Submatrix size should be bigger than 1\n");
@@ -375,6 +383,13 @@ parsec_redistribute_New_dtd(parsec_context_t *parsec,
         return PARSEC_ERROR;
     }
 
+    if( !redistribute_same_element_size(dcY, dcT) ) {
+        if( 0 == dcY->super.myrank )
+            parsec_warning("ERROR: SOURCE and TARGET should have elements of the same size\n");
+        return PARSEC_ERROR;
+    }
+    parsec_translate_matrix_type(dcY->mtype, &elt_type);
+
     /* Initializing dc for dtd */
     parsec_dtd_data_collection_init((parsec_data_collection_t *)dcY);
 
@@ -385,10 +400,10 @@ parsec_redistribute_New_dtd(parsec_context_t *parsec,
     parsec_taskpool_t *dtd_tp = parsec_dtd_taskpool_new();
 
     /* Allocating data arrays to be used by comm engine */
-    adt = parsec_matrix_adt_new_rect(MY_TYPE, dcT->mb, dcT->nb, dcT->mb);
+    adt = parsec_matrix_adt_new_rect(elt_type, dcT->mb, dcT->nb, dcT->mb);
     parsec_dtd_attach_arena_datatype(parsec, adt, &TARGET);
 
-    adt = parsec_matrix_adt_new_rect(MY_TYPE, dcY->mb, dcY->nb, dcY->mb);
+    adt = parsec_matrix_adt_new_rect(elt_type, dcY->mb, dcY->nb, dcY->mb);
     parsec_dtd_attach_arena_datatype(parsec, adt, &SOURCE);
 
     /* Registering the handle with parsec context */
