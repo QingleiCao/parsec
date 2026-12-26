@@ -2763,7 +2763,17 @@ parsec_device_data_stage_in( parsec_device_gpu_module_t* gpu_device,
                                      candidate, flow->name);
             }
             if( (PARSEC_FLOW_ACCESS_WRITE & type) && (gpu_task->task_type != PARSEC_GPU_TASK_TYPE_PREFETCH) ) {
+                /* The copy this task is handed need not be the one that is
+                 * owned: whoever produced it may have had it pushed out to the
+                 * host since, which leaves it shared. Writing it makes it the
+                 * owned one again. */
+                parsec_atomic_lock( &original->lock );
                 candidate->version++;
+                if( PARSEC_DATA_STATUS_UNDER_TRANSFER != candidate->data_transfer_status ) {
+                    (void)parsec_data_start_transfer_ownership_to_copy(original, gpu_device->super.device_index, (uint8_t)type);
+                    parsec_data_end_transfer_ownership_to_copy(original, gpu_device->super.device_index, (uint8_t)type);
+                }
+                parsec_atomic_unlock( &original->lock );
                 parsec_list_item_ring_chop((parsec_list_item_t *)candidate);
                 PARSEC_LIST_ITEM_SINGLETON(candidate);
             }
