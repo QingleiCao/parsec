@@ -23,6 +23,7 @@ void debug_mark_exe(int th, int vp, const struct parsec_task_s *ctx)
                             th, vp, msg);
 }
 
+#if defined(DISTRIBUTED)
 void debug_mark_ctl_msg_activate_sent(int to, const void *b, const struct remote_dep_wire_activate_s *m)
 {
     char task[MAX_TASK_STRLEN];
@@ -93,5 +94,7 @@ void debug_mark_dta_msg_end_recv(int tag)
 {
     parsec_debug_history_add("Mark: Done receiving data with tag %d\n", tag);
 }
+
+#endif /* defined(DISTRIBUTED) */
 
 #endif /* defined(PARSEC_DEBUG_HISTORY) */
