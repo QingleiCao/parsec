@@ -167,6 +167,12 @@ typedef struct parsec_gpu_flow_info_s {
                                         * that no DSL has to know the rule for the completion to be
                                         * safe.
                                         */
+    void                     *resize_to; /* A larger device buffer reserved for the copy of a flow that
+                                          * writes it and asks for more room (flow_span) than the copy
+                                          * has. The push stage copies the content there once the
+                                          * transfers of the task are issued, and its completion gives
+                                          * the buffer to the copy. NULL otherwise.
+                                          */
 
 } parsec_gpu_flow_info_t;
 

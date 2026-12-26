@@ -67,6 +67,12 @@ void *zone_malloc(zone_malloc_t *gdata, size_t size);
 void zone_free(zone_malloc_t *gdata, void *add);
 
 /**
+ * Size in bytes of the allocation that starts at add, as zone_malloc rounded
+ * it up; 0 if no allocation starts there.
+ */
+size_t zone_malloc_size(zone_malloc_t *gdata, const void *add);
+
+/**
  * Computes how much memory is in use
  */
 size_t zone_in_use(zone_malloc_t *gdata);
