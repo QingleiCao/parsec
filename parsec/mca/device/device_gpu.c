@@ -6277,6 +6277,46 @@ parsec_device_kernel_pop( parsec_device_gpu_module_t   *gpu_device,
 }
 
 /**
+ *  @brief Pop the tasks of @p *ring that have nothing to send to the host, and
+ *  leave the others in @p *ring. Such a task queues no work on the stream, so it
+ *  needs none of its event slots: waiting for one, behind the transfers of other
+ *  tasks, would only delay its completion and so its successors.
+ *  The commands that give back the reader of a device to device transfer are
+ *  among them, so they still pop before the next kernel that writes the copy.
+ *
+ *  @returns the ring of the tasks that completed the stage, or NULL.
+ */
+static parsec_gpu_task_t *
+parsec_device_kernel_pop_nothing_out( parsec_device_gpu_module_t   *gpu_device,
+                                      parsec_execution_stream_t    *es,
+                                      parsec_gpu_exec_stream_t     *gpu_stream,
+                                      parsec_gpu_task_t           **ring )
+{
+    parsec_gpu_task_t *done_ring = NULL, *other_ring = NULL, *iter, *next;
+
+    if( !parsec_device_skip_empty_events ) {
+        return NULL;  /* every task is to have its event */
+    }
+    for( iter = *ring; NULL != iter; iter = next ) {
+        next = parsec_gpu_task_ring_pop(iter);
+        if( (PARSEC_GPU_TASK_TYPE_D2D_COMPLETE != iter->task_type) &&
+            ((PARSEC_GPU_TASK_TYPE_KERNEL != iter->task_type) || (0 != iter->pushout)) ) {
+            parsec_gpu_task_ring_append(&other_ring, iter);
+            continue;
+        }
+        (void)parsec_device_kernel_pop(gpu_device, es, iter, gpu_stream);
+        /* With nothing to send the pop only gives the copies back, it cannot fail */
+        assert( (0 == iter->last_status) && (NULL == iter->complete_stage) );
+#if defined(PARSEC_PROF_TRACE)
+        parsec_gpu_profile_event_complete(gpu_stream, iter, 0);
+#endif
+        parsec_gpu_task_ring_append(&done_ring, iter);
+    }
+    *ring = other_ring;
+    return done_ring;
+}
+
+/**
  * Make sure all data on the device is correctly put back into the queues.
  */
 static int
@@ -7085,6 +7125,7 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
     parsec_gpu_task_t *gpu_task = (parsec_gpu_task_t*)_gpu_task;
     parsec_gpu_task_t *failed_batch = NULL;
     parsec_gpu_task_t *evacuation = NULL;
+    parsec_gpu_task_t *nothing_out;  /* tasks that completed the stage out with nothing to send to the host */
     parsec_gpu_task_t *release_ring, *iter, *ring_next;
     /* The stream the terminal failure came from, and the only one this manager
      * ever waits on: the copies of a device being taken apart must not still be
@@ -7346,6 +7387,7 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
                             parsec_task_snprintf(tmp, MAX_TASK_STRLEN, gpu_task->ec));
     }
     /* Task is ready to move the data back to main memory */
+    nothing_out = parsec_device_kernel_pop_nothing_out(gpu_device, es, gpu_device->exec_stream[1], &gpu_task);
     rc = parsec_device_progress_stream_batch( gpu_device,
                                               es,
                                               gpu_device->exec_stream[1],
@@ -7353,12 +7395,19 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
                                               gpu_task, &progress_task );
     if( rc < 0 ) {
         if( (PARSEC_HOOK_RETURN_ERROR == rc) || (PARSEC_HOOK_RETURN_DISABLE == rc) ) {
+            if( NULL != nothing_out ) {
+                /* As the tasks that complete the stage along with a failed one */
+                parsec_gpu_release_withdrawn_tasks(gpu_device, nothing_out);
+            }
             failure_status = rc;
             failed_batch = progress_task;
             failed_stream = gpu_device->exec_stream[1];
             progress_task = NULL;
             goto disable_gpu;
         }
+    }
+    if( NULL != nothing_out ) {
+        parsec_gpu_task_ring_append(&progress_task, nothing_out);
     }
     if( NULL != progress_task ) {
         /* We have successfully completed tasks. However, they are not gpu_task, as

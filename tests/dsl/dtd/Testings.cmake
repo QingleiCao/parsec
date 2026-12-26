@@ -80,6 +80,9 @@ if(PARSEC_HAVE_CUDA AND CMAKE_CUDA_COMPILER)
   # The application frees its CUDA copy right after the write-back a CPU reader asked for
   parsec_addtest_cmd(dsl/dtd/user_copy_detach:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_user_copy_detach --iterations 500 --mca device_cuda_enabled 2 --mca device cuda --mca runtime_num_cores 4)
   set_tests_properties(dsl/dtd/user_copy_detach:gpu PROPERTIES TIMEOUT 120)
+  # GPU tasks with nothing to send to the host must not wait for the copies of others
+  parsec_addtest_cmd(dsl/dtd/gpu_chain_busy_stage_out:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_gpu_chain_busy_stage_out --mca device_cuda_enabled 1 --mca device cuda --mca runtime_num_cores 4)
+  set_tests_properties(dsl/dtd/gpu_chain_busy_stage_out:gpu PROPERTIES TIMEOUT 60)
   # CPU writers between GPU writers of the same tiles, inserted with parsec_dtd_insert_task() or (:chore) with a task class.
   parsec_addtest_cmd(dsl/dtd/cpu_writer_after_gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cpu_writer_after_gpu --require-gpu --mca device_cuda_enabled 1 --mca device cuda)
   parsec_addtest_cmd(dsl/dtd/cpu_writer_after_gpu:atomic ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_cpu_writer_after_gpu --require-gpu --atomic --mca device_cuda_enabled 1 --mca device cuda)
