@@ -89,7 +89,7 @@ typedef enum { PARSEC_INPUT =      0x100000, /* READ               */
                PARSEC_AFFINITY    =1<<16, /* Data affinity */
                PARSEC_DONT_TRACK  =1<<17, /* Drop dependency tracking */
                PARSEC_PUSHOUT     =1<<18, /* Push GPU data back to CPU */
-               PARSEC_PULLIN      =1<<19, /* Pull data on the CPU */
+               PARSEC_PULLIN      =1<<19, /* Pull data on the CPU (accepted, but has no effect for now) */
                PARSEC_PROFILE_INFO=1<<24, /* Mark this VALUE (error if not value) to be saved as info in the profile of this task --
                                            * !! Warning: a string with the info name is expected as the next argument,
                                                 and this parameter is not allowed in the insert_task without task class */

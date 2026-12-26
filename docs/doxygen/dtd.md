@@ -418,9 +418,9 @@ should unpack their flows directly and existing ones should drop the extra
 call.
 
 Use `PARSEC_PUSHOUT` when a GPU result must be pushed back to the host or to the
-distributed owner at the end of the flow. Use `PARSEC_PULLIN` when an instance
-needs a CPU-side copy after GPU execution. Avoid unnecessary push and pull flags
-on intermediate GPU-only pipelines; they can force avoidable transfers.
+distributed owner at the end of the flow. `PARSEC_PULLIN` is accepted, but has no
+effect in the current runtime. Avoid unnecessary push flags on intermediate
+GPU-only pipelines; they can force avoidable transfers.
 
 Placement and Distributed Memory
 --------------------------------
@@ -525,9 +525,8 @@ Performance Checklist
   using the tile in the current taskpool.
 - Avoid `PARSEC_DONT_TRACK` unless the application has an independent ordering
   mechanism for the tile.
-- Minimize forced GPU host transfers. Use `PARSEC_PUSHOUT` and
-  `PARSEC_PULLIN` when the data movement is semantically needed, not as default
-  decoration.
+- Minimize forced GPU host transfers. Use `PARSEC_PUSHOUT` when the data
+  movement is semantically needed, not as default decoration.
 - Release explicit task classes after the taskpool has finished all tasks that
   use them.
 
