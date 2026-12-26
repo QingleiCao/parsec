@@ -330,6 +330,24 @@ void zone_free(zone_malloc_t *gdata, void *add)
     parsec_atomic_unlock(&gdata->lock);
 }
 
+size_t zone_malloc_size(zone_malloc_t *gdata, const void *add)
+{
+    segment_t *segment;
+    size_t size = 0;
+    off_t offset;
+
+    if( NULL == add ) return 0;
+    offset = (const char*)add - gdata->base;
+    if( (offset < 0) || (0 != (offset % gdata->unit_size)) ) return 0;
+    parsec_atomic_lock(&gdata->lock);
+    segment = SEGMENT_AT_TID(gdata, offset / gdata->unit_size);
+    if( (NULL != segment) && (SEGMENT_FULL == segment->status) ) {
+        size = gdata->unit_size * segment->nb_units;
+    }
+    parsec_atomic_unlock(&gdata->lock);
+    return size;
+}
+
 size_t zone_in_use(zone_malloc_t *gdata)
 {
     size_t ret = 0;
