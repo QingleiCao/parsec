@@ -86,6 +86,15 @@ int parsec_mca_cmd_line_process_args(parsec_cmd_line_t *cmd,
   char **params;
   char **values;
 
+  /* Read the files given with -am. The first ones have precedence. */
+
+  for (i = parsec_cmd_line_get_ninsts(cmd, "am") - 1; i >= 0; --i) {
+      char *files = parsec_cmd_line_get_param(cmd, "am", i, 0);
+      if (PARSEC_SUCCESS != parsec_mca_param_read_files(files)) {
+          fprintf(stderr, "Cannot read all the MCA parameter files given with -am: %s\n", files);
+      }
+  }
+
   /* If no relevant parameters were given, just return */
 
   if (!parsec_cmd_line_is_taken(cmd, "mca") &&

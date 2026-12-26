@@ -174,6 +174,20 @@ PARSEC_DECLSPEC int parsec_mca_param_init(void);
 PARSEC_DECLSPEC int parsec_mca_param_recache_files(void);
 
 /**
+ * Read more MCA param files, whose values replace those of the files already
+ * read
+ *
+ * @param file_list the names of the files, separated like the directories of
+ *     PATH. The first ones have precedence.
+ *
+ * @retval PARSEC_SUCCESS
+ * @retval PARSEC_ERR_NOT_FOUND if one of the files could not be read
+ *
+ * A parameter whose value was already taken from a file keeps that value.
+ */
+PARSEC_DECLSPEC int parsec_mca_param_read_files(char *file_list);
+
+/**
  * Register an integer MCA parameter that is not associated with a
  * component.
  *

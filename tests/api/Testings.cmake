@@ -65,10 +65,11 @@ if( PARSEC_HAVE_CUDA )
   parsec_addtest_cmd(api/device_config:one ${SHM_TEST_CMD_LIST} api/device_config one -- --mca device_cuda_enabled 0 --mca device_cuda_mask 2)
 endif( PARSEC_HAVE_CUDA )
 
-# The file given to runtime_vpmap
+# The files given to runtime_vpmap and to -am
 parsec_addtest_cmd(api/vpmap_file:named ${SHM_TEST_CMD_LIST} api/vpmap_file named)
 parsec_addtest_cmd(api/vpmap_file:missing ${SHM_TEST_CMD_LIST} api/vpmap_file missing)
 parsec_addtest_cmd(api/vpmap_file:everyone ${SHM_TEST_CMD_LIST} api/vpmap_file everyone)
+parsec_addtest_cmd(api/param_files ${SHM_TEST_CMD_LIST} api/param_files)
 
 parsec_addtest_cmd(api/compose ${SHM_TEST_CMD_LIST} api/compose)
 parsec_addtest_cmd(api/arena_datatype ${SHM_TEST_CMD_LIST} api/arena_datatype)
