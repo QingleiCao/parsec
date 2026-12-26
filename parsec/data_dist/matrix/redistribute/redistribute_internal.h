@@ -19,37 +19,39 @@
 #include <mpi.h>
 #endif
 
-/** @brief Define datatype, should be the same as dc source */
+/** @brief Default element type, for code that only handles this type (the tests) */
 #define DTYPE           double
 #define MY_TYPE parsec_datatype_double_t
 
-/** @brief Macro, defined copy submatrix of S (Source) to submatrix of D (Destination) */
-#define MOVE_SUBMATRIX(m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda)      \
-    do {                                                                  \
-        for(int j = 0; j < n; j++) {                                      \
-            memcpy((void *)&D[(D_j+j)*(D_lda)+D_i], (void *)&S[(S_j+j)*(S_lda)+S_i], (m)*sizeof(DTYPE));     \
-        }                                                                 \
+/** @brief Address of element (I, J) of A, whose elements are ESIZE bytes wide */
+#define REDISTRIBUTE_ELT(A, I, J, LDA, ESIZE)                             \
+    ((void *)((char *)(A) + ((size_t)(J)*(size_t)(LDA)+(size_t)(I))*(ESIZE)))
+
+/** @brief Macro, defined copy submatrix of S (Source) to submatrix of D (Destination),
+ *         with elements of ESIZE bytes */
+#define MOVE_SUBMATRIX_ESIZE(ESIZE, m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda)      \
+    do {                                                                               \
+        for(int j = 0; j < n; j++) {                                                   \
+            memcpy(REDISTRIBUTE_ELT(D, D_i, (D_j)+j, D_lda, ESIZE),                    \
+                   REDISTRIBUTE_ELT(S, S_i, (S_j)+j, S_lda, ESIZE),                    \
+                   (size_t)(m)*(ESIZE));                                               \
+        }                                                                              \
     } while(0)
 
-#define MOVE_SUBMATRIX_SEND(m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda) \
-    do {                                                                  \
-        if( m == S_lda && m == D_lda ) {                                  \
-            memcpy((void *)&D[(D_j)*(D_lda)+D_i], (void *)&S[(S_j)*(S_lda)+S_i], (m)*(n)*sizeof(DTYPE));     \
-        } else {                                                          \
-            for(int j = 0; j < n; j++)                                    \
-                memcpy((void *)&D[(D_j+j)*(D_lda)+D_i], (void *)&S[(S_j+j)*(S_lda)+S_i], (m)*sizeof(DTYPE)); \
-        }                                                                 \
+/** @brief Same, with a single copy when both sides are contiguous */
+#define MOVE_SUBMATRIX_PACKED_ESIZE(ESIZE, m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda) \
+    do {                                                                               \
+        if( m == S_lda && m == D_lda ) {                                               \
+            memcpy(REDISTRIBUTE_ELT(D, D_i, D_j, D_lda, ESIZE),                        \
+                   REDISTRIBUTE_ELT(S, S_i, S_j, S_lda, ESIZE),                        \
+                   (size_t)(m)*(size_t)(n)*(ESIZE));                                   \
+        } else {                                                                       \
+            MOVE_SUBMATRIX_ESIZE(ESIZE, m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda); \
+        }                                                                              \
     } while(0)
 
-#define MOVE_SUBMATRIX_RECEIVE(m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda) \
-    do {                                                                     \
-        if( m == S_lda && m == D_lda ) {                                     \
-            memcpy((void *)&D[(D_j)*(D_lda)+D_i], (void *)&S[(S_j)*(S_lda)+S_i], (m)*(n)*sizeof(DTYPE));     \
-        } else {                                                             \
-            for(int j = 0; j < n; j++)                                       \
-                memcpy((void *)&D[(D_j+j)*(D_lda)+D_i], (void *)&S[(S_j+j)*(S_lda)+S_i], (m)*sizeof(DTYPE)); \
-        }                                                                    \
-    } while(0)
+#define MOVE_SUBMATRIX(m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda)                   \
+    MOVE_SUBMATRIX_ESIZE(sizeof(DTYPE), m, n, S, S_i, S_j, S_lda, D, D_i, D_j, D_lda)
 
 /**
  * @brief Get size
@@ -165,11 +167,24 @@ redistribute_region_is_stored(parsec_tiled_matrix_t *dc,
 }
 
 /**
+ * @brief Check that both matrices hold elements of the same, known size
+ *
+ * @return 1 if the elements can be copied from dcY to dcT, 0 otherwise
+ */
+static inline int
+redistribute_same_element_size(parsec_tiled_matrix_t *dcY, parsec_tiled_matrix_t *dcT)
+{
+    int size_Y = parsec_datadist_getsizeoftype(dcY->mtype);
+    return (size_Y > 0) && (size_Y == parsec_datadist_getsizeoftype(dcT->mtype));
+}
+
+/**
  * @brief CORE function, used in parsec_redistribute_dtd
  *
  * @details
  * Copy data for Y to T
  *
+ * @param [in] elt_size: size of an element, in bytes
  * @param [out] T: data, already distributed and allocated
  * @param [in] Y: data, already distributed and allocated
  * @param [in] mb_Y: row tile size
@@ -189,14 +204,15 @@ redistribute_region_is_stored(parsec_tiled_matrix_t *dc,
  * @param [in] i_start_T: row displacement in T
  * @param [in] j_start_T: column displacement in T
  */
-void CORE_redistribute_dtd(DTYPE* T, DTYPE* Y, int mb_Y, int nb_Y, int m_Y, int n_Y,
-                           int m_Y_start, int m_Y_end, int n_Y_start, int n_Y_end,
-                           int i_start, int i_end, int j_start, int j_end, int mb_T_inner,
-                           int size_row, int size_col, int R, int i_start_T, int j_start_T);
+void CORE_redistribute_dtd(size_t elt_size, void *T, void *Y, int mb_Y, int nb_Y, int m_Y, int n_Y,
+                           int m_Y_start, int m_Y_end, int n_Y_start, int n_Y_end, int i_start,
+                           int i_end, int j_start, int j_end, int mb_T, int mb_T_inner,
+                           int nb_T_inner, int R, int i_start_T, int j_start_T);
 
 /**
  * @brief Copy from Y to T
  *
+ * @param [in] elt_size: size of an element, in bytes
  * @param [out] T: target
  * @param [in] Y: source
  * @param [in] mb: row size to be copied
@@ -205,8 +221,8 @@ void CORE_redistribute_dtd(DTYPE* T, DTYPE* Y, int mb_Y, int nb_Y, int m_Y, int 
  * @param [in] Y_LDA: LDA of Y
  */
 static inline void
-CORE_redistribute_reshuffle_copy(DTYPE *T, DTYPE *Y, const int mb,
+CORE_redistribute_reshuffle_copy(size_t elt_size, void *T, void *Y, const int mb,
                                  const int nb, const int T_LDA, const int Y_LDA)
 {
-    MOVE_SUBMATRIX(mb, nb, Y, 0, 0, Y_LDA, T, 0, 0, T_LDA);
+    MOVE_SUBMATRIX_ESIZE(elt_size, mb, nb, Y, 0, 0, Y_LDA, T, 0, 0, T_LDA);
 }

@@ -29,6 +29,8 @@ disj_Y     [ type = "int" ]
 disi_T     [ type = "int" ]
 disj_T     [ type = "int" ]
 
+elt_size   [ type = "size_t" hidden=on default="parsec_datadist_getsizeoftype(descY->mtype)" ]
+
 m_Y_START  [ type = "int" hidden=on default="disi_Y/descY->mb" ]
 n_Y_START  [ type = "int" hidden=on default="disj_Y/descY->nb" ]
 m_Y_END    [ type = "int" hidden=on default="(disi_Y+size_row-1)/descY->mb" ]
@@ -76,9 +78,9 @@ BODY
             const int R_lda = descT->mb;
             /* Y is local, rely on storage */
             const int Y_lda = ( descY->storage == PARSEC_MATRIX_LAPACK )? descY->llm : descY->mb;
-            CORE_redistribute_reshuffle_copy(R, Y, descT->mb, descT->nb, R_lda, Y_lda);
+            CORE_redistribute_reshuffle_copy(elt_size, R, Y, descT->mb, descT->nb, R_lda, Y_lda);
         }else{
-            memcpy(R, Y, sizeof(DTYPE)*descT->mb*descT->nb);
+            memcpy(R, Y, elt_size*descT->mb*descT->nb);
         }
     }
 }
@@ -117,12 +119,12 @@ BODY
 
     if( (descT->storage != PARSEC_MATRIX_LAPACK) && (descY->storage != PARSEC_MATRIX_LAPACK)
         && ( m_T != m_T_END )){
-        memcpy(T, Y, sizeof(DTYPE)*mb*nb);
+        memcpy(T, Y, elt_size*mb*nb);
     }else{
         /* T is local, rely on storage */
         const int T_lda = ( descT->storage == PARSEC_MATRIX_LAPACK )? descT->llm : descT->mb;
         const int Y_lda = ( rank_Y == rank_T ) && ( descY->storage == PARSEC_MATRIX_LAPACK )? descY->llm : descY->mb;
-        CORE_redistribute_reshuffle_copy(T, Y, mb, nb, T_lda, Y_lda);
+        CORE_redistribute_reshuffle_copy(elt_size, T, Y, mb, nb, T_lda, Y_lda);
     }
 }
 END
