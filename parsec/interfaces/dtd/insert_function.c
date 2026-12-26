@@ -604,18 +604,30 @@ parsec_dtd_task_class_has_mempools(const parsec_dtd_task_class_t *dtd_tc)
     return NULL != dtd_tc->local_task_mempool.thread_mempools;
 }
 
+/* The execution stream of the calling thread, which owns the mempools the tasks
+ * come from. A thread that PaRSEC does not know has none. */
+static inline parsec_execution_stream_t *
+parsec_dtd_inserting_stream(void)
+{
+    parsec_execution_stream_t *es = parsec_my_execution_stream();
+    if( NULL == es ) {
+        parsec_fatal("DTD tasks can only be inserted or flushed by the thread that called parsec_init(), "
+                     "or from the body of a task. This thread is not known to PaRSEC.\n");
+    }
+    return es;
+}
+
 static void
 parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
                                          parsec_dtd_task_class_t *dtd_tc)
 {
-    parsec_execution_stream_t *es = parsec_my_execution_stream();
+    parsec_execution_stream_t *es = parsec_dtd_inserting_stream();
     size_t nb_flows, flow_storage_size, rank_sent_to_storage_size;
     size_t local_task_size, remote_task_size;
 
     assert(NULL != dtd_tp);
     assert(NULL != dtd_tp->super.context);
     assert(NULL != dtd_tc);
-    assert(NULL != es);
 
     nb_flows = (size_t)dtd_tc->super.nb_flows;
     flow_storage_size = nb_flows * sizeof(parsec_dtd_task_flow_t);
@@ -3623,8 +3635,7 @@ parsec_dtd_create_task_with_id(parsec_dtd_taskpool_t *dtd_tp, parsec_task_class_
     } else {
         dtd_task_mempool = &((parsec_dtd_task_class_t *)tc)->remote_task_mempool;
     }
-    parsec_execution_stream_t *es = parsec_my_execution_stream();
-    assert(NULL != es);
+    parsec_execution_stream_t *es = parsec_dtd_inserting_stream();
     assert(es->th_id >= 0 && es->th_id < (int)dtd_task_mempool->nb_thread_mempools);
     /* These task-class mempools are sized by the number of execution streams in
      * the VP. Use the dense VP-local thread id; core_id is a hwloc binding id

@@ -494,6 +494,11 @@ Concurrency Contract
 DTD allows multiple producer threads to insert tasks into one taskpool, but the
 application owns part of the synchronization contract.
 
+These must be threads of PaRSEC: the thread that called `parsec_init()`, or a
+thread that executes the body of a task. If another thread inserts or flushes,
+such as one from `pthread_create()` or a worker of an OpenMP region, the program
+stops with an error.
+
 Create and configure task classes serially. This includes
 `parsec_dtd_create_task_class()`, `parsec_dtd_task_class_add_chore()`,
 direct-insert first use that auto-creates a task class, and
