@@ -6513,10 +6513,6 @@ jdf_generate_code_data_lookup(const jdf_t *jdf,
                 "                                      %s((const parsec_taskpool_t*)__parsec_tp, (const parsec_assignment_t*)&this_task->locals));\n"
                 "    data_repo_entry_addto_usage_limit(%s_repo, this_task->repo_entry->ht_item.key, 1);\n"
                 "    this_task->repo_entry->generator = (void*)this_task;  /* for AYU */\n"
-                "#if defined(PARSEC_SIM)\n"
-                "    assert(this_task->repo_entry ->sim_exec_date == 0);\n"
-                "    this_task->repo_entry ->sim_exec_date = this_task->sim_exec_date;\n"
-                "#endif\n"
                 "  }\n",
                 f->fname,
                 jdf_property_get_string(f->properties, JDF_PROP_UD_MAKE_KEY_FN_NAME, NULL),
