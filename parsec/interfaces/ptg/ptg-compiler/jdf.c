@@ -58,6 +58,8 @@ void jdf_warn(int lineno, const char *format, ...)
     fprintf(stderr, "Warning on %s:%d: %s", yyfilename, lineno, msg);
 }
 
+int jdf_nb_fatal_errors = 0;
+
 void jdf_fatal(int lineno, const char *format, ...)
 {
     char msg[512];
@@ -68,6 +70,7 @@ void jdf_fatal(int lineno, const char *format, ...)
     va_end(ap);
 
     fprintf(stderr, "Fatal Error on %s:%d: %s", yyfilename, lineno, msg);
+    jdf_nb_fatal_errors++;
 }
 
 void jdf_prepare_parsing(void)
