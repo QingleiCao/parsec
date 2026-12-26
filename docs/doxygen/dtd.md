@@ -77,8 +77,6 @@ rc = parsec_data_collection_unregister_memory(A, PARSEC_DEVICES_ALL);
 PARSEC_CHECK_ERROR(rc, "parsec_data_collection_unregister_memory");
 
 parsec_dtd_free_arena_datatype(parsec, TILE_FULL);
-PARSEC_OBJ_RELEASE(adt->arena);
-parsec_dtd_destroy_arena_datatype(parsec, TILE_FULL);
 parsec_fini(&parsec);
 
 #if defined(PARSEC_HAVE_MPI)
