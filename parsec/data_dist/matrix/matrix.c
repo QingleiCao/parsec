@@ -253,6 +253,21 @@ static int  tiled_matrix_key_to_string(struct parsec_data_collection_s *desc, pa
 }
 
 /*
+ * The rows and columns of tile (i, j) of the submatrix that a LAPACK storage
+ * holds: the last tiles of the matrix may be partial, and nothing is stored
+ * behind their last row and column.
+ */
+static void lapack_tile_extent(const parsec_tiled_matrix_t *tdesc, int i, int j,
+                               int *rows, int *cols)
+{
+    int last_rows = tdesc->lm - (tdesc->i / tdesc->mb + i) * tdesc->mb;
+    int last_cols = tdesc->ln - (tdesc->j / tdesc->nb + j) * tdesc->nb;
+
+    *rows = (last_rows < tdesc->mb) ? last_rows : tdesc->mb;
+    *cols = (last_cols < tdesc->nb) ? last_cols : tdesc->nb;
+}
+
+/*
  * Writes the data into the file filename
  * Sequential function per node
  */
@@ -262,7 +277,7 @@ int parsec_tiled_matrix_data_write(parsec_tiled_matrix_t *tdesc, char *filename)
     parsec_data_t* data;
     FILE *tmpf;
     char *buf;
-    int i, j, k;
+    int i, j, k, rows, cols;
     uint32_t myrank = tdesc->super.myrank;
     int eltsize =  parsec_datadist_getsizeoftype( tdesc->mtype );
 
@@ -287,9 +302,10 @@ int parsec_tiled_matrix_data_write(parsec_tiled_matrix_t *tdesc, char *filename)
                 if ( dc->rank_of( dc, i, j ) == myrank ) {
                     data = dc->data_of( dc, i, j );
                     buf = parsec_data_get_ptr(data, 0);
-                    for (k=0; k<tdesc->nb; k++) {
-                        fwrite(buf, eltsize, tdesc->mb, tmpf );
-                        buf += eltsize * tdesc->lm;
+                    lapack_tile_extent( tdesc, i, j, &rows, &cols );
+                    for (k=0; k<cols; k++) {
+                        fwrite(buf, eltsize, rows, tmpf );
+                        buf += (size_t)eltsize * tdesc->llm;
                     }
                 }
             }
@@ -310,12 +326,12 @@ int parsec_tiled_matrix_data_read(parsec_tiled_matrix_t *tdesc, char *filename)
     parsec_data_t* data;
     FILE *tmpf;
     char *buf;
-    int i, j, k;
+    int i, j, k, rows, cols;
     size_t ret;
     uint32_t myrank = tdesc->super.myrank;
     int eltsize =  parsec_datadist_getsizeoftype( tdesc->mtype );
 
-    tmpf = fopen(filename, "w");
+    tmpf = fopen(filename, "r");
     if(NULL == tmpf) {
         parsec_warning("The file %s cannot be open", filename);
         return -1;
@@ -342,15 +358,16 @@ int parsec_tiled_matrix_data_read(parsec_tiled_matrix_t *tdesc, char *filename)
                 if ( dc->rank_of( dc, i, j ) == myrank ) {
                     data = dc->data_of( dc, i, j );
                     buf = parsec_data_get_ptr(data, 0);
-                    for (k=0; k < tdesc->nb; k++) {
-                        ret = fread(buf, eltsize, tdesc->mb, tmpf );
-                        if ( ret !=  (size_t)tdesc->mb ) {
+                    lapack_tile_extent( tdesc, i, j, &rows, &cols );
+                    for (k=0; k < cols; k++) {
+                        ret = fread(buf, eltsize, rows, tmpf );
+                        if ( ret !=  (size_t)rows ) {
                             parsec_warning("The read on tile(%d, %d) read %zu elements instead of %d",
-                                    i, j, ret, tdesc->mb);
+                                    i, j, ret, rows);
                             fclose(tmpf);
                             return PARSEC_ERR_TRUNCATE;
                         }
-                        buf += eltsize * tdesc->lm;
+                        buf += (size_t)eltsize * tdesc->llm;
                     }
                 }
             }

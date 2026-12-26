@@ -17,6 +17,9 @@ target_link_libraries(lapack_extents PRIVATE tests_runtime_common)
 parsec_addtest_executable(C band_local_tiles SOURCES band_local_tiles.c)
 target_link_libraries(band_local_tiles PRIVATE tests_runtime_common)
 
+parsec_addtest_executable(C data_io SOURCES data_io.c)
+target_link_libraries(data_io PRIVATE tests_runtime_common)
+
 parsec_addtest_executable(C kcyclic)
 target_link_libraries(kcyclic PRIVATE tests_runtime_common)
 target_ptg_sources(kcyclic PRIVATE "kcyclic.jdf")
