@@ -272,11 +272,18 @@ parsec_dtd_tile_t * parsec_dtd_tile_new(parsec_taskpool_t *dtd_tp, int rank);
 /**
  * Thread-safety contract for DTD insertion.
  *
- * A DTD taskpool may be fed by multiple producer threads once all task classes
- * used by those producers have been created, fully configured with chores, and
- * registered in the taskpool. Task-class creation, direct-insert first use that
- * auto-creates a task class, chore addition, and task-class release/destruction
- * must be serialized by the application.
+ * The threads that insert or flush must be threads of PaRSEC: the thread that called
+ * parsec_init(), or a thread that executes the body of a task. Any other thread,
+ * such as one from pthread_create() or the workers of an OpenMP region, stops the
+ * program with an error.
+ *
+ * A DTD taskpool may be fed by multiple producer threads once the explicit task
+ * classes used by those producers have been created and fully configured with
+ * chores. Task-class creation, chore addition, and task-class release/destruction
+ * must be serialized by the application. The first insertion of a task needs no
+ * such care: several threads may insert the first tasks of a class, or of a
+ * function passed to parsec_dtd_insert_task(), for which the runtime creates the
+ * task class, at the same time.
  *
  * Concurrent producers must also follow the DTD tile contract. Tile handle
  * creation and lookup for a data collection must be externally serialized while
