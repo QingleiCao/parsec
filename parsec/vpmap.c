@@ -313,14 +313,16 @@ int parsec_vpmap_init_from_file(const char *filename)
             }
         } else if( line[0] == ':' ) {
             /* no target proc specified, applies to all. */
+            rest_of_line = line;
         } else {
             parsec_warning("malformed line %s in vpmap description %s.", line, filename);
             continue;
         }
-        /* Add the current vpmap description to the local_vpmap */
+        /* Add the current vpmap description to the local_vpmap; it still has its
+         * end of line */
         parsec_nbvp++;
-        if( NULL == local_vpmap ) {
-            asprintf(&next_string, "%s\n%s", local_vpmap, rest_of_line);
+        if( NULL != local_vpmap ) {
+            asprintf(&next_string, "%s%s", local_vpmap, rest_of_line);
             free(local_vpmap);
         } else {
             next_string = strdup(rest_of_line);
@@ -332,7 +334,8 @@ int parsec_vpmap_init_from_file(const char *filename)
     if( 0 == parsec_nbvp ) {
         /* If no description is available for the process, create one single-thread VP */
         parsec_inform("No VP parameter for the process %i: create one VP (single thread, unbound)", rank);
-        return parsec_vpmap_init_from_flat(-1);
+        parsec_nbvp = -1;  /* no map yet */
+        return parsec_vpmap_init_from_flat(1);
     }
     /* We have some VP descriptions */
     parsec_vpmap = (vpmap_t*)malloc(parsec_nbvp * sizeof(vpmap_t));
