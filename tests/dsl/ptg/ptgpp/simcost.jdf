@@ -1,0 +1,91 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * The length of the critical path that a PARSEC_SIM build computes.
+ *
+ * FIRST(k) costs 2, SECOND(k) costs 3 and reads what it wrote, and LAST(k)
+ * costs 5 and reads the result: the path is 10 long, whatever NT is. The length
+ * follows the data only, a control dependency does not count.
+ */
+#include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
+#include "tests/tests_runtime.h"
+
+%}
+
+A    [type = "parsec_data_collection_t*"]
+NT   [type = int]
+
+FIRST(k)
+  k = 0 .. NT
+SIMCOST 2
+: A(0, k)
+  RW X <- A(0, k)
+       -> X SECOND(k)
+BODY
+  ((int*)X)[0] = 2;
+END
+
+SECOND(k)
+  k = 0 .. NT
+SIMCOST 3
+: A(0, k)
+  RW X <- X FIRST(k)
+       -> X LAST(k)
+BODY
+  ((int*)X)[0] += 3;
+END
+
+LAST(k)
+  k = 0 .. NT
+SIMCOST 5
+: A(0, k)
+  RW X <- X SECOND(k)
+       -> A(0, k)
+BODY
+  ((int*)X)[0] += 5;
+END
+
+extern "C" %{
+
+int main(int argc, char *argv[])
+{
+    enum { NB_TILES = 20 };
+    parsec_simcost_taskpool_t *tp;
+    parsec_matrix_block_cyclic_t descA;
+    parsec_context_t *parsec;
+    int rc, rank = 0, np = 1, date;
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED, &argc, &argv, &parsec, &rank, &np);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE, rank,
+                                    1, 1, 1, NB_TILES, 0, 0, 1, NB_TILES, 1, 1, 1, 1, 0, 0);
+    descA.mat = calloc(NB_TILES, sizeof(int));
+    tp = parsec_simcost_new((parsec_data_collection_t *)&descA, NB_TILES - 1);
+    parsec_arena_datatype_set_type(&tp->arenas_datatypes[PARSEC_simcost_DEFAULT_ADT_IDX], sizeof(int),
+                                   PARSEC_ARENA_ALIGNMENT_SSE, PARSEC_DATATYPE_NULL);
+
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t *)tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    date = parsec_getsimulationdate(parsec);
+    printf("The critical path is %d long, 10 expected\n", date);
+
+    parsec_taskpool_free((parsec_taskpool_t *)tp);
+    free(descA.mat);
+    parsec_tiled_matrix_destroy(&descA.super);
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return (10 == date) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+%}

@@ -105,6 +105,9 @@ set_tests_properties(
 )
 
 parsec_addtest_cmd(dsl/ptg/ptgpp/write_check ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/write_check)
+if(PARSEC_SIM)
+  parsec_addtest_cmd(dsl/ptg/ptgpp/simcost ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/simcost)
+endif(PARSEC_SIM)
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_copy)
 # The regular expression makes ctest ignore the exit code of parsec_fatal()
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_zero_size ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_zero_size)
