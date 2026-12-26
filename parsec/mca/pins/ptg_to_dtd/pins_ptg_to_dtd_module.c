@@ -45,6 +45,9 @@ static parsec_list_t *dtd_global_deque = NULL;
 static parsec_dtd_taskpool_t *__dtd_taskpool = NULL;
 /* We  use a global dc as PTG has varying behavior */
 static parsec_data_collection_t *__dc;
+/* The completion callback of the PTG taskpool, called at the end of the DTD one */
+static parsec_event_cb_t ptg_complete_cb = NULL;
+static void *ptg_complete_cb_data = NULL;
 
 static parsec_atomic_lock_t pins_ptg_to_dtd_class_lock;
 
@@ -52,7 +55,6 @@ static parsec_atomic_lock_t pins_ptg_to_dtd_class_lock;
 static void pins_init_ptg_to_dtd(parsec_context_t *master_context);
 static void pins_fini_ptg_to_dtd(parsec_context_t *master_context);
 static void pins_taskpool_init_ptg_to_dtd(struct parsec_taskpool_s *tp);
-static void pins_taskpool_fini_ptg_to_dtd(struct parsec_taskpool_s *tp);
 static int fake_hook_for_testing(parsec_execution_stream_t    *es,
                                  parsec_task_t *__this_task);
 
@@ -62,7 +64,7 @@ const parsec_pins_module_t parsec_pins_ptg_to_dtd_module = {
         pins_init_ptg_to_dtd,
         pins_fini_ptg_to_dtd,
         pins_taskpool_init_ptg_to_dtd,
-        pins_taskpool_fini_ptg_to_dtd,
+        NULL,
         NULL,
         NULL
     },
@@ -104,6 +106,13 @@ static void pins_init_ptg_to_dtd(parsec_context_t *master_context)
 
 static void pins_fini_ptg_to_dtd(parsec_context_t *master_context)
 {
+    /* DTD is finalized already: it is too late to free the last taskpool, but
+     * its data collection must not stay registered. */
+    if( NULL != __dtd_taskpool ) {
+        parsec_dtd_data_collection_fini( &__dtd_taskpool->new_tile_dc );
+        parsec_data_collection_destroy( &__dtd_taskpool->new_tile_dc );
+        __dtd_taskpool = NULL;
+    }
     parsec_data_collection_destroy( __dc );
     free(__dc);
     (void)master_context;
@@ -127,7 +136,26 @@ static int pins_taskpool_complete_callback(parsec_taskpool_t* ptg_tp, void* void
      */
     parsec_execute_and_come_back( dtd_tp, 10);
 
+    /* Nobody inserts tasks anymore: the DTD taskpool can terminate */
+    dtd_tp->tdm.module->taskpool_addto_runtime_actions( dtd_tp, -1 );
+
     (void)ptg_tp;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+/* All the tasks are done, including the last flush tasks. The context does not
+ * count this taskpool as completed before the end of this function. */
+static int pins_dtd_taskpool_complete_callback(parsec_taskpool_t* dtd_tp, void* data)
+{
+    if( NULL != ptg_complete_cb ) {
+        ptg_complete_cb(dtd_tp, ptg_complete_cb_data);
+    }
+    parsec_context_remove_taskpool(dtd_tp);
+    parsec_dtd_data_collection_fini( __dc );
+    PARSEC_OBJ_RELEASE(dtd_global_deque);
+    dtd_global_deque = NULL;
+
+    (void)data;
     return PARSEC_HOOK_RETURN_DONE;
 }
 
@@ -140,6 +168,8 @@ static int pins_taskpool_complete_callback(parsec_taskpool_t* ptg_tp, void* void
  */
 static void pins_taskpool_init_ptg_to_dtd(parsec_taskpool_t *ptg_tp)
 {
+    parsec_taskpool_t *dtd_tp;
+
     /* We only convert PTG taskpools */
     if( PARSEC_TASKPOOL_TYPE_PTG != ptg_tp->taskpool_type )
         return;
@@ -155,27 +185,21 @@ static void pins_taskpool_init_ptg_to_dtd(parsec_taskpool_t *ptg_tp)
     dtd_global_deque = PARSEC_OBJ_NEW(parsec_list_t);
     copy_chores(ptg_tp, __dtd_taskpool);
     /* Transfer the completion callback from the PTG taskpool to the DTD taskpool */
-    {
-        parsec_event_cb_t lfct = NULL;
-        void* ldata = NULL;
-        parsec_taskpool_get_complete_callback(ptg_tp, &lfct, &ldata);
-        if( NULL != lfct ) {
-            parsec_taskpool_set_complete_callback((parsec_taskpool_t*)__dtd_taskpool, lfct, ldata);
-        }
-        parsec_taskpool_set_complete_callback((parsec_taskpool_t*)ptg_tp, pins_taskpool_complete_callback, __dtd_taskpool);
-    }
-    parsec_context_add_taskpool(ptg_tp->context, (parsec_taskpool_t*)__dtd_taskpool);
-}
+    ptg_complete_cb = NULL;
+    ptg_complete_cb_data = NULL;
+    parsec_taskpool_get_complete_callback(ptg_tp, &ptg_complete_cb, &ptg_complete_cb_data);
+    dtd_tp = (parsec_taskpool_t*)__dtd_taskpool;
+    parsec_taskpool_set_complete_callback(dtd_tp, pins_dtd_taskpool_complete_callback, NULL);
+    parsec_taskpool_set_complete_callback(ptg_tp, pins_taskpool_complete_callback, dtd_tp);
 
-static void pins_taskpool_fini_ptg_to_dtd(parsec_taskpool_t *tp)
-{
-    /* We only convert PTG taskpools */
-    if( PARSEC_TASKPOOL_TYPE_PTG != tp->taskpool_type )
-        return;
-
-    parsec_dtd_data_collection_fini( __dc );
-    PARSEC_OBJ_RELEASE(dtd_global_deque);
-    dtd_global_deque = NULL;
+    /* The user only knows the PTG taskpool: this module decides when the DTD
+     * taskpool can terminate, not the calls that wait for it. The runtime action
+     * keeps it alive until the completion of the PTG taskpool. */
+    dtd_tp->on_enter_wait = NULL;
+    dtd_tp->on_leave_wait = NULL;
+    dtd_tp->tdm.module->taskpool_addto_runtime_actions(dtd_tp, 1);
+    parsec_context_add_taskpool(ptg_tp->context, dtd_tp);
+    dtd_tp->tdm.module->taskpool_ready(dtd_tp);
 }
 
 /**
@@ -279,11 +303,6 @@ parsec_dtd_taskpool_insert_task_ptg_to_dtd( parsec_dtd_taskpool_t  *dtd_tp,
                               parsec_dtd_funcptr_t *fpointer, parsec_task_t *orig_task,
                               char *name_of_kernel, parsec_dtd_task_param_ptg_to_dtd_t *current_paramm, int count_of_params )
 {
-    parsec_taskpool_t *parsec_tp = (parsec_taskpool_t *)dtd_tp;
-    if( 0 == dtd_tp->enqueue_flag ) {
-        parsec_context_add_taskpool( parsec_tp->context, parsec_tp );
-    }
-
     int tile_op_type, flow_index = 0;
     void *tile;
 
