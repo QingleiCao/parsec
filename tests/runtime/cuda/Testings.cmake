@@ -100,6 +100,10 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_cmd(runtime/cuda/gpu_empty_evict:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_empty_evict --mca device_show_statistics 1)
     set_tests_properties(runtime/cuda/gpu_empty_evict:gpu PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
+  if(TARGET closest_copy_flow)
+    parsec_addtest_cmd(runtime/cuda/closest_copy_flow:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/closest_copy_flow)
+    set_tests_properties(runtime/cuda/closest_copy_flow:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
   if(TARGET gpu_output_copy)
     # Self-checking: the result is the exit code.
     parsec_addtest_cmd(runtime/cuda/gpu_output_copy:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_output_copy)
@@ -213,6 +217,12 @@ if(PARSEC_HAVE_CUDA)
     set_tests_properties(runtime/cuda/dtd_gpu_remote_reader:mp:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     parsec_addtest_cmd(runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_remote_reader -- --mca device_cuda_enabled 1 --mca device_cuda_memory_use 10 --mca runtime_comm_use_device_types ^gpu)
     set_tests_properties(runtime/cuda/dtd_gpu_remote_reader:mp:gpu:hostcomm PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
+  if(TARGET host_read_writeback)
+    # The value is written back to the host for a reader whose GPU body declines,
+    # one with a flow it only writes before its input, and one without.
+    parsec_addtest_cmd(runtime/cuda/host_read_writeback:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/host_read_writeback --mca device_cuda_enabled 1)
+    set_tests_properties(runtime/cuda/host_read_writeback:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
   if(MPI_C_FOUND AND TARGET ptg_pingpong)
     # Eviction with remote dependencies: the comm thread reads copies the

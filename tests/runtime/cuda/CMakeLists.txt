@@ -107,6 +107,12 @@ if(PARSEC_HAVE_CUDA)
   target_ptg_sources(gpu_output_copy PRIVATE "gpu_output_copy.jdf")
   target_link_libraries(gpu_output_copy PRIVATE tests_runtime_common)
 
+  # The closest copy goes to the read-only flow when a write-only flow comes first
+  parsec_addtest_executable(C closest_copy_flow)
+  target_include_directories(closest_copy_flow PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(closest_copy_flow PRIVATE "closest_copy_flow.jdf")
+  target_link_libraries(closest_copy_flow PRIVATE tests_runtime_common)
+
   # The completion of a GPU task run by a worker thread instead of the device
   parsec_addtest_executable(C gpu_shift_completion)
   target_include_directories(gpu_shift_completion PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
@@ -208,6 +214,11 @@ if(PARSEC_HAVE_CUDA)
   # A GPU writer waits for the message that still reads what the previous one wrote
   parsec_addtest_executable(C dtd_gpu_remote_reader SOURCES dtd_gpu_remote_reader.c)
   target_link_libraries(dtd_gpu_remote_reader PRIVATE tests_common tests_runtime_common CUDA::cudart)
+
+  # A task that could have run on a GPU reads on the host what a GPU task wrote
+  include(ParsecCompilePTG)
+  parsec_addtest_executable(C host_read_writeback)
+  target_ptg_sources(host_read_writeback PRIVATE "host_read_writeback.jdf")
 endif(PARSEC_HAVE_CUDA)
 
 parsec_addtest_executable(C zonemalloc SOURCES zonemalloc.c)
