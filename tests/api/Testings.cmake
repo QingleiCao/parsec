@@ -47,6 +47,10 @@ set_tests_properties(api/taskpool_config:warnvalue PROPERTIES
   PASS_REGULAR_EXPRESSION "value `wide` of the key `dtd_window_size` of the configuration of taskpool [^ ]+ is not valid for this MCA parameter"
   FAIL_REGULAR_EXPRESSION "check failed|not a registered MCA parameter")
 parsec_addtest_cmd(api/reinit ${SHM_TEST_CMD_LIST} api/reinit)
+# Every round reads the parameter file again
+parsec_addtest_cmd(api/reinit:params ${SHM_TEST_CMD_LIST} api/reinit)
+set_property(TEST api/reinit:params APPEND PROPERTY ENVIRONMENT
+             "PARSEC_MCA_mca_param_files=${CMAKE_CURRENT_SOURCE_DIR}/api/reinit-params.conf")
 if( PARSEC_PROF_TRACE )
   # Every round writes a profile file: the next context must start its file from the first byte.
   parsec_addtest_cmd(api/reinit:prof ${SHM_TEST_CMD_LIST} api/reinit)
