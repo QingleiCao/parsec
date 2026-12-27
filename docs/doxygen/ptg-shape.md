@@ -163,6 +163,29 @@ declares:
 - when they agree on the datatype but not on the count, the largest count is
   received, whatever their order.
 
+The room a flow gets on a device
+--------------------------------
+
+The copy of a data on an accelerator is as large as the data. A task that needs
+more room there, for instance to store a tile in a wider precision, asks for it
+in the properties of its accelerator body, with the name of the flow and a size
+in bytes:
+
+    BODY [type=CUDA A.size=%{ return 2 * nb * nb * sizeof(double); %}]
+
+The device allocates the copy with that size. When the copy is already there and
+is smaller, and the task writes the flow, the device moves it to a larger buffer,
+with its value, before the body runs. The transfers from and to the host, and
+that move, carry the size of the data: what a task stores beyond it does not
+follow the data.
+
+In these cases the body gets the copy as it finds it, whatever its size:
+
+- the flow is only read, or is written by concurrent tasks without an order
+  between them;
+- the application provided the memory of the copy;
+- PaRSEC was built with `PARSEC_GPU_ALLOC_PER_TILE`.
+
 The deprecated keywords
 -----------------------
 

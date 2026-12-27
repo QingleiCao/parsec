@@ -1524,6 +1524,94 @@ parsec_device_flow_release_data_out(parsec_device_gpu_module_t *gpu_device,
     return parsec_gpu_data_copy_release_reader(gpu_device, copy, make_available);
 }
 
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+/**
+ * @brief Does flow @p i of @p gpu_task need a larger device buffer than @p copy has?
+ *
+ * A copy keeps the memory it was created with, however the span of its data
+ * changes afterwards, and however much room a later task asks for with the
+ * size of its flow. Only a flow that writes the copy gets a larger one: the
+ * task then has the copy to itself until it completes. Memory the device did
+ * not allocate is never resized.
+ */
+static inline int
+parsec_device_flow_outgrows_copy(parsec_device_gpu_module_t *gpu_device,
+                                 const parsec_gpu_task_t *gpu_task, uint32_t i,
+                                 const parsec_gpu_data_copy_t *copy)
+{
+    size_t have;
+
+    if( 0 == (PARSEC_FLOW_ACCESS_WRITE & gpu_task->flow_info[i].flow->flow_flags) ) return 0;
+    /* Tasks that write a copy without being ordered by the runtime share it:
+     * none of them has it to itself. */
+    if( 0 != (PARSEC_FLOW_CONCURRENT_WRITE & gpu_task->flow_info[i].flow->flow_flags) ) return 0;
+    if( 0 == (copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) ) return 0;
+    if( NULL != gpu_task->flow_info[i].resize_to ) return 0;  /* an earlier pass reserved it */
+    if( PARSEC_DATA_STATUS_UNDER_TRANSFER == copy->data_transfer_status ) return 0;  /* the task waits */
+    have = zone_malloc_size(gpu_device->memory, copy->device_private);
+    /* The larger buffer takes the value the copy holds once the stage in is
+     * done with it. A data that outgrew its copy does not fit in the buffer the
+     * stage in fills, which a larger one afterwards does not repair: that case
+     * stays as it was. */
+    if( copy->original->span > have ) return 0;
+    return have < gpu_task->flow_info[i].flow_span;
+}
+
+/**
+ * @brief How many of the readers of @p copy are this very task, which counts
+ * itself once for each of its flows the reservation handed the copy to?
+ */
+static inline int
+parsec_device_task_own_readers(const parsec_gpu_task_t *gpu_task,
+                               const parsec_gpu_data_copy_t *copy)
+{
+    int own_readers = 0;
+
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        if( (0 != (gpu_task->data_out_readers & (1U << i))) &&
+            (copy == gpu_task->ec->data[i].data_out) ) own_readers++;
+    }
+    return own_readers;
+}
+
+/**
+ * @brief Give back a buffer reserved by parsec_device_data_reserve_space() for
+ * a copy to move to, or the one a copy moved from.
+ */
+static inline void
+parsec_device_free_resize_buffer(parsec_device_gpu_module_t *gpu_device, void *buffer)
+{
+#if defined(PARSEC_PROF_TRACE)
+    if((gpu_device->trackable_events & PARSEC_PROFILE_GPU_TRACK_MEM_USE) &&
+       (gpu_device->exec_stream[0]->prof_event_track_enable ||
+        gpu_device->exec_stream[1]->prof_event_track_enable)) {
+        parsec_profiling_trace_flags(gpu_device->exec_stream[0]->profiling,
+                                     parsec_gpu_free_memory_key, (int64_t)buffer,
+                                     gpu_device->super.device_index,
+                                     NULL, PARSEC_PROFILING_EVENT_COUNTER);
+    }
+#endif
+    zone_free(gpu_device->memory, buffer);
+}
+
+/**
+ * @brief Give back the larger buffers reserved for the flows of @p gpu_task
+ * (see parsec_gpu_flow_info_t::resize_to), for a task that goes back to
+ * waiting or leaves the device before its push completed. Its copies stay on
+ * the buffers they have.
+ */
+static inline void
+parsec_device_drop_resizes(parsec_device_gpu_module_t *gpu_device,
+                           parsec_gpu_task_t *gpu_task)
+{
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        if( NULL == gpu_task->flow_info[i].resize_to ) continue;
+        parsec_device_free_resize_buffer(gpu_device, gpu_task->flow_info[i].resize_to);
+        gpu_task->flow_info[i].resize_to = NULL;
+    }
+}
+#endif  /* !defined(PARSEC_GPU_ALLOC_PER_TILE) */
+
 /**
  * Try to find memory space to move all data on the GPU. We attach a device_elem to
  * a memory_elem as soon as a device_elem is available. If we fail to find enough
@@ -1533,10 +1621,13 @@ parsec_device_flow_release_data_out(parsec_device_gpu_module_t *gpu_device,
  * Returns:
  *   PARSEC_HOOK_RETURN_DONE:  All gpu_mem/mem_elem have been initialized
  *   PARSEC_HOOK_RETURN_NEXT:  The task needs to rescheduled
+ * waits_for_readers is set when the task has to wait for somebody else to stop
+ * reading a copy it moves to a larger buffer.
  */
 static inline int
 parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
-                                  parsec_gpu_task_t *gpu_task )
+                                  parsec_gpu_task_t *gpu_task,
+                                  int *waits_for_readers )
 {
     parsec_task_t *this_task = gpu_task->ec;
     parsec_gpu_data_copy_t* temp_loc[MAX_PARAM_COUNT] = { NULL }, *gpu_elem, *lru_gpu_elem;
@@ -1561,6 +1652,15 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
      * by it, so this pass must neither attach it again nor release it.
      */
     int refilling_placeholder = 0;
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+    /* Set while the flow under consideration has a copy on this device that is
+     * smaller than the room the flow asks for. The copy keeps its buffer, which
+     * holds its value; the memory found below is recorded as the buffer the
+     * push stage moves it to (parsec_gpu_flow_info_t::resize_to).
+     */
+    int growing_copy = 0;
+    void *new_mem;
+#endif
     /* A writable flow may already have the right GPU copy selected while that
      * copy is still being filled by the input stream. In that case all data
      * dependencies are located, but the task must not execute until stream
@@ -1578,6 +1678,7 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
 #endif  /* defined(PARSEC_DEBUG_NOISIER) */
 
     (void)copy_readers_update; // potentially unused
+    *waits_for_readers = 0;
 
     /**
      * Parse all the input and output flows of data and ensure all have
@@ -1598,6 +1699,9 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                              gpu_device->super.device_index, gpu_device->super.name, task_name, flow->name, i);
         temp_loc[i] = NULL;
         refilling_placeholder = 0;
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+        growing_copy = 0;
+#endif
         if (this_task->data[i].data_in == NULL)
             continue;
         /* if the input data is already on this device there is nothing else to do,
@@ -1629,6 +1733,21 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                                      gpu_device->super.device_index, gpu_device->super.name, task_name,
                                      input_copy);
             }
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+            if( parsec_device_flow_outgrows_copy(gpu_device, gpu_task, i, input_copy) ) {
+                if( input_copy->readers == parsec_device_task_own_readers(gpu_task, input_copy) ) {
+                    master = input_copy->original;
+                    parsec_atomic_lock(&master->lock);
+                    gpu_elem = input_copy;
+                    growing_copy = 1;
+                    goto malloc_data;
+                }
+                /* Somebody still reads the buffer the copy would leave: a message
+                 * being sent, or another device whose transfer is over but not
+                 * yet acknowledged. */
+                *waits_for_readers = 1;
+            }
+#endif
             continue;
         }
         master   = this_task->data[i].data_in->original;
@@ -1681,6 +1800,15 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                 }
 
             }
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+            if( parsec_device_flow_outgrows_copy(gpu_device, gpu_task, i, gpu_elem) ) {
+                if( gpu_elem->readers == parsec_device_task_own_readers(gpu_task, gpu_elem) ) {
+                    growing_copy = 1;
+                    goto malloc_data;
+                }
+                *waits_for_readers = 1;  /* as above */
+            }
+#endif
             parsec_atomic_unlock(&master->lock);
             continue;
         }
@@ -1695,9 +1823,12 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
     malloc_data:
         copy_readers_update = 0;
         assert(0 != (gpu_elem->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) );
-        gpu_elem->device_private = zone_malloc(gpu_device->memory, gpu_task->flow_info[i].flow_span);
-        gpu_elem->arena_chunk = (parsec_arena_chunk_t *)gpu_device->memory;
-        if( NULL == gpu_elem->device_private ) {
+        new_mem = zone_malloc(gpu_device->memory, gpu_task->flow_info[i].flow_span);
+        if( !growing_copy ) {
+            gpu_elem->device_private = new_mem;
+            gpu_elem->arena_chunk = (parsec_arena_chunk_t *)gpu_device->memory;
+        }
+        if( NULL == new_mem ) {
 #endif
 
         find_another_data:
@@ -1728,8 +1859,15 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                  * nobody reading it while other tasks starve for its memory.
                  */
                 for( j = 0; j < gpu_task->nb_flows; j++ ) {
+                    int was_attached = (NULL == temp_loc[j]);
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+                    /* temp_loc[i] may name the last copy the search looked at.
+                     * The copy of a flow that was after a larger buffer is one
+                     * the pass found attached all the same. */
+                    was_attached = was_attached || (growing_copy && (j == i));
+#endif
                     (void)parsec_device_flow_release_data_out(gpu_device, gpu_task, j,
-                                                              NULL == temp_loc[j]);
+                                                              was_attached);
                 }
                 for( j = 0; j <= i; j++ ) {
                     /* This flow could be a control flow */
@@ -1746,10 +1884,14 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                 }
 #if !defined(PARSEC_GPU_ALLOC_PER_TILE)
                 /* A placeholder we failed to refill belongs to its data, not to
-                 * this pass, so it stays exactly as we found it. */
-                if( !refilling_placeholder ) {
+                 * this pass, so it stays exactly as we found it. So does a
+                 * copy we failed to find a larger buffer for. */
+                if( !refilling_placeholder && !growing_copy ) {
                     PARSEC_DATA_COPY_RELEASE(gpu_elem);
                 }
+                /* The task goes back to waiting and gives up everything it
+                 * reserved, the larger buffers of its other flows included. */
+                parsec_device_drop_resizes(gpu_device, gpu_task);
 #endif
                 parsec_atomic_unlock(&master->lock);
                 if( data_avail_epoch ) {  /* update the memory epoch */
@@ -2071,17 +2213,29 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
         PARSEC_DEBUG_VERBOSE(30, parsec_gpu_output_stream,
                              "GPU[%d:%s] Succeeded Allocating GPU copy %p at real address %p [ref_count %d] for data %p",
                              gpu_device->super.device_index, gpu_device->super.name,
-                             gpu_elem, gpu_elem->device_private, gpu_elem->super.super.obj_reference_count, master);
+                             gpu_elem, new_mem, gpu_elem->super.super.obj_reference_count, master);
 #if defined(PARSEC_PROF_TRACE)
         if((gpu_device->trackable_events & PARSEC_PROFILE_GPU_TRACK_MEM_USE) &&
                         (gpu_device->exec_stream[0]->prof_event_track_enable ||
                          gpu_device->exec_stream[1]->prof_event_track_enable)) {
             parsec_profiling_trace_flags(gpu_device->exec_stream[0]->profiling,
-                                         parsec_gpu_allocate_memory_key, (int64_t)gpu_elem->device_private,
+                                         parsec_gpu_allocate_memory_key, (int64_t)new_mem,
                                          gpu_device->super.device_index,
                                          &gpu_task->flow_info[i].flow_span, PARSEC_PROFILING_EVENT_COUNTER|PARSEC_PROFILING_EVENT_HAS_INFO);
         }
 #endif
+        if( growing_copy ) {
+            /* The copy stays as it is, on its buffer and with its value, for
+             * the stage in to work on. The push stage moves it to the larger
+             * buffer once it has issued the transfers of the task. */
+            gpu_task->flow_info[i].resize_to = new_mem;
+            PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,
+                                 "GPU[%d:%s]:%s: Flow %s:%i asks for %zu bytes, more than its copy %p has; reserved %p",
+                                 gpu_device->super.device_index, gpu_device->super.name, task_name,
+                                 flow->name, i, gpu_task->flow_info[i].flow_span, gpu_elem, new_mem);
+            parsec_atomic_unlock(&master->lock);
+            continue;
+        }
 #else
         gpu_elem = lru_gpu_elem;
         /* The readers must be manipulated via atomic operations to avoid race conditions
@@ -2126,9 +2280,10 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
         assert(0 != (gpu_elem->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) );
         parsec_atomic_unlock(&master->lock);
     }
-    if( pending_write_transfer ) {
+    if( pending_write_transfer || *waits_for_readers ) {
         /* Existing GPU copies can remain attached to the task while it waits
-         * for a writable input transfer to complete. Copies created
+         * for a writable input transfer to complete, or for the last reader of
+         * a copy that moves to a larger buffer. Copies created
          * speculatively during this pass are tracked in temp_loc[] and must be
          * returned to the GPU LRU exactly like an ordinary reservation retry.
          * The task is not using any of them until a pass of this succeeds, so
@@ -2153,13 +2308,16 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
             parsec_list_nolock_push_front(&gpu_device->gpu_mem_lru, (parsec_list_item_t*)temp_loc[j]);
         }
         /* The task's GPU dependencies are located, but at least one writable
-         * copy is still being filled on the input stream. Keep pre-existing
+         * copy is still being filled on the input stream, or read. Keep pre-existing
          * data_in/data_out bindings in place and retry after the transfer
          * completion bumps data_avail_epoch. If this pass also freed GPU
          * memory while searching for reservations, bump the epoch before
          * returning so other delayed tasks are not stuck behind the old view of
          * available data/memory.
          */
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+        parsec_device_drop_resizes(gpu_device, gpu_task);
+#endif
         if( data_avail_epoch ) {
             gpu_device->data_avail_epoch++;
         }
@@ -4460,6 +4618,97 @@ parsec_device_release_copy_now(parsec_device_gpu_module_t *gpu_device, parsec_da
     PARSEC_DATA_COPY_RELEASE_NOCHECK(copy);
 }
 
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+/**
+ * @brief Copy the device copies of @p gpu_task that move to a larger buffer
+ * (parsec_gpu_flow_info_t::resize_to) into that buffer, on the input stream.
+ *
+ * Called once the push of the task succeeded and its transfers are issued, so
+ * the copy takes what these transfers bring in, and is covered by the event of
+ * the stage. The copy keeps its buffer until that event completes
+ * (parsec_device_complete_resizes()).
+ *
+ * @return PARSEC_SUCCESS, or the error of the copy that could not be queued: the
+ * body counts on the room it asked for, so the task must not go on without it.
+ */
+static int
+parsec_device_issue_resizes(parsec_device_gpu_module_t *gpu_device,
+                            parsec_gpu_exec_stream_t   *gpu_stream,
+                            parsec_gpu_task_t          *gpu_task)
+{
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        parsec_gpu_data_copy_t *copy;
+        size_t have, bytes;
+        int rc;
+
+        if( NULL == gpu_task->flow_info[i].resize_to ) continue;
+        copy  = gpu_task->ec->data[i].data_out;
+        have  = zone_malloc_size(gpu_device->memory, copy->device_private);
+        bytes = (copy->original->span < have) ? copy->original->span : have;
+        if( 0 == bytes ) continue;
+        rc = gpu_device->memcpy_async(gpu_device, gpu_stream, gpu_task->flow_info[i].resize_to,
+                                      copy->device_private, bytes,
+                                      parsec_device_gpu_transfer_direction_d2d);
+        if( PARSEC_SUCCESS == rc ) continue;
+        parsec_warning("GPU[%d:%s]: could not move a copy of flow %s of task %s to a larger buffer",
+                       gpu_device->super.device_index, gpu_device->super.name,
+                       gpu_task->flow_info[i].flow->name, gpu_task->ec->task_class->name);
+        return rc;
+    }
+    return PARSEC_SUCCESS;
+}
+
+/**
+ * @brief The push of @p gpu_task completed, and with it the copies issued by
+ * parsec_device_issue_resizes(): give each copy its larger buffer and release
+ * the one it had.
+ *
+ * The task writes these copies, and the reservation waited until it was the only
+ * one counted among their readers. A reader that came since is not ordered with
+ * this task, which is an error of the application: the buffer it reads from
+ * cannot be freed, and the body cannot run on it either, as it counts on the
+ * room it asked for.
+ *
+ * A reader counts itself in before it looks at the copy, and backs off when it
+ * finds the count negative. That is how the eviction closes a copy it empties,
+ * and how the copy is closed here while it changes buffer.
+ */
+static void
+parsec_device_complete_resizes(parsec_device_gpu_module_t *gpu_device,
+                               parsec_gpu_task_t          *gpu_task)
+{
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        parsec_gpu_data_copy_t *copy;
+        void *larger = gpu_task->flow_info[i].resize_to, *smaller;
+        int own_readers;
+
+        if( NULL == larger ) continue;
+        gpu_task->flow_info[i].resize_to = NULL;
+        copy = gpu_task->ec->data[i].data_out;
+        own_readers = parsec_device_task_own_readers(gpu_task, copy);
+        parsec_atomic_lock(&copy->original->lock);
+        if( !parsec_atomic_cas_int32(&copy->readers, own_readers,
+                                     own_readers - PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL) ) {
+            char task_str[MAX_TASK_STRLEN];
+            parsec_fatal("GPU[%d:%s]: flow %s of %s asks for %zu bytes, but its copy %p cannot move to a larger "
+                         "buffer: somebody else started to read it (readers %d, of which %d for this task).\n"
+                         "\tPossible anti-dependency, or concurrent accesses: please prevent that with CTL dependencies",
+                         gpu_device->super.device_index, gpu_device->super.name,
+                         gpu_task->flow_info[i].flow->name,
+                         parsec_task_snprintf(task_str, MAX_TASK_STRLEN, gpu_task->ec),
+                         gpu_task->flow_info[i].flow_span, copy, copy->readers, own_readers);
+        }
+        smaller = copy->device_private;
+        copy->device_private = larger;
+        parsec_atomic_wmb();
+        (void)parsec_atomic_fetch_add_int32(&copy->readers, PARSEC_DEVICE_DATA_COPY_ATOMIC_SENTINEL);
+        parsec_atomic_unlock(&copy->original->lock);
+        parsec_device_free_resize_buffer(gpu_device, smaller);
+        gpu_device->data_avail_epoch++;
+    }
+}
+#endif  /* !defined(PARSEC_GPU_ALLOC_PER_TILE) */
+
 static int
 parsec_device_callback_complete_push(parsec_device_gpu_module_t   *gpu_device,
                                      parsec_gpu_task_t           **gpu_task,
@@ -4482,6 +4731,9 @@ parsec_device_callback_complete_push(parsec_device_gpu_module_t   *gpu_device,
      */
     assert(gpu_stream == gpu_device->exec_stream[0]);
     task = gtask->ec;
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+    parsec_device_complete_resizes(gpu_device, gtask);
+#endif
     PARSEC_DEBUG_VERBOSE(19, parsec_gpu_output_stream,
                          "GPU[%d:%s]: parsec_device_callback_complete_push, PUSH of %s",
                          gpu_device->super.device_index, gpu_device->super.name, parsec_task_snprintf(task_str, MAX_TASK_STRLEN, task));
@@ -5514,9 +5766,13 @@ parsec_device_task_has_other_incarnation(const parsec_gpu_task_t *gpu_task)
  * that needs less than the pool can still starve, and if nothing is left to
  * give it room, it waits forever.
  *
- * The common case must cost nothing: the sum of the spans of the flows is an
- * upper bound of what is needed, and when even that fits there is no need to
- * look at the copies, and take the lock of their data.
+ * A copy that moves to a larger buffer needs both buffers until the move is
+ * done, so the one it has is counted too.
+ *
+ * The common case must cost nothing: the sum of the spans of the flows, twice
+ * those that write as their copies may have to grow, is an upper bound of what
+ * is needed, and when even that fits there is no need to look at the copies, and
+ * take the lock of their data.
  */
 static int
 parsec_device_task_exceeds_pool(parsec_device_gpu_module_t *gpu_device,
@@ -5534,6 +5790,12 @@ parsec_device_task_exceeds_pool(parsec_device_gpu_module_t *gpu_device,
             (PARSEC_FLOW_ACCESS_NONE == (PARSEC_FLOW_ACCESS_MASK & gpu_task->flow_info[i].flow->flow_flags)) )
             continue;
         nb_units += (gpu_task->flow_info[i].flow_span + pool->unit_size - 1) / pool->unit_size;
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+        /* The copy of a flow that writes may have to move to a larger buffer. It
+         * keeps the one it has, which is smaller, until the move is done. */
+        if( PARSEC_FLOW_ACCESS_WRITE & gpu_task->flow_info[i].flow->flow_flags )
+            nb_units += (gpu_task->flow_info[i].flow_span + pool->unit_size - 1) / pool->unit_size;
+#endif
     }
     if( nb_units <= capacity )
         return 0;
@@ -5557,6 +5819,11 @@ parsec_device_task_exceeds_pool(parsec_device_gpu_module_t *gpu_device,
         device_copy = PARSEC_DATA_GET_COPY(master, gpu_device->super.device_index);
         if( (NULL == device_copy) || (0 != (device_copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED)) )
             nb_units += (gpu_task->flow_info[i].flow_span + pool->unit_size - 1) / pool->unit_size;
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+        if( (NULL != device_copy) && !parsec_data_copy_is_placeholder(device_copy) &&
+            parsec_device_flow_outgrows_copy(gpu_device, gpu_task, i, device_copy) )
+            nb_units += zone_malloc_size(gpu_device->memory, device_copy->device_private) / pool->unit_size;
+#endif
         parsec_atomic_unlock(&master->lock);
     }
     return nb_units > capacity;
@@ -5590,7 +5857,7 @@ parsec_device_kernel_push_task( parsec_device_gpu_module_t      *gpu_device,
 {
     parsec_task_t *this_task = gpu_task->ec;
     const parsec_flow_t *flow;
-    int ret = 0, input_stream_work = 0;
+    int ret = 0, input_stream_work = 0, waits_for_readers;
 #if defined(PARSEC_DEBUG_NOISIER)
     char tmp[MAX_TASK_STRLEN];
 #endif
@@ -5672,9 +5939,12 @@ parsec_device_kernel_push_task( parsec_device_gpu_module_t      *gpu_device,
     }
 
     /* Do we have enough available memory on the GPU to hold the input and output data ? */
-    ret = parsec_device_data_reserve_space( gpu_device, gpu_task );
+    ret = parsec_device_data_reserve_space( gpu_device, gpu_task, &waits_for_readers );
     if( ret < 0 ) {
         gpu_task->last_data_check_epoch = gpu_device->data_avail_epoch;
+        /* A reader does not have to be a task of this device, and the others (the
+         * communication engine) do not raise the epoch when they are done. */
+        if( waits_for_readers ) gpu_task->last_data_check_epoch--;
         return ret;
     }
     /* Two passes over the flows, the concurrent writes go last. Their data stays on the device between
@@ -5735,6 +6005,14 @@ parsec_device_kernel_push_task( parsec_device_gpu_module_t      *gpu_device,
             parsec_gpu_register_writer(gpu_task, i);
         }
     }
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+    /* A copy that moves to a larger buffer is copied there on the input stream,
+     * after the transfers of this task (parsec_device_issue_resizes()). The
+     * task must not execute before that, so the stage needs its event. */
+    for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
+        if( NULL != gpu_task->flow_info[i].resize_to ) input_stream_work++;
+    }
+#endif
     PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,
                          "GPU[%d:%s]: Push task %s DONE",
                          gpu_device->super.device_index, gpu_device->super.name,
@@ -5808,6 +6086,14 @@ parsec_device_kernel_push( parsec_device_gpu_module_t      *gpu_device,
     }
     parsec_device_issue_transfers(gpu_device, gpu_stream, tasks, masks, nb_tasks,
                                   true, PARSEC_HOOK_RETURN_ERROR);
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+    for( int t = 0; t < nb_tasks; t++ ) {
+        if( (tasks[t]->last_status > 0) &&  /* pushed, with work on this stream */
+            (PARSEC_SUCCESS != parsec_device_issue_resizes(gpu_device, gpu_stream, tasks[t])) ) {
+            parsec_device_stage_in_failed(gpu_device, tasks[t], masks[t]);
+        }
+    }
+#endif
     return PARSEC_HOOK_RETURN_DONE;
 }
 
@@ -6505,6 +6791,10 @@ parsec_device_kernel_cleanout( parsec_device_gpu_module_t *gpu_device,
                          gpu_device->super.device_index, gpu_device->super.name,
                          parsec_task_snprintf(tmp, MAX_TASK_STRLEN, this_task) );
 #endif
+#if !defined(PARSEC_GPU_ALLOC_PER_TILE)
+    /* A task that leaves before its push completed moved none of its copies. */
+    parsec_device_drop_resizes(gpu_device, gpu_task);
+#endif
 
     for( uint32_t i = 0; i < gpu_task->nb_flows  /* not this_task->task_class->nb_flows */; i++ ) {
         const parsec_flow_t *flow = gpu_task->flow_info[i].flow;
@@ -7118,8 +7408,10 @@ parsec_device_kernel_scheduler_impl( parsec_device_module_t *module,
      * pointer for the completion to hand back, on a copy it never took.
      */
     if( NULL != gpu_task ) {
-        for( uint32_t i = 0; i < gpu_task->nb_flows; i++ )
+        for( uint32_t i = 0; i < gpu_task->nb_flows; i++ ) {
             gpu_task->flow_info[i].source = NULL;
+            gpu_task->flow_info[i].resize_to = NULL;  /* same rule */
+        }
     }
 
     /* Check the GPU status -- three kinds of values for rc:
