@@ -623,6 +623,20 @@ static int parsec_mpi_set_ctx(parsec_comm_engine_t* ce, intptr_t opaque_comm_ctx
         return PARSEC_ERROR;
     }
 
+    /* An enabled engine already runs on a duplicate of the current communicator.
+     * If the new one has the same processes in the same order, that duplicate
+     * serves it as well: keep it, with everything built on it. All the
+     * processes of either communicator then get the same answer. */
+    if( NULL != ce->sync ) {
+        int same = MPI_UNEQUAL;
+        MPI_Comm_compare((MPI_Comm)opaque_comm_ctx, (MPI_Comm)context->comm_ctx, &same);
+        if( (MPI_IDENT == same) || (MPI_CONGRUENT == same) ) {
+            /* Collective over the communicator, as a change to another one is */
+            parsec_taskpool_sync_ids_context(context->comm_ctx);
+            return PARSEC_SUCCESS;
+        }
+    }
+
     /* Only an enabled engine has a sync, and something to release */
     if( NULL != ce->sync ) {
         /* All the processes of the previous communicator are done with it */
