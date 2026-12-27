@@ -128,14 +128,13 @@ typedef void (parsec_taskpool_wait_t)( parsec_taskpool_t *tp );
 #define TASK_INSERTED (1<<1)
 #define DATA_RELEASED (1<<2)
 #define RELEASE_REMOTE_DATA (1<<3)
-/* This flag is used to mark flow of a task specially. There might be cases,
- * where one task uses same data in multiple flow, in the order W->...->R.
- * In this special case the task does not release the ownership of the data
- * for the "W" flow, but it needs to. We mark the last "R" flow as special
- * and make sure we release the ownership of the data when we are going
- * through the last "R" flow.
+/* A task may name the same tile in several of its flows. One of these flows
+ * then stands for the task in the chain of the users of the tile, and the
+ * others carry this flag: they take no part in the tracking of the tile, name
+ * the flow that stands for them as their parent (parsec_dtd_flow_on_tile()),
+ * and get its data copy when the task is about to run.
  */
-#define RELEASE_OWNERSHIP_SPECIAL (1<<4)
+#define FLOW_SHARES_TILE (1<<4)
 /* The task holds a reference on the copy it produced, because it stays the last
  * writer of its tile with nobody to hand the copy to yet. */
 #define DATA_OUT_HELD (1<<5)
@@ -154,7 +153,7 @@ typedef struct parsec_dtd_flow_info_s {
     1 task_inserted;
     2 data_released;
     3 release remote data
-    4 release ownership even when the flow is of type R
+    4 the tile is tracked through another flow of the task
     */
     parsec_dtd_tile_t *tile;
 } parsec_dtd_flow_info_t;
@@ -260,6 +259,17 @@ struct parsec_dtd_tile_s {
      * whoever reads a particular copy right now. */
     volatile int32_t          readers;
 };
+
+/* The flow that stands for flow_index of a task in the chain of its tile: another
+ * one if the task names the tile several times (FLOW_SHARES_TILE), else itself. */
+static inline int
+parsec_dtd_flow_on_tile(const parsec_task_t *this_task, int flow_index)
+{
+    const parsec_dtd_task_t *task = (const parsec_dtd_task_t *)this_task;
+    return (FLOW_OF(task, flow_index)->flags & FLOW_SHARES_TILE) ? PARENT_OF(task, flow_index)->flow_index
+                                                                 : flow_index;
+}
+
 /* For creating objects of class parsec_dtd_tile_t */
 PARSEC_DECLSPEC PARSEC_OBJ_CLASS_DECLARATION(parsec_dtd_tile_t);
 
