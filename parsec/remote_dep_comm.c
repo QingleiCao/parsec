@@ -242,6 +242,8 @@ static int remote_dep_initialized = 0;
 #if defined(PARSEC_REMOTE_DEP_USE_THREADS)
 static pthread_mutex_t comm_thread_mutex;
 static pthread_cond_t comm_thread_condition;
+/* The context has a communication thread, running or asleep */
+static int comm_thread_exists = 0;
 #endif
 
 parsec_execution_stream_t parsec_comm_es = {
@@ -341,10 +343,41 @@ static void remote_dep_comm_params(parsec_context_t* context) {
                                   false, false, parsec_param_enable_aggregate, &parsec_param_enable_aggregate);
 }
 
+/* Create the communication thread, and wait until it sleeps on its condition.
+ * As after remote_dep_dequeue_off(), the calling thread then owns
+ * comm_thread_mutex, which remote_dep_dequeue_on() releases. */
+static void
+remote_dep_comm_thread_create(parsec_context_t* context)
+{
+    pthread_attr_t thread_attr;
+
+    assert( 0 == comm_thread_exists );
+    pthread_attr_init(&thread_attr);
+    pthread_attr_setscope(&thread_attr, PTHREAD_SCOPE_SYSTEM);
+
+   /**
+    * We need to synchronize with the newly spawned thread. We will use the
+    * condition for this. If we lock the mutex prior to spawning the
+    * communication thread, and then go in a condition wait, the communication
+    * thread can lock the mutex, and then call condition signal. This ensures
+    * proper synchronization. A similar mechanism will be used to turn the
+    * communication thread on and off.
+    */
+    pthread_mutex_lock(&comm_thread_mutex);
+
+    pthread_create(&dep_thread_id,
+                   &thread_attr,
+                   (void* (*)(void*))remote_dep_dequeue_main,
+                   (void*)context);
+    comm_thread_exists = 1;
+
+    /* Wait until the communication thread signals it is awake. */
+    pthread_cond_wait( &comm_thread_condition, &comm_thread_mutex );
+}
+
 int
 remote_dep_dequeue_init(parsec_context_t* context)
 {
-    pthread_attr_t thread_attr;
     assert(remote_dep_initialized == 0);
 
     remote_dep_comm_params(context);
@@ -377,35 +410,15 @@ remote_dep_dequeue_init(parsec_context_t* context)
     pthread_mutex_init( &comm_thread_mutex, NULL );
     pthread_cond_init( &comm_thread_condition, NULL );
 
-    pthread_attr_init(&thread_attr);
-    pthread_attr_setscope(&thread_attr, PTHREAD_SCOPE_SYSTEM);
-
     remote_dep_comm_profiling_init();
 
     /* From now on the communication capabilities are enabled */
     parsec_communication_engine_up = 1;
-    if(context->nb_nodes == 1) {
-        goto up_and_running;
+    /* Alone, the main thread progresses the communications. The thread is created
+     * by remote_dep_dequeue_on() if the context moves to more processes later. */
+    if( context->nb_nodes > 1 ) {
+        remote_dep_comm_thread_create(context);
     }
-
-   /**
-    * We need to synchronize with the newly spawned thread. We will use the
-    * condition for this. If we lock the mutex prior to spawning the
-    * communication thread, and then go in a condition wait, the communication
-    * thread can lock the mutex, and then call condition signal. This ensures
-    * proper synchronization. A similar mechanism will be used to turn the
-    * communication thread on and off.
-    */
-    pthread_mutex_lock(&comm_thread_mutex);
-
-    pthread_create(&dep_thread_id,
-                   &thread_attr,
-                   (void* (*)(void*))remote_dep_dequeue_main,
-                   (void*)context);
-
-    /* Wait until the communication thread signals it is awake. */
-    pthread_cond_wait( &comm_thread_condition, &comm_thread_mutex );
-  up_and_running:
     remote_dep_initialized = 1;  /* up and running */
     remote_dep_ce_init(context);
 
@@ -446,6 +459,8 @@ remote_dep_dequeue_fini(parsec_context_t* context)
     PARSEC_OBJ_DESTRUCT(&dep_cmd_queue);
     assert(NULL == parsec_dequeue_pop_front(&dep_cmd_fifo));
     PARSEC_OBJ_DESTRUCT(&dep_cmd_fifo);
+    /* Joined above, or left asleep as part of this context: the next one has none */
+    comm_thread_exists = 0;
     remote_dep_initialized = 0;
 
     PARSEC_DEBUG_VERBOSE(10, parsec_debug_output, "Process has reshaped %zu tiles.", count_reshaping);
@@ -483,6 +498,12 @@ remote_dep_dequeue_on(parsec_context_t* context)
 
     PARSEC_DEBUG_VERBOSE(20, parsec_comm_output_stream, "RDEP: comm engine signalled ON on process %d/%d",
                          context->my_rank, context->nb_nodes);
+
+    /* A context that started on a single process has no communication thread
+     * until parsec_remote_dep_set_ctx() moves it to a larger communicator. */
+    if( !comm_thread_exists ) {
+        remote_dep_comm_thread_create(context);
+    }
 
     /* At this point I am supposed to own the mutex */
     parsec_communication_engine_up = 2;
