@@ -159,3 +159,17 @@ if( MPI_C_FOUND )
     parsec_addtest_cmd(dsl/ptg/tlr_bench:${mode}:mp ${MPI_TEST_CMD_LIST} 2 dsl/ptg/tlr_bench -m=${mode} -n=8 -k=4 -w=1 -b=64 -r=2-16 -t=2)
   endforeach()
 endif( MPI_C_FOUND )
+
+if( MPI_C_FOUND )
+  # Two flows of one task broadcast to different sets of ranks (default), and one
+  # flow sent under two remote types to different sets of ranks (-t), whose two
+  # payloads come inside the activation message or by rendezvous.
+  # 0 is the star, 1 the chain, 2 the binomial tree.
+  set(_multiflow_topos star chain binomial)
+  foreach(_bcast 0 1 2)
+    list(GET _multiflow_topos ${_bcast} _topo)
+    parsec_addtest_cmd(dsl/ptg/multiflow_bcast:mp:${_topo} ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -- --mca runtime_comm_coll_bcast ${_bcast})
+    parsec_addtest_cmd(dsl/ptg/multiflow_bcast:types:mp:${_topo} ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -t -- --mca runtime_comm_coll_bcast ${_bcast})
+    parsec_addtest_cmd(dsl/ptg/multiflow_bcast:types:rdv:mp:${_topo} ${MPI_TEST_CMD_LIST} 4 dsl/ptg/multiflow_bcast -t -- --mca runtime_comm_coll_bcast ${_bcast} --mca runtime_comm_short_limit 0)
+  endforeach()
+endif( MPI_C_FOUND )
