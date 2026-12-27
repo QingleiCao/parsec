@@ -1,0 +1,239 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * A GPU task that asks for more room than the copy of its tile has.
+ *
+ *   FIRST(k)   GPU, writes the tile k: SMALL bytes of value k + 1
+ *   READER(k)  CPU, reads the device copy of the tile k for a while, as the
+ *              communication engine does to send it (only with -r)
+ *   SECOND(k)  writes the same tile and asks for LARGE = 2 * SMALL bytes
+ *              (A.size): its copy must have moved to a buffer that large, with
+ *              its value, and nobody may still be reading the former buffer.
+ *              It fills the second half of the buffer, and adds nothing to the
+ *              first one, which the host checks at the end.
+ *
+ * SECOND also has a CPU body, for the case where the device has room for the
+ * larger buffer but not for both (-c, which requires that all of them ran
+ * there).
+ *
+ * The result is the exit code, and without a CUDA device the test reports a
+ * skip.
+ */
+
+#include "parsec/parsec_config.h"
+#include "parsec.h"
+#include "tests/tests_data.h"
+#include "parsec/mca/device/device.h"
+#include "parsec/mca/device/device_gpu.h"
+#include "parsec/sys/atomic.h"
+#include "parsec/utils/zone_malloc.h"
+#include "tests/tests_runtime.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <cuda_runtime.h>
+
+#define TILE_NB 32
+#define SMALL   (TILE_NB * TILE_NB * sizeof(double))
+#define LARGE   (2 * SMALL)
+
+static parsec_data_copy_t **device_copy;   /* where FIRST(k) wrote */
+static volatile int32_t    *being_read;    /* READER(k) reads it */
+static int32_t nb_errors = 0, nb_on_gpu = 0, nb_on_cpu = 0;
+
+%}
+
+descA    [type = "parsec_matrix_block_cyclic_t*"]
+READERS  [type = "int"]
+
+FIRST(k)
+
+k = 0 .. descA->super.nt-1
+
+: descA(0, k)
+
+RW A <- descA(0, k)
+     -> A SECOND(k)
+CTL C -> (READERS) ? C READER(k)
+
+BODY [type=CUDA]
+{
+    device_copy[k] = this_task->data._f_A.data_out;
+    if( cudaSuccess != cudaMemsetAsync(A, k + 1, SMALL, parsec_body.stream) ) {
+        return PARSEC_HOOK_RETURN_ERROR;
+    }
+}
+END
+
+/* Starts to read the copy before SECOND(k) can run, and stops after a while */
+READER(k)
+
+k = 0 .. (READERS) ? descA->super.nt-1 : -1
+
+: descA(0, k)
+
+CTL C <- C FIRST(k)
+CTL D -> D SECOND(k)
+CTL E -> E READ_DONE(k)
+
+BODY
+{
+    if( !parsec_device_data_copy_pin_reader(device_copy[k]) ) {
+        fprintf(stderr, "READER(%d) cannot read the copy of the device\n", k);
+        parsec_atomic_fetch_inc_int32(&nb_errors);
+    }
+    being_read[k] = 1;
+}
+END
+
+READ_DONE(k)
+
+k = 0 .. (READERS) ? descA->super.nt-1 : -1
+
+: descA(0, k)
+
+CTL E <- E READER(k)
+
+BODY
+{
+    usleep(5000);
+    being_read[k] = 0;
+    parsec_atomic_wmb();
+    parsec_device_data_copy_unpin_reader(device_copy[k]);
+}
+END
+
+SECOND(k)
+
+k = 0 .. descA->super.nt-1
+
+: descA(0, k)
+
+RW A <- A FIRST(k)
+     -> descA(0, k)
+CTL D <- (READERS) ? D READER(k)
+
+BODY [type=CUDA A.size=%{ return LARGE; %}]
+{
+    size_t size = zone_malloc_size(cuda_device->super.memory, A);
+
+    parsec_atomic_fetch_inc_int32(&nb_on_gpu);
+    if( size < LARGE ) {
+        fprintf(stderr, "SECOND(%d) asked for %zu bytes and got %zu\n", k, (size_t)LARGE, size);
+        parsec_atomic_fetch_inc_int32(&nb_errors);
+    } else {
+        if( being_read[k] ) {
+            fprintf(stderr, "SECOND(%d) runs while its former buffer is read\n", k);
+            parsec_atomic_fetch_inc_int32(&nb_errors);
+        }
+        if( cudaSuccess != cudaMemsetAsync((char*)A + SMALL, 0xff, LARGE - SMALL, parsec_body.stream) ) {
+            return PARSEC_HOOK_RETURN_ERROR;
+        }
+    }
+}
+END
+
+BODY
+{
+    (void)A;
+    parsec_atomic_fetch_inc_int32(&nb_on_cpu);
+}
+END
+
+extern "C" %{
+
+int main(int argc, char **argv)
+{
+    parsec_context_t *parsec;
+    parsec_matrix_block_cyclic_t descA;
+    parsec_gpu_grow_copy_taskpool_t *taskpool;
+    int rank = 0, world = 1, nb_tiles = 16, readers = 0, on_cpu = 0, next = 1, rc;
+
+    for( int i = 1; i < argc; i++ ) {
+        if( (0 == strcmp(argv[i], "-n")) && (i + 1 < argc) ) nb_tiles = atoi(argv[++i]);
+        else if( 0 == strcmp(argv[i], "-r") ) readers = 1;
+        else if( 0 == strcmp(argv[i], "-c") ) on_cpu = 1;
+        else argv[next++] = argv[i];
+    }
+    argv[next] = NULL;
+    argc = next;
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED,
+                                   &argc, &argv, &parsec, &rank, &world);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+    assert(1 == world);
+
+    if( parsec_context_query(parsec, PARSEC_CONTEXT_QUERY_DEVICES, PARSEC_DEV_CUDA) <= 0 ) {
+        parsec_warning("This test requires at least one CUDA device");
+        rc = parsec_tests_context_fini(&parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+        /* A skip, not a pass (SKIP_RETURN_CODE in tests/CMakeLists.txt) */
+        return -PARSEC_ERR_DEVICE;
+    }
+
+    device_copy = calloc(nb_tiles, sizeof(*device_copy));
+    being_read = calloc(nb_tiles, sizeof(*being_read));
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE, rank,
+                                    TILE_NB, TILE_NB, TILE_NB, nb_tiles * TILE_NB,
+                                    0, 0, TILE_NB, nb_tiles * TILE_NB,
+                                    1, 1, 1, 1, 0, 0);
+    const size_t mat_bytes = test_tile_storage_bytes(&descA);
+    descA.mat = parsec_data_allocate(mat_bytes);
+    assert(NULL != descA.mat);
+    memset(descA.mat, 0, mat_bytes);
+    parsec_data_collection_set_key(&descA.super.super, "gpu-grow-copy");
+    rc = parsec_data_collection_register_memory(&descA.super.super, mat_bytes, PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_register_memory");
+
+    taskpool = parsec_gpu_grow_copy_new(&descA, readers);
+    assert(NULL != taskpool);
+    parsec_matrix_adt_define_square(&taskpool->arenas_datatypes[PARSEC_gpu_grow_copy_DEFAULT_ADT_IDX],
+                                    parsec_datatype_double_t, TILE_NB);
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)taskpool);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    printf("gpu_grow_copy: %d tiles, SECOND ran %d times on the GPU, %d on the CPU\n",
+           nb_tiles, (int)nb_on_gpu, (int)nb_on_cpu);
+    if( nb_tiles != (on_cpu ? nb_on_cpu : nb_on_gpu) ) {
+        fprintf(stderr, "TEST FAILED: all the SECOND tasks must run on the %s\n", on_cpu ? "CPU" : "GPU");
+        nb_errors++;
+    }
+    /* The value FIRST wrote went through the change of buffer */
+    for( int k = 0; k < nb_tiles; k++ ) {
+        const unsigned char *tile = (const unsigned char*)descA.mat + k * SMALL;
+        for( size_t i = 0; i < SMALL; i++ ) {
+            if( tile[i] != (unsigned char)(k + 1) ) {
+                fprintf(stderr, "TEST FAILED: tile %d holds 0x%02x at byte %zu, not 0x%02x\n",
+                        k, tile[i], i, (unsigned char)(k + 1));
+                nb_errors++;
+                break;
+            }
+        }
+    }
+
+    parsec_matrix_arena_datatype_destruct_free_type(&taskpool->arenas_datatypes[PARSEC_gpu_grow_copy_DEFAULT_ADT_IDX]);
+    parsec_taskpool_free((parsec_taskpool_t*)taskpool);
+    rc = parsec_data_collection_unregister_memory(&descA.super.super, PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_unregister_memory");
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t*)&descA);
+    free(device_copy);
+    free((void*)being_read);
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return (0 == nb_errors) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+%}

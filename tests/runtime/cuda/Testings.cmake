@@ -132,6 +132,21 @@ if(PARSEC_HAVE_CUDA)
       set_tests_properties(runtime/cuda/${_name}:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
     endif()
   endforeach()
+  if(TARGET gpu_grow_copy)
+    # Self-checking: the result is the exit code. The copies have 2 blocks of 4 KiB
+    # and move to 4. A device that never gives a task its buffers makes it hang.
+    set(_grow --mca device_cuda_enabled 1 --mca device_cuda_memory_block_size 4096 --mca device_cuda_memory_number_of_blocks)
+    parsec_addtest_cmd(runtime/cuda/gpu_grow_copy:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_grow_copy ${_grow} 256)
+    # Room for one task and a half: the copies are evicted to make room
+    parsec_addtest_cmd(runtime/cuda/gpu_grow_copy:gpu:capped ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_grow_copy -n 64 ${_grow} 9)
+    # Somebody else still reads the buffer when the task comes
+    parsec_addtest_cmd(runtime/cuda/gpu_grow_copy:gpu:reader ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_grow_copy -r ${_grow} 256)
+    # Room for the larger buffer, but not for both: the task goes to the CPU
+    parsec_addtest_cmd(runtime/cuda/gpu_grow_copy:gpu:no_room ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_grow_copy -n 1 -c ${_grow} 5)
+    set_tests_properties(runtime/cuda/gpu_grow_copy:gpu runtime/cuda/gpu_grow_copy:gpu:capped
+                         runtime/cuda/gpu_grow_copy:gpu:reader runtime/cuda/gpu_grow_copy:gpu:no_room
+                         PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
   if(TARGET gpu_writeback_version)
     # Self-checking: the result is the exit code.
     parsec_addtest_cmd(runtime/cuda/gpu_writeback_version:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/gpu_writeback_version)
