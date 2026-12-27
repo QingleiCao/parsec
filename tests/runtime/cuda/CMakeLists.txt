@@ -135,6 +135,12 @@ if(PARSEC_HAVE_CUDA)
   target_ptg_sources(gpu_writeback_version PRIVATE "gpu_writeback_version.jdf")
   target_link_libraries(gpu_writeback_version PRIVATE tests_runtime_common CUDA::cudart)
 
+  # What one GPU read from the memory of another reaches the host through the one that wrote it
+  parsec_addtest_executable(C gpu_replica_forward)
+  target_include_directories(gpu_replica_forward PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_replica_forward PRIVATE "gpu_replica_forward.jdf")
+  target_link_libraries(gpu_replica_forward PRIVATE tests_runtime_common CUDA::cudart)
+
   # Tasks whose data is in memory the user allocated on the device must not be counted as oversized
   parsec_addtest_executable(C user_gpu_copy)
   target_include_directories(user_gpu_copy PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
