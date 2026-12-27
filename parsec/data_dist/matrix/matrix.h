@@ -221,12 +221,6 @@ parsec_redistribute_New(parsec_tiled_matrix_t *source,
                         int disi_target, int disj_target);
 
 /**
- * @brief Cases other than that of parsec_redistribute_ss_Destruct
- * @param [inout] the parsec object to destroy
- */
-void parsec_redistribute_Destruct(parsec_taskpool_t *taskpool);
-
-/**
  * @brief Redistribute source to target of PTG
  *
  * @details
