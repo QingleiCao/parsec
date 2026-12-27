@@ -26,6 +26,9 @@ if(PARSEC_HAVE_QPU)
   qpu_addtest_executable(qpu_multi)
   target_ptg_sources(qpu_multi PRIVATE "qpu_multi.jdf")
 
+  qpu_addtest_executable(qpu_bind)
+  target_ptg_sources(qpu_bind PRIVATE "qpu_bind.jdf")
+
   # The same test with a quantum task whose body is not of the QPU type: such
   # a body may submit as well, and the job goes to the QPU of the process all
   # the same. The type is one word of the JDF, so the source is copied with
@@ -84,6 +87,25 @@ if(PARSEC_HAVE_QPU)
   target_link_libraries(qpu_sampler_test PRIVATE m)
   qpu_addtest_executable(qpu_mock_test SOURCES qpu_mock_test.c)
   target_link_libraries(qpu_mock_test PRIVATE m)
+  # Circuits as OpenQASM 3 text, in both directions.
+  qpu_addtest_executable(qpu_qasm_test SOURCES qpu_qasm_test.c)
+  target_link_libraries(qpu_qasm_test PRIVATE m)
+
+  # The adapter backend. qpu_adapter_loopback is an adapter for tests, which
+  # answers from the sampler; qpu_adapter_test drives the backend against it
+  # without the runtime; qpu_adapter_run starts an adapter beside a command.
+  qpu_addtest_executable(qpu_adapter_loopback SOURCES qpu_adapter_loopback.c)
+  target_link_libraries(qpu_adapter_loopback PRIVATE m)
+  qpu_addtest_executable(qpu_adapter_test SOURCES qpu_adapter_test.c qpu_adapter_spawn.c)
+  target_link_libraries(qpu_adapter_test PRIVATE m)
+  qpu_addtest_executable(qpu_adapter_run SOURCES qpu_adapter_run.c qpu_adapter_spawn.c)
+  # The client against an adapter that simulates by its own means: only run
+  # when Python and Qiskit Aer are there (Testings.cmake), built always.
+  qpu_addtest_executable(qpu_adapter_stat SOURCES qpu_adapter_stat.c)
+  target_link_libraries(qpu_adapter_stat PRIVATE m)
+  # ... and what that adapter keeps for a client whose connection is gone,
+  # asked by a client that speaks the protocol itself.
+  qpu_addtest_executable(qpu_adapter_sessions SOURCES qpu_adapter_sessions.c qpu_adapter_spawn.c)
 
   qpu_addtest_executable(qpu_failure)
   target_ptg_sources(qpu_failure PRIVATE "qpu_failure.jdf")
@@ -101,4 +123,16 @@ if(PARSEC_HAVE_QPU)
 
   qpu_addtest_executable(qpu_misuse)
   target_ptg_sources(qpu_misuse PRIVATE "qpu_misuse.jdf")
+
+  # The qrmi backends (PARSEC_QPU_WITH_QRMI). What they do with Qiskit's C
+  # library, alone; and the qrmi_test backend in the runtime, on calls the
+  # test gives it in place of QRMI's. Neither reaches QRMI or a provider.
+  if(PARSEC_HAVE_QPU_QRMI)
+    qpu_addtest_executable(qpu_qrmi_lowering SOURCES qpu_qrmi_lowering.c qpu_qrmi_fake.c)
+    target_include_directories(qpu_qrmi_lowering PRIVATE ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(qpu_qrmi_lowering PRIVATE m ${ZLIB_LIBRARIES})
+    qpu_addtest_executable(qpu_qrmi_test SOURCES qpu_qrmi_test.c qpu_qrmi_fake.c)
+    target_include_directories(qpu_qrmi_test PRIVATE ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(qpu_qrmi_test PRIVATE m ${ZLIB_LIBRARIES})
+  endif(PARSEC_HAVE_QPU_QRMI)
 endif(PARSEC_HAVE_QPU)

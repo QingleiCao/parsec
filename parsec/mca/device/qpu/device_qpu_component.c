@@ -12,8 +12,10 @@
 #include "parsec/utils/output.h"
 #include "parsec/mca/device/device.h"
 #include "parsec/mca/device/qpu/device_qpu_internal.h"
+#include "parsec/mca/device/qpu/device_qpu_qiskit.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /**
  * The QPU component.
@@ -63,7 +65,18 @@ parsec_qpu_params_t parsec_qpu_params = {
     .mock_submit_delay      = 0,
     .mock_faults            = NULL,
     .mock_threads           = 2,
-    .mock_max_qubits        = 24
+    .mock_max_qubits        = 24,
+    .adapter_address        = NULL,
+    .adapter_timeout_ms     = 60000,
+    .bind                   = NULL,
+    .bind_first_weight      = NULL,
+    .bind_job_us            = 0,
+    .bind_first_us          = 0,
+    .circuits_kept          = 4096,
+    .mock_first_delay       = NULL,
+    .mock_keep_circuits     = 0,
+    .qrmi_threads           = 2,
+    .qrmi_call_timeout_ms   = 20000
 };
 
 int parsec_qpu_output_stream = -1;
@@ -112,16 +125,19 @@ void parsec_qpu_register_params(void)
                                            "every rank. A rank of -1 is the last one; without a rank the QPU is "
                                            "on device_qpu_owner_rank. Keys: max_outstanding, max_batch, "
                                            "submit_interval, job_timeout, max_retries, unavailable_timeout, which "
-                                           "default to the parameters of those names; and for the mock: slots, "
-                                           "delay, queue_delay, job_delay, submit_delay, max_circuits, faults, "
-                                           "threads, max_qubits, which default to device_qpu_mock_<key>. Without a list "
+                                           "default to the parameters of those names; job and first, which default "
+                                           "to device_qpu_bind_<key>; and for the mock: slots, "
+                                           "delay, queue_delay, job_delay, first_delay, submit_delay, max_circuits, faults, "
+                                           "threads, max_qubits, which default to device_qpu_mock_<key>; for the "
+                                           "adapter: address, timeout, which default to device_qpu_adapter_<key>. Without a list "
                                            "there are device_qpu_enabled QPUs of device_qpu_backend",
                                            false, false, "", &parsec_qpu_params.devices);
     (void)parsec_mca_param_reg_string_name("device_qpu", "backend",
                                            "Backend that runs the quantum jobs of the QPUs that "
-                                           "device_qpu_devices does not describe. The only one so far is the "
-                                           "mock, which runs in the process, samples the circuits exactly and "
-                                           "reaches no quantum device",
+                                           "device_qpu_devices does not describe: mock, which runs in the "
+                                           "process, samples the circuits exactly and reaches no quantum device; "
+                                           "or adapter, the client of a separate program that runs the jobs "
+                                           "(device_qpu_adapter_address)",
                                            false, false, "mock", &parsec_qpu_params.backend);
     (void)parsec_mca_param_reg_int_name("device_qpu", "allow_hardware",
                                         "Allow a backend that drives a physical quantum device. Without it such "
@@ -136,6 +152,44 @@ void parsec_qpu_register_params(void)
                                         "Most jobs kept at the backend of a QPU at the same time; further "
                                         "ones wait in the runtime, by task priority and then by arrival",
                                         false, false, 8, &parsec_qpu_params.max_outstanding);
+    (void)parsec_mca_param_reg_string_name("device_qpu", "bind",
+                                           "Which of the tasks that wait a QPU with a free place takes, among "
+                                           "those that named no QPU: free, the first one it may run, by priority "
+                                           "and then by arrival; or finish, where a task that costs more on this "
+                                           "QPU than on another of the rank (the first job of its circuit here, "
+                                           "or jobs that take longer here, jobs its backend holds ahead of it, or "
+                                           "a submission interval) "
+                                           "waits for the other one first, for as long as it costs more, and a QPU "
+                                           "may stand idle beside it for as long; and a task that costs more on a "
+                                           "QPU counts there as if it had come that much later; or width, as free "
+                                           "but for a QPU whose last task had a circuit of another number of qubits: "
+                                           "it takes the first task of that width and of the same priority among the "
+                                           "first 64 that wait, when there is one, and a task passed over 16 times "
+                                           "is taken next (tools/qpu/README.md)",
+                                           false, false, "free", &parsec_qpu_params.bind);
+    (void)parsec_mca_param_reg_string_name("device_qpu", "bind_first_weight",
+                                           "With device_qpu_bind = finish: how much of what the first job of a "
+                                           "circuit on a QPU is expected to add counts when QPUs are compared "
+                                           "(1: all of it; 0: QPUs are compared as if no circuit were new to any)",
+                                           false, false, "1", &parsec_qpu_params.bind_first_weight);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "bind_job",
+                                        "With device_qpu_bind = finish: what a job is taken to need on a QPU, in "
+                                        "microseconds, before that QPU has timed one of its own; it then counts "
+                                        "as one job among those the QPU times (0: nothing is assumed, and until "
+                                        "then the QPU is taken to be as fast as the fastest one that is known)",
+                                        false, false, 0, &parsec_qpu_params.bind_job_us);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "bind_first",
+                                        "With device_qpu_bind = finish: what the first job of a circuit on a "
+                                        "QPU is taken to add, in microseconds, until that QPU has timed a first "
+                                        "job (0: nothing is assumed, and it is taken to add what it adds on the "
+                                        "other QPUs)",
+                                        false, false, 0, &parsec_qpu_params.bind_first_us);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "circuits_kept",
+                                        "With device_qpu_bind = finish: of how many circuits a QPU remembers "
+                                        "that it ran them; the oldest is forgotten first. A circuit that is "
+                                        "forgotten is a new one at its next job, and with more circuits in use "
+                                        "than this the rule knows nothing of first jobs (0: none is kept)",
+                                        false, false, 4096, &parsec_qpu_params.circuits_kept);
     (void)parsec_mca_param_reg_int_name("device_qpu", "max_batch",
                                         "Most tasks whose circuits go to the backend as one job (1: every task "
                                         "is its own job). Tasks share a job only when more of them wait than "
@@ -192,6 +246,19 @@ void parsec_qpu_register_params(void)
                                            "evaluation and the attempt. A job runs for the sum over its "
                                            "circuits, plus device_qpu_mock_job_delay",
                                            false, false, "const:1000", &parsec_qpu_params.mock_delay);
+    (void)parsec_mca_param_reg_string_name("device_qpu", "mock_first_delay",
+                                           "Mock backend: time a circuit adds to its job when this mock had not "
+                                           "taken that circuit before, as a simulator that compiles a circuit at "
+                                           "its first job; it takes what device_qpu_mock_delay takes. Not set: "
+                                           "nothing, and the mock does not keep track of circuits",
+                                           false, false, "", &parsec_qpu_params.mock_first_delay);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "mock_keep_circuits",
+                                        "Mock backend: keep the circuits a mock took for the life of the "
+                                        "process, across starts of the service, for the next mock of the same "
+                                        "QPU, as an adapter that outlives its client; and say which they are "
+                                        "(device_qpu_bind = finish fills its table from them) and whether a job "
+                                        "was the first of its circuit. 0: a mock starts with none",
+                                        false, false, 0, &parsec_qpu_params.mock_keep_circuits);
     (void)parsec_mca_param_reg_string_name("device_qpu", "mock_job_delay",
                                            "Time every job runs on the mock backend whatever it carries, on top "
                                            "of the time of its circuits: what a provider spends per job. It "
@@ -225,6 +292,32 @@ void parsec_qpu_register_params(void)
                                         "Widest circuit the mock backend takes, at most 30; sampling n qubits "
                                         "takes 2^(n+4) bytes per helper thread",
                                         false, false, 24, &parsec_qpu_params.mock_max_qubits);
+    (void)parsec_mca_param_reg_string_name("device_qpu", "adapter_address",
+                                           "Where the adapter backend finds its adapter, the separate program that "
+                                           "runs the jobs: the path of the Unix-domain socket it listens on "
+                                           "(tools/qpu/README.md). A QPU of device_qpu_devices may name its own "
+                                           "with address=",
+                                           false, false, "", &parsec_qpu_params.adapter_address);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "adapter_timeout",
+                                        "Longest the adapter backend waits for the answer to one request, in "
+                                        "milliseconds, before it takes the adapter for out of reach and connects "
+                                        "again. Preparing a circuit is one request, and may take the adapter the "
+                                        "time of a transpilation",
+                                        false, false, 60000, &parsec_qpu_params.adapter_timeout_ms);
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    (void)parsec_mca_param_reg_int_name("device_qpu", "qrmi_threads",
+                                        "qrmi backend: threads of Qiskit's transpiler (RAYON_NUM_THREADS) and "
+                                        "of QRMI's runtime (TOKIO_WORKER_THREADS), each set in parsec_init when the "
+                                        "list of QPUs names a qrmi backend, unless the environment sets it already. Both "
+                                        "libraries take as many threads as the node has cores otherwise",
+                                        false, false, 2, &parsec_qpu_params.qrmi_threads);
+    (void)parsec_mca_param_reg_int_name("device_qpu", "qrmi_call_timeout",
+                                        "qrmi backend: longest time in milliseconds the runtime waits for one call "
+                                        "to QRMI (a start, a question about a task, the target) before it takes "
+                                        "it for unanswered; QRMI sets no limit of its own. A QPU of "
+                                        "device_qpu_devices may set its own with call_timeout=",
+                                        false, false, 20000, &parsec_qpu_params.qrmi_call_timeout_ms);
+#endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
 }
 
 static int device_qpu_component_register(void)
@@ -249,6 +342,19 @@ static int device_qpu_component_open(void)
         parsec_qpu_service_refuse("device_qpu_devices cannot be read");
         return MCA_ERROR;
     }
+#if defined(PARSEC_HAVE_QPU_QRMI)
+    /* Qiskit's transpiler and QRMI's runtime size their thread pools from the
+     * environment. It is set here, in parsec_init and before the runtime
+     * starts its threads, as setenv() is not safe beside a getenv() of
+     * another thread; and only when a QPU of the list is a qrmi one. */
+    for( int q = 0; q < parsec_qpu_list_size(); q++ ) {
+        const char *name = parsec_qpu_list_backend(q);
+        if( (NULL != name) && ((0 == strcmp(name, "qrmi")) || (0 == strcmp(name, "qrmi_test"))) ) {
+            parsec_qpu_qk_threads(parsec_qpu_params.qrmi_threads);
+            break;
+        }
+    }
+#endif  /* defined(PARSEC_HAVE_QPU_QRMI) */
     parsec_qpu_output_stream = parsec_device_output;
     if( parsec_qpu_params.verbose >= 0 ) {
         parsec_qpu_output_stream = parsec_output_open(NULL);

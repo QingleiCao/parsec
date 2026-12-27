@@ -26,6 +26,10 @@ BEGIN_C_DECLS
 
 typedef uint64_t parsec_qpu_job_id_t;
 
+/** What submit() answers when the provider was asked for the job and its
+ *  answer has not come back yet. Not an error (PaRSEC's are negative). */
+#define PARSEC_QPU_SUBMIT_PENDING 1
+
 typedef struct parsec_qpu_caps_s {
     uint32_t nb_qubits;             /**< widest register a job may use */
     uint32_t max_shots;             /**< most shots one circuit of a job may ask for, 0 for no limit */
@@ -89,16 +93,26 @@ typedef struct parsec_qpu_backend_ops_s {
      *  that job is the answer and no second one is created.
      *
      *  Returns PARSEC_SUCCESS when the provider has the job;
-     *  PARSEC_ERR_OUT_OF_RESOURCE when it cannot be said that it has (the
-     *  provider is unreachable, refuses for now, or did not answer): the
-     *  caller will ask again later with the same tag, or call abandon();
-     *  any other error when the provider refused this job for good.
+     *  PARSEC_QPU_SUBMIT_PENDING when the provider was asked and its answer
+     *  has not come yet: the caller asks again soon with the same tag, and
+     *  a backend answers that asking from what it kept, without asking the
+     *  provider again; PARSEC_ERR_OUT_OF_RESOURCE when it cannot be said
+     *  that it has (the provider is unreachable, refuses for now, or did
+     *  not answer): the caller will ask again later with the same tag; any
+     *  other error when the provider refused this job for good. After
+     *  either of the first two the caller may call abandon() instead.
      *
-     *  After PARSEC_ERR_OUT_OF_RESOURCE the provider may have the job all
-     *  the same, and the backend may read the buffers of the requests until
-     *  the job is settled by a later submit() or by abandon(). The end of
-     *  such a job is not reported before a submit() has returned its
-     *  identifier. */
+     *  The runtime asks again after PARSEC_QPU_SUBMIT_PENDING every
+     *  device_qpu_retry_backoff_ms, and after PARSEC_ERR_OUT_OF_RESOURCE
+     *  twice as late each time; it takes only the second for a QPU that is
+     *  out of reach. It asks once more when a job has waited for
+     *  device_qpu_unavailable_timeout, and calls abandon() if that is not
+     *  taken either.
+     *
+     *  After either answer the provider may have the job all the same, and
+     *  the backend may read the buffers of the requests until the job is
+     *  settled by a later submit() or by abandon(). The end of such a job is
+     *  not reported before a submit() has returned its identifier. */
     int (*submit)(parsec_qpu_backend_t *backend, const parsec_qpu_request_t *requests, int nb,
                   uint64_t tag, parsec_qpu_job_id_t *id);
 
@@ -136,14 +150,29 @@ typedef struct parsec_qpu_backend_ops_s {
     int (*cancel)(parsec_qpu_backend_t *backend, parsec_qpu_job_id_t id);
 
     /** Give up on a submission that was answered PARSEC_ERR_OUT_OF_RESOURCE
-     *  and will not be asked again. If the provider has a job under this
+     *  or PARSEC_QPU_SUBMIT_PENDING and will not be asked again. If the provider has a job under this
      *  tag, the job is cancelled and forgotten; if it has none, nothing
      *  happens. When this returns the backend no longer reads the buffers of
      *  that submission's requests. A backend that never answers
-     *  PARSEC_ERR_OUT_OF_RESOURCE may leave this NULL. */
+     *  PARSEC_ERR_OUT_OF_RESOURCE or PARSEC_QPU_SUBMIT_PENDING may leave
+     *  this NULL. */
     int (*abandon)(parsec_qpu_backend_t *backend, uint64_t tag);
 
     int (*close)(parsec_qpu_backend_t *backend);
+
+    /** The circuits the backend holds ready to run, compiled where it
+     *  compiles: the digests (parsec_qpu_circuit_digest()) of up to max of
+     *  them, the most recently used first, written to ids. Returns how many,
+     *  or a negative PaRSEC error, and then nothing is known. With them,
+     *  *first_ns: what the first job of a circuit takes there beyond a job,
+     *  as the backend has seen it, in nanoseconds; -1 when it does not say.
+     *  Sets *epoch at every call: a number that changes when what the
+     *  backend held is gone (an adapter that answers now was started again).
+     *  With ids NULL or max 0 it does nothing else, and asks nothing of
+     *  anybody: the progress thread looks at the number after each wait().
+     *  For device_qpu_bind = finish. A backend that keeps nothing of the kind
+     *  leaves this NULL. */
+    int (*held)(parsec_qpu_backend_t *backend, uint64_t *ids, int max, uint64_t *epoch, int64_t *first_ns);
 } parsec_qpu_backend_ops_t;
 
 /** Every backend starts with this. */
@@ -151,7 +180,7 @@ struct parsec_qpu_backend_s {
     const parsec_qpu_backend_ops_t *ops;
 };
 
-/** Backends by name. The mock is always there. */
+/** Backends by name. The mock and the adapter client are always there. */
 PARSEC_DECLSPEC const parsec_qpu_backend_ops_t *parsec_qpu_backend_find(const char *name);
 
 /** Add a backend. To be called before parsec_init(), from the thread that
@@ -160,6 +189,7 @@ PARSEC_DECLSPEC const parsec_qpu_backend_ops_t *parsec_qpu_backend_find(const ch
 PARSEC_DECLSPEC int parsec_qpu_backend_register(const parsec_qpu_backend_ops_t *ops);
 
 extern const parsec_qpu_backend_ops_t parsec_qpu_backend_mock_ops;
+extern const parsec_qpu_backend_ops_t parsec_qpu_backend_adapter_ops;
 
 END_C_DECLS
 
