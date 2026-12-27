@@ -24,11 +24,17 @@
  * the taskpool has room for PARSEC_DTD_NB_TASK_CLASSES of them, and a class per
  * thread uses it up. The test then also checks the number of classes of each
  * taskpool.
+ *
+ * With --fences the roots each have a tile, and read it, write it with
+ * PARSEC_ATOMIC_WRITE and read it again. The runtime puts an empty task in front
+ * of the writer and one behind it, of two classes of its own that it creates when
+ * the first ones are needed: these too must exist once in a taskpool.
  */
 
 #include "parsec.h"
 #include "parsec/interfaces/dtd/insert_function_internal.h"
 #include "parsec/sys/atomic.h"
+#include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
 #include "tests/tests_runtime.h"
 
 #include <sched.h>
@@ -94,16 +100,14 @@ static parsec_dtd_funcptr_t *leaf_bodies[NB_LEAF_BODIES] = {
     leaf_8,  leaf_9,  leaf_10, leaf_11, leaf_12, leaf_13, leaf_14, leaf_15
 };
 
-static int
-root(parsec_execution_stream_t *es, parsec_task_t *this_task)
+/* Returns once every thread is in a root, and after the delay of this one. The
+ * roots of a round get different numbers. */
+static int32_t
+root_gather(round_t *round)
 {
-    round_t *round;
-    int value = 1;
     int32_t me;
     uint32_t delay;
     int64_t start = 0;
-
-    parsec_dtd_unpack_args(this_task, &round);
 
     /* Every thread holds one root before any of them inserts */
     me = parsec_atomic_fetch_inc_int32(&round->arrived);
@@ -128,6 +132,17 @@ root(parsec_execution_stream_t *es, parsec_task_t *this_task)
     for( volatile uint32_t spins = 0; spins < delay; spins++ ) {
         /* spin */
     }
+    return me;
+}
+
+static int
+root(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    round_t *round;
+    int value = 1;
+
+    parsec_dtd_unpack_args(this_task, &round);
+    (void)root_gather(round);
 
     if( NULL != round->leaf_tc ) {
         parsec_dtd_insert_task_with_task_class(this_task->taskpool, round->leaf_tc, 0,
@@ -143,6 +158,150 @@ root(parsec_execution_stream_t *es, parsec_task_t *this_task)
 
     (void)es;
     return PARSEC_HOOK_RETURN_DONE;
+}
+
+static int TILE_FULL;                       /* the arena datatype of the tiles of --fences */
+static parsec_dtd_tile_t **fence_tiles;     /* the tile of each root */
+static volatile int32_t fence_errors = 0;
+
+static int
+fence_read(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    int *data, expected;
+
+    parsec_dtd_unpack_args(this_task, &data, &expected);
+    if( expected != *data ) {
+        parsec_warning("Read %d instead of %d around a PARSEC_ATOMIC_WRITE task\n", *data, expected);
+        (void)parsec_atomic_fetch_inc_int32(&fence_errors);
+    }
+    (void)parsec_atomic_fetch_inc_int32(&leaves_run);
+    (void)es;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+static int
+fence_write(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    int *data;
+
+    parsec_dtd_unpack_args(this_task, &data);
+    (*data)++;
+    (void)parsec_atomic_fetch_inc_int32(&leaves_run);
+    (void)es;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+static int
+root_fences(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    parsec_taskpool_t *dtd_tp = this_task->taskpool;
+    parsec_dtd_tile_t *tile;
+    round_t *round;
+    int before, after;
+
+    parsec_dtd_unpack_args(this_task, &round, &before);
+    after = before + 1;
+    tile = fence_tiles[root_gather(round)];
+
+    parsec_dtd_insert_task(dtd_tp, fence_read, 0, PARSEC_DEV_CPU, "read",
+                           PASSED_BY_REF, tile, PARSEC_INPUT | TILE_FULL,
+                           sizeof(int), &before, PARSEC_VALUE,
+                           PARSEC_DTD_ARG_END);
+    parsec_dtd_insert_task(dtd_tp, fence_write, 0, PARSEC_DEV_CPU, "write",
+                           PASSED_BY_REF, tile, PARSEC_ATOMIC_WRITE | TILE_FULL,
+                           PARSEC_DTD_ARG_END);
+    parsec_dtd_insert_task(dtd_tp, fence_read, 0, PARSEC_DEV_CPU, "read",
+                           PASSED_BY_REF, tile, PARSEC_INPUT | TILE_FULL,
+                           sizeof(int), &after, PARSEC_VALUE,
+                           PARSEC_DTD_ARG_END);
+    (void)es;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+/* One round per taskpool, as each has the classes of the fences once */
+static int
+run_fences(parsec_context_t *parsec, int threads, int taskpools, int rank)
+{
+    /* The flush class, the class of the roots, the reader, the writer, the two fences, and
+     * the placeholder of the runtime for what a tile went through before its first reader */
+    const uint32_t expected_classes = 7;
+    parsec_matrix_block_cyclic_t descA;
+    parsec_data_collection_t *A = &descA.super.super;
+    parsec_arena_datatype_t *adt;
+    int rc, ret = 0;
+
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE, 0,
+                                    1, 1, 1, threads, 0, 0, 1, threads, 1, 1, 1, 1, 0, 0);
+    descA.mat = parsec_data_allocate(threads * sizeof(int));
+    memset(descA.mat, 0, threads * sizeof(int));
+    parsec_data_collection_set_key(A, "A");
+    parsec_dtd_data_collection_init(A);
+    adt = parsec_matrix_adt_new_rect(parsec_datatype_int32_t, 1, 1, 1);
+    parsec_dtd_attach_arena_datatype(parsec, adt, &TILE_FULL);
+    fence_tiles = (parsec_dtd_tile_t **)malloc(threads * sizeof(parsec_dtd_tile_t *));
+
+    for( int t = 0; t < taskpools; t++ ) {
+        parsec_taskpool_t *dtd_tp = parsec_dtd_taskpool_new();
+        parsec_task_class_t *root_tc;
+        round_t round = { .nb_roots = threads, .max_delay = 1 + (t % 4) * 32, .arrived = 0 };
+        round_t *round_ptr = &round;
+
+        rc = parsec_context_add_taskpool(parsec, dtd_tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+        root_tc = parsec_dtd_create_task_class(dtd_tp, "root",
+                                               sizeof(round_t *), PARSEC_VALUE,
+                                               sizeof(int), PARSEC_VALUE,
+                                               PARSEC_DTD_ARG_END);
+        rc = parsec_dtd_task_class_add_chore(dtd_tp, root_tc, PARSEC_DEV_CPU, root_fences);
+        PARSEC_CHECK_ERROR(rc, "parsec_dtd_task_class_add_chore");
+
+        /* The handles of the tiles exist before the threads use them */
+        for( int k = 0; k < threads; k++ ) {
+            fence_tiles[k] = PARSEC_DTD_TILE_OF_KEY(A, k);
+        }
+        for( int k = 0; k < threads; k++ ) {
+            parsec_dtd_insert_task_with_task_class(dtd_tp, root_tc, 0, PARSEC_DEV_CPU,
+                                                   PARSEC_DTD_EMPTY_FLAG, &round_ptr,
+                                                   PARSEC_DTD_EMPTY_FLAG, &t,
+                                                   PARSEC_DTD_ARG_END);
+        }
+        /* Only this thread may flush, once the roots have inserted everything */
+        rc = parsec_taskpool_wait(dtd_tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
+        parsec_dtd_data_flush_all(dtd_tp, A);
+        rc = parsec_taskpool_wait(dtd_tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
+
+        if( expected_classes != dtd_tp->nb_task_classes ) {
+            parsec_warning("Taskpool %d has %u task classes, %u were expected\n",
+                           t, dtd_tp->nb_task_classes, expected_classes);
+            ret = 1;
+        }
+        parsec_dtd_task_class_release(dtd_tp, root_tc);
+        parsec_taskpool_free(dtd_tp);
+    }
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    if( (3 * threads * taskpools) != leaves_run ) {
+        parsec_warning("%d tasks ran, %d were inserted\n", (int)leaves_run, 3 * threads * taskpools);
+        ret = 1;
+    }
+    if( 0 != fence_errors ) {
+        ret = 1;
+    }
+    if( 0 == rank ) {
+        printf("%d threads, %d taskpools: the first PARSEC_ATOMIC_WRITE fences of %d threads at once, "
+               "%d rounds started before every thread was in a root\n",
+               threads, taskpools, threads, (int)gather_timeouts);
+    }
+
+    free(fence_tiles);
+    parsec_dtd_free_arena_datatype(parsec, TILE_FULL);
+    parsec_dtd_data_collection_fini(A);
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t *)&descA);
+    return ret;
 }
 
 /* Take "flag" and "flag value" out of the command line, which PaRSEC parses next */
@@ -186,6 +345,7 @@ main(int argc, char **argv)
     int taskpools = consume_value(&argc, argv, "--taskpools", 20);
     int classes = consume_value(&argc, argv, "--classes", NB_LEAF_BODIES);
     int implicit = consume_flag(&argc, argv, "--implicit");
+    int fences = consume_flag(&argc, argv, "--fences");
     int expected = 0;
     /* The time the mempools take to build depends on the machine and on the
      * number of threads: sweep the delay over three orders of magnitude. */
@@ -199,6 +359,15 @@ main(int argc, char **argv)
     rc = parsec_context_query(parsec, PARSEC_CONTEXT_QUERY_CORES);
     PARSEC_CHECK_ERROR(rc, "parsec_context_query");
     threads = rc;
+
+    if( fences ) {
+        rc = parsec_context_start(parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+        ret = run_fences(parsec, threads, 10 * taskpools, rank);
+        rc = parsec_tests_context_fini(&parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+        return ret;
+    }
 
     /* The flush class and the class of the roots take two of the slots */
     if( classes > PARSEC_DTD_NB_TASK_CLASSES - 2 ) {

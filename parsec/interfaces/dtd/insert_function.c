@@ -1573,7 +1573,7 @@ parsec_dtd_untrack_remote_dep(parsec_dtd_taskpool_t *tp,
 
 /* Registers tc under key, which is absent, in the bucket that the caller holds
  * locked through kh. */
-static void
+void
 parsec_dtd_register_task_class_handle(parsec_dtd_taskpool_t *dtd_tp,
                                       const parsec_key_handle_t *kh,
                                       uint64_t key,

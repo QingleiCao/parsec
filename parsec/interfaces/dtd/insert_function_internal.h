@@ -413,6 +413,12 @@ parsec_dtd_find_task_class( parsec_dtd_taskpool_t  *tp,
                             uint64_t key );
 
 void
+parsec_dtd_register_task_class_handle( parsec_dtd_taskpool_t *dtd_tp,
+                                       const parsec_key_handle_t *kh,
+                                       uint64_t key,
+                                       parsec_task_class_t *tc );
+
+void
 parsec_dtd_add_profiling_info( parsec_taskpool_t *tp,
                                int task_class_id, const char *name );
 

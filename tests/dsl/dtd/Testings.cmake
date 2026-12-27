@@ -60,7 +60,10 @@ parsec_addtest_cmd(dsl/dtd/task_class_first_insert ${SHM_TEST_CMD_LIST} dsl/dtd/
 # The same with classes that the insertion itself creates: the threads must end
 # up with one class for a function, not one each.
 parsec_addtest_cmd(dsl/dtd/task_class_first_insert:implicit ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --implicit)
-set_tests_properties(dsl/dtd/task_class_first_insert dsl/dtd/task_class_first_insert:implicit PROPERTIES TIMEOUT 120)
+# The same with the classes of the fences of PARSEC_ATOMIC_WRITE
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert:fences ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --fences)
+set_tests_properties(dsl/dtd/task_class_first_insert dsl/dtd/task_class_first_insert:implicit
+                     dsl/dtd/task_class_first_insert:fences PROPERTIES TIMEOUT 120)
 parsec_addtest_cmd(dsl/dtd/template_counter ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_template_counter)
 parsec_addtest_cmd(dsl/dtd/untie ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_untie)
 parsec_addtest_cmd(dsl/dtd/tp_enqueue_dequeue ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_tp_enqueue_dequeue)
