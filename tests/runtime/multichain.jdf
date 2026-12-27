@@ -10,6 +10,7 @@ extern "C" %{
 #include <string.h>
 #include <stdlib.h>
 #include "parsec/data_dist/matrix/two_dim_rectangle_cyclic.h"
+#include "parsec/interfaces/dtd/insert_function.h"
 
 #define BLOCK 10
 #define NN    4
@@ -26,7 +27,7 @@ static int verbose = 0;
  */
  static int max_comms = 6;
  static MPI_Comm comms[6] = {MPI_COMM_WORLD, MPI_COMM_SELF, MPI_COMM_NULL,
-                             MPI_COMM_NULL,  MPI_COMM_NULL, MPI_COMM_WORLD};
+                             MPI_COMM_NULL,  MPI_COMM_NULL, MPI_COMM_NULL};
  static char *comm_name[6] = {NULL};
  /* The order in which the communicators are used (see -o=) */
  static int comm_order[16];
@@ -89,7 +90,8 @@ static void create_communicators(void)
     MPI_Comm_split(MPI_COMM_WORLD, rank % 2, rank, &comms[4]);
     asprintf(&comm_name[4], "WORLD.split(rank %% 2, rank): split comm in 2 same ranks");
 
-    comm_name[5] = strdup("MPI_COMM_WORLD");
+    MPI_Comm_dup(MPI_COMM_WORLD, &comms[5]);
+    asprintf(&comm_name[5], "WORLD.dup: another communicator, same ranks");
 }
 
 static void release_comms(void)
@@ -119,6 +121,69 @@ static void release_comms(void)
         (_TIMER) = (tv.tv_sec * 1e6 + tv.tv_usec) - (_TIMER); \
     } while (0)
 
+static int ring_hop(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    float *ring, *here;
+    (void)es;
+    parsec_dtd_unpack_args(this_task, &ring, &here);
+    (void)here;
+    ring[0] += 1.0f;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+/* A DTD taskpool that sends the first tile of B twice around the processes of
+ * the communicator: hop h runs on the owner of the tile h % size of A, and adds
+ * one. Returns the number of errors the owner of the tile finds. */
+static int dtd_ring(parsec_context_t *parsec, parsec_datatype_t type,
+                    parsec_matrix_block_cyclic_t *descA, parsec_matrix_block_cyclic_t *descB,
+                    int rank, int size)
+{
+    parsec_data_collection_t *dcA = &descA->super.super, *dcB = &descB->super.super;
+    parsec_arena_datatype_t *adt;
+    parsec_taskpool_t *tp;
+    float *tile = NULL;
+    int adt_id, rc;
+
+    if( 0 == rank ) {
+        tile = (float*)parsec_data_copy_get_ptr(parsec_data_get_copy(dcB->data_of(dcB, 0, 0), 0));
+        tile[0] = 0.0f;
+    }
+    parsec_dtd_data_collection_init(dcA);
+    parsec_dtd_data_collection_init(dcB);
+    adt = parsec_matrix_adt_new_rect(type, descB->super.mb, descB->super.nb, descB->super.mb);
+    rc = parsec_dtd_attach_arena_datatype(parsec, adt, &adt_id);
+    PARSEC_CHECK_ERROR(rc, "parsec_dtd_attach_arena_datatype");
+
+    tp = parsec_dtd_taskpool_new();
+    rc = parsec_context_add_taskpool(parsec, tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    for( int h = 0; h < 2 * size; h++ ) {
+        parsec_dtd_insert_task(tp, ring_hop, 0, PARSEC_DEV_CPU, "ring_hop",
+                               PASSED_BY_REF, parsec_dtd_tile_of(dcB, dcB->data_key(dcB, 0, 0)), PARSEC_INOUT | adt_id,
+                               PASSED_BY_REF, parsec_dtd_tile_of(dcA, dcA->data_key(dcA, h % size, 0)),
+                               PARSEC_INPUT | PARSEC_AFFINITY | adt_id,
+                               PARSEC_DTD_ARG_END);
+    }
+    parsec_dtd_data_flush_all(tp, dcA);
+    parsec_dtd_data_flush_all(tp, dcB);
+    rc = parsec_taskpool_wait(tp);
+    PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+    parsec_taskpool_free(tp);
+    parsec_dtd_free_arena_datatype(parsec, adt_id);
+    parsec_dtd_data_collection_fini(dcA);
+    parsec_dtd_data_collection_fini(dcB);
+
+    if( (NULL != tile) && ((float)(2 * size) != tile[0]) ) {
+        fprintf(stderr, "The DTD ring over %d processes ended with %g, expected %d\n", size, tile[0], 2 * size);
+        return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char* argv[])
 {
     parsec_matrix_block_cyclic_t descA, descB;
@@ -129,6 +194,8 @@ int main(int argc, char* argv[])
     int world_rank = 0, world_size = 1;
     long time_elapsed;
     parsec_datatype_t baseType, newtype;
+    parsec_config_t *config = NULL;
+    int start_alone = 0, nb_errors = 0;
     MPI_Comm comm;
 
     int pargc = 0; char **pargv = NULL;
@@ -178,6 +245,10 @@ int main(int argc, char* argv[])
             }
             continue;
         }
+        if( 0 == strcmp(argv[i], "-a") ) {
+            start_alone = 1;
+            continue;
+        }
         if( 0 == strncmp(argv[i], "-l=", 3) ) {
             loops = strtol(argv[i]+3, NULL, 10);
             if( 0 >= loops ) loops = 5;
@@ -193,6 +264,7 @@ int main(int argc, char* argv[])
                    "-o=<c0,c1,...> the communicators to test, in this order (overrides -c=):\n"
                    "     0 WORLD, 1 SELF, 2 WORLD with reordered ranks, 3 all but the last rank,\n"
                    "     4 WORLD split by rank parity, 5 WORLD\n"
+                   "-a create the context on MPI_COMM_SELF (runtime_comm_ctx)\n"
                    "-v=<nb> the verbosity level\n");
             exit(0);
         }
@@ -206,8 +278,17 @@ int main(int argc, char* argv[])
     }
     create_communicators();
 #endif  /* DISTRIBUTED */
-    parsec = parsec_init(2, &pargc, &pargv);
+    rc = parsec_config_create(&config);
+    PARSEC_CHECK_ERROR(rc, "parsec_config_create");
+    rc = parsec_config_set(config, "runtime_num_cores", "2");
+    PARSEC_CHECK_ERROR(rc, "parsec_config_set");
+    if( start_alone ) {
+        rc = parsec_config_set_intptr(config, "runtime_comm_ctx", (intptr_t)MPI_COMM_SELF);
+        PARSEC_CHECK_ERROR(rc, "parsec_config_set_intptr");
+    }
+    parsec = parsec_init_config(&pargc, &pargv, config);
     assert( NULL != parsec );
+    parsec_config_free(&config);
 
     if( 0 == nb_comm_order ) {
         for( i = 0; i < max_comms; i++ ) comm_order[nb_comm_order++] = i;
@@ -320,6 +401,7 @@ int main(int argc, char* argv[])
             printf("Comm %s (test %d) Loop %d DAG execution in %ld micro-sec [world %d/%d]\n",
                    comm_name[i], i, l, time_elapsed, world_rank, world_size);
         }
+        nb_errors += dtd_ring(parsec, baseType, &descA, &descB, rank, size);
         free(descA.mat);
         free(descB.mat);
         parsec_type_free(&newtype);
@@ -332,7 +414,7 @@ int main(int argc, char* argv[])
     MPI_Finalize();
 #endif  /* DISTRIBUTED */
 
-    return 0;
+    return (0 == nb_errors) ? 0 : 1;
 }
 
 %}

@@ -14,6 +14,11 @@ if( MPI_C_FOUND )
   parsec_addtest_cmd(runtime/multichain:mp:c6 ${MPI_TEST_CMD_LIST} 4 runtime/multichain -l=1 -c=6)
   # Start alone on SELF, then switch to the larger WORLD
   parsec_addtest_cmd(runtime/multichain:mp:self_world ${MPI_TEST_CMD_LIST} 4 runtime/multichain -l=1 -o=1,0)
+  # Create the context on SELF, then switch to WORLD: before the first run, and after one
+  parsec_addtest_cmd(runtime/multichain:mp:init_self ${MPI_TEST_CMD_LIST} 4 runtime/multichain -l=1 -a -o=0)
+  parsec_addtest_cmd(runtime/multichain:mp:init_self_world ${MPI_TEST_CMD_LIST} 4 runtime/multichain -l=1 -a -o=1,0)
+  # The same processes in another communicator, and back: the engine is kept
+  parsec_addtest_cmd(runtime/multichain:mp:same ${MPI_TEST_CMD_LIST} 4 runtime/multichain -l=1 -o=0,5,0)
 endif( MPI_C_FOUND )
 # an arena caching chunks of several elements by power-of-two class
 parsec_addtest_cmd(runtime/arena_classes ${SHM_TEST_CMD_LIST} runtime/arena_classes)
