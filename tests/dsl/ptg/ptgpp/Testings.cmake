@@ -103,6 +103,8 @@ parsec_addtest_cmd(dsl/ptg/ptgpp/new_zero_size ${SHM_TEST_CMD_LIST} dsl/ptg/ptgp
 set_tests_properties(dsl/ptg/ptgpp/new_zero_size PROPERTIES
                      PASS_REGULAR_EXPRESSION "Flow N of task class CREATOR is a NEW of no byte")
 parsec_addtest_cmd(dsl/ptg/ptgpp/named_ranges ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/named_ranges)
+parsec_addtest_cmd(dsl/ptg/ptgpp/local_defs ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/local_defs)
+parsec_addtest_cmd(dsl/ptg/ptgpp/data_local_defs ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/data_local_defs)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/ptgpp/forward_RW_NULL:mp   ${MPI_TEST_CMD_LIST} 2 dsl/ptg/ptgpp/jdf_forward_RW_NULL)
@@ -119,6 +121,8 @@ if( MPI_C_FOUND )
   parsec_addtest_cmd(dsl/ptg/ptgpp/write_check:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/write_check)
   parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/new_copy)
   parsec_addtest_cmd(dsl/ptg/ptgpp/named_ranges:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/named_ranges)
+  parsec_addtest_cmd(dsl/ptg/ptgpp/local_defs:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/local_defs)
+  parsec_addtest_cmd(dsl/ptg/ptgpp/data_local_defs:mp ${MPI_TEST_CMD_LIST} 4 dsl/ptg/ptgpp/data_local_defs)
 endif( MPI_C_FOUND )
 
 #
@@ -150,3 +154,8 @@ parsec_addtest_cmd(dsl/ptg/ptgpp/must_fail_too_many_local_vars
                     COMMAND ${CMAKE_COMMAND} --build . --target must_fail_too_many_local_vars ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/too_many_local_vars
                     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(dsl/ptg/ptgpp/must_fail_too_many_local_vars PROPERTIES WILL_FAIL TRUE)
+
+if(PARSEC_HAVE_CUDA)
+  # Skipped when no CUDA device is enabled
+  parsec_addtest_cmd(dsl/ptg/ptgpp/local_defs:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/ptg/ptgpp/local_defs_gpu --mca device_cuda_enabled 1 --mca device_cuda_memory_number_of_blocks 64)
+endif(PARSEC_HAVE_CUDA)
