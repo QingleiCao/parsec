@@ -39,6 +39,7 @@ static FILE *dpcppfile;       /* Only opened if the JDF has DPCPP code, or if th
 static int   dpcppfile_lineno;
 static const char *jdf_basename;
 static const char *jdf_cfilename;
+static const char *jdf_hfilename;
 static const char *jdf_dpcppfilename;
 
 /* Optional declarations of local functions */
@@ -2086,9 +2087,8 @@ static void jdf_generate_affinity( const jdf_t *jdf, const jdf_function_entry_t 
     (void)jdf;
 
     if( data_affinity->var != NULL ) {
-        fprintf(stderr, "Internal Error: data affinity must reference a data, not a complete call (%s:%d).\n",
-                data_affinity->super.filename, data_affinity->super.lineno);
-        assert( NULL == data_affinity->var );
+        jdf_fatal(JDF_OBJECT_LINENO(data_affinity), "The affinity of %s must be a data, not a call to a task.\n", f->fname);
+        exit(1);
     }
 
     coutput("static inline int %s(const %s *this_task,\n"
@@ -4028,10 +4028,10 @@ jdf_generate_function_incarnation_list( const jdf_t *jdf,
             jdf_def_list_t* dyld_proptotype_property;
             jdf_find_property(body->properties, "dyldtype", &dyld_proptotype_property);
             if ( NULL == dyld_proptotype_property ) {
-                fprintf(stderr,
-                        "Internal Error: function prototype (dyldtype) of dyld function (%s) is not defined in %s body of task %s at line %d\n",
-                        dyld_property->expr->jdf_var, dev_upper, f->fname, JDF_OBJECT_LINENO( body ) );
-                assert( NULL != dyld_proptotype_property );
+                jdf_fatal(JDF_OBJECT_LINENO(body),
+                          "The function prototype (dyldtype) of the dyld function (%s) is not defined in the %s body of task %s\n",
+                          dyld_property->expr->jdf_var, dev_upper, f->fname);
+                exit(1);
             }
             string_arena_add_string(sa, "      .dyld     = \"%s\",\n", dyld_property->expr->jdf_var);
         }
@@ -7438,10 +7438,9 @@ static char *jdf_dump_context_assignment(string_arena_t *sa_open,
     }
 
     if( nbparam_given != nbparam_required ) {
-        fprintf(stderr,
-                "Internal Error: Wrong number of arguments when calling %s at line %d (%d instead of %d)\n",
-                targetf->fname, JDF_OBJECT_LINENO(flow), nbparam_given, nbparam_required );
-        assert( nbparam_given == nbparam_required );
+        jdf_fatal(JDF_OBJECT_LINENO(call), "Wrong number of arguments when calling %s (%d instead of %d)\n",
+                  targetf->fname, nbparam_given, nbparam_required);
+        exit(1);
     }
 
     /* Now we generate the local definitions that are defined *only* at the call
@@ -8544,12 +8543,50 @@ static void jdf_dump_external_code(const jdf_external_entry_t *entries, const ch
     }
 }
 
+#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
+static int indent_child = -1;  /* The process that indents the C files and writes them */
+#endif
+
+/**
+ * Close the output files, and remove them if they are incomplete: make would
+ * consider them up to date at the next run.
+ */
+static void jdf2c_finish_files(int complete)
+{
+    FILE      **files[] = { &cfile, &hfile, &dpcppfile };
+    const char *names[] = { jdf_cfilename, jdf_hfilename, jdf_dpcppfilename };
+    int opened[3];
+
+    for( int i = 0; i < 3; i++ ) {
+        opened[i] = (NULL != *files[i]);
+        if( opened[i] ) fclose(*files[i]);
+        *files[i] = NULL;
+    }
+#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
+    /* wait for the indent command to generate the output files for us */
+    if( -1 != indent_child ) {
+        waitpid(indent_child, NULL, 0);
+        indent_child = -1;
+    }
+#endif
+    for( int i = 0; !complete && (i < 3); i++ ) {
+        if( opened[i] ) (void)remove(names[i]);
+    }
+}
+
+/** The code generation exits where it meets a fatal error. */
+static void jdf2c_at_exit(void)
+{
+    jdf2c_finish_files(0);
+}
+
 int jdf2c(const char *output_c, const char *output_h,
           const char *output_dpcpp, const char *_jdf_basename, jdf_t *jdf)
 {
     int ret = 0;
 
     jdf_cfilename = output_c;
+    jdf_hfilename = output_h;
     jdf_dpcppfilename = output_dpcpp;
     jdf_basename = _jdf_basename;
     jdf_declare_shape_datatypes(jdf);
@@ -8568,7 +8605,6 @@ int jdf2c(const char *output_c, const char *output_h,
      * indent/awk commands, so that we can spare the rename and rely on a
      * classic fsync on the output to ensure visibility.
      */
-    int child = -1;
     int cpipefd[2] = {-1,-1};
     int hpipefd[2] = {-1,-1};
     ret = pipe(cpipefd);
@@ -8581,12 +8617,13 @@ int jdf2c(const char *output_c, const char *output_h,
         perror("Creating pipe between jdf2c and indent");
         goto err;
     }
-    child = fork();
-    if( -1 == child ) {
+    indent_child = fork();
+    if( -1 == indent_child ) {
         perror("Creating fork to run indent");
+        ret = -1;
         goto err;
     }
-    if( 0 == child ) {
+    if( 0 == indent_child ) {
         char *command;
         close(cpipefd[1]);
         close(hpipefd[1]);
@@ -8625,7 +8662,9 @@ int jdf2c(const char *output_c, const char *output_h,
     cfile = fdopen(cpipefd[1], "w");
     close(hpipefd[0]);
     hfile = fdopen(hpipefd[1], "w");
+    atexit(jdf2c_at_exit);  /* not in the child, which leaves through exit() too */
 #else /* defined(PARSEC_HAVE_INDENT) */
+    atexit(jdf2c_at_exit);
     cfile = fopen(output_c, "w");
     if( cfile == NULL ) {
         fprintf(stderr, "unable to create %s: %s\n", output_c, strerror(errno));
@@ -8644,9 +8683,7 @@ int jdf2c(const char *output_c, const char *output_h,
     /* The DPCPP code cannot be compiled with the C compiler: it is generated in a separate file,
      * if there is some, or if the user explicitly asked for it.
      * This file must be opened after the fork() above: the child would inherit the unflushed
-     * stdio buffer, and its exit() would write it again into the file shared with the parent.
-     * Opening it here also keeps the error paths above from reaching the err label before
-     * 'child' is initialized. */
+     * stdio buffer, and its exit() would write it again into the file shared with the parent. */
     if( jdf_has_dpcpp_chore(jdf) || JDF_COMPILER_GLOBAL_ARGS.output_dpcpp_requested ) {
         dpcppfile = fopen(jdf_dpcppfilename, "w");
         if( dpcppfile == NULL ) {
@@ -8751,25 +8788,10 @@ int jdf2c(const char *output_c, const char *output_h,
     }
 
  err:
-    if( NULL != cfile ) {
-        fclose(cfile);
+    if( jdf_nb_fatal_errors > 0 ) {
+        ret = -1;
     }
-
-    if( NULL != hfile ) {
-        fclose(hfile);
-    }
-
-    if( NULL != dpcppfile ) {
-        fclose(dpcppfile);
-        dpcppfile = NULL;
-    }
-
-#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
-    /* wait for the indent command to generate the output files for us */
-    if( -1 != child ) {
-        waitpid(child, NULL, 0);
-    }
-#endif
+    jdf2c_finish_files(0 == ret);
     return ret;
 }
 

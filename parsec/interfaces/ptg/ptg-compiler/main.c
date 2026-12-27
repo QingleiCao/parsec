@@ -471,6 +471,10 @@ int main(int argc, char *argv[])
 #if defined(PARSEC_HAVE_RECENT_LEX)
     yylex_destroy( scanner );
 #endif  /* defined(PARSEC_HAVE_RECENT_LEX) */
+    /* The parser goes on after some of the fatal errors it reports */
+    if( jdf_nb_fatal_errors > 0 ) {
+        return 1;
+    }
 
     rc = jdf_sanity_checks( JDF_COMPILER_GLOBAL_ARGS.wmask );
     /* A negative value is a fatal error, already reported by the check that
