@@ -458,14 +458,18 @@ parsec_dtd_ordering_correctly( parsec_execution_stream_t *es,
             if( (action_mask & PARSEC_ACTION_COMPLETE_LOCAL_TASK) && (NULL != arg->remote_deps) ) {
                 /* The message counts itself among the readers of what it sends,
                  * and does it on the copy it ends up sending from, which is not
-                 * this one when the engine reads the host mirror instead. */
-                parsec_remote_dep_activate(es, (parsec_task_t *)current_task, arg->remote_deps, arg->remote_deps->outgoing_mask);
+                 * this one when the engine reads the host mirror instead. That
+                 * may be later, when the host does not have the value yet: the
+                 * reader counted for it goes along, and is given back then. */
+                parsec_dtd_activate_message(es, current_task, current_dep, arg->remote_deps,
+                                            message_reader ? tile : NULL);
                 arg->remote_deps = NULL;
+                message_reader = 0;
             }
 #endif
             if( message_reader ) {
-                /* The message now counts itself, or no message was needed: the
-                 * rank of the reader already has the data from an earlier one. */
+                /* No message was needed: the rank of the reader already has the
+                 * data from an earlier one. */
                 parsec_dtd_tile_reader_release(tile);
             }
         }

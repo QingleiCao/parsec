@@ -210,7 +210,7 @@ parsec_insert_dtd_flush_task(parsec_dtd_task_t *this_task, parsec_dtd_tile_t *ti
              * the parent left behind, which a device may have taken back. */
             parsec_dtd_activate_successor_of_completed_writer(parsec_my_execution_stream(), tile,
                                                               parent_task, (PARENT_OF(this_task, flow_index))->flow_index,
-                                                              this_task, flow_index);
+                                                              this_task);
         }
     }
 

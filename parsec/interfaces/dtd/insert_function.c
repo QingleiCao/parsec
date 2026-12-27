@@ -337,43 +337,48 @@ parsec_dtd_insert_task_class_nolock(parsec_dtd_taskpool_t *tp,
 
 #if defined(DISTRIBUTED)
 /**
- * The activation of a successor on another rank that has to wait for the value
- * to be written back to the host.
+ * The activation of a message that has to wait for the value to be written back
+ * to the host.
  *
- * A producer plans the pushout of its output from the successors it knows. A
- * successor inserted after the producer completed was not part of that plan: if
- * the value lives on an accelerator whose memory the communication engine is
- * not handed, and the host copy is older, there is nothing to send until the
- * owner of the copy has written it back. The thread that inserts, which may as
- * well be the one that talks to the network, has no business waiting for that.
- * The activation becomes a task of its own: it asks for the write-back and
- * leaves the scheduler, and the manager of the device brings it back once the
- * host has the value.
+ * A producer plans the pushout of its output from the successors it knows when
+ * its body ends. A successor on another rank inserted after that, while the
+ * producer completes or any time later, was not part of that plan: if the value
+ * lives on an accelerator whose memory the communication engine is not handed,
+ * and the host copy is older, there is nothing to send until the owner of the
+ * copy has written it back. Neither the thread that completes the producer nor
+ * the one that inserts, which may as well be the one that talks to the network,
+ * has any business waiting for that. The activation becomes a task of its own:
+ * it asks for the write-back and leaves the scheduler, and the manager of the
+ * device brings it back once the host has the value.
  */
 typedef struct {
-    parsec_task_t       super;
-    parsec_dtd_task_t  *parent;           /* the completed producer; held until the activation is done */
-    parsec_data_copy_t *copy;             /* what the reader is handed, until activated; NULL: the producer's output */
-    parsec_dtd_task_t  *reader;           /* the successor that will read it, on another rank */
-    int                 parent_flow_index;
-    int                 reader_flow_index;
-    uint32_t            action_mask;
-    parsec_data_copy_t *host_copy;        /* read by the activation, set by the manager when it wakes us */
-    volatile int32_t    arrivals;         /* the task that asked, and the manager that answered: the second one goes on */
+    parsec_task_t         super;
+    parsec_dtd_task_t    *parent;       /* the producer; held until the message is activated */
+    int                   flow_index;   /* its flow that the message carries */
+    parsec_remote_deps_t *remote_deps;  /* the message */
+    parsec_data_copy_t   *copy;         /* what it carries; held until the message holds its own */
+    parsec_dtd_tile_t    *tile;         /* counts a reader for the message until then; NULL: a writer gets it */
+    parsec_data_copy_t   *host_copy;    /* read by the activation, set by the manager when it wakes us */
+    volatile int32_t      arrivals;     /* the task that asked, and the manager that answered: the second one goes on */
 } parsec_dtd_deferred_activation_t;
 
 static void
 parsec_dtd_deferred_activate(parsec_execution_stream_t *es, parsec_dtd_deferred_activation_t *deferred)
 {
-    parsec_dtd_activate_successor_of_completed(es, deferred->parent, deferred->action_mask, deferred->copy);
-    parsec_dtd_release_local_task(deferred->parent);
-    if( NULL != deferred->copy ) {
-        parsec_dtd_release_data_copy(deferred->copy);
-        deferred->copy = NULL;
-    }
+    parsec_remote_dep_activate(es, &deferred->parent->super, deferred->remote_deps,
+                               deferred->remote_deps->outgoing_mask);
+    deferred->remote_deps = NULL;
     /* The message took its own reader on whatever it reads */
     parsec_device_data_copy_unpin_reader(deferred->host_copy);
     deferred->host_copy = NULL;
+    if( NULL != deferred->tile ) {
+        parsec_dtd_tile_reader_release(deferred->tile);
+        deferred->tile = NULL;
+    }
+    parsec_dtd_release_data_copy(deferred->copy);
+    deferred->copy = NULL;
+    parsec_dtd_release_local_task(deferred->parent);
+    deferred->parent = NULL;
 }
 
 /* The host has the value (or will never have it). Runs on the manager of the device. */
@@ -398,10 +403,10 @@ parsec_dtd_deferred_activation_hook(parsec_execution_stream_t *es, parsec_task_t
     parsec_dtd_deferred_activation_t *deferred = (parsec_dtd_deferred_activation_t *)task;
 
     if( 0 == deferred->arrivals ) {
-        parsec_data_copy_t *copy = (NULL != deferred->copy) ? deferred->copy
-                                 : deferred->parent->super.data[deferred->parent_flow_index].data_out;
-        int rc = parsec_device_request_writeback_notify(es, copy, &deferred->reader->super,
-                                                        deferred->reader_flow_index,
+        /* The layout of the host copy, if there is none yet, is the one the
+         * producer has for this flow, as is the one the message is sent with. */
+        int rc = parsec_device_request_writeback_notify(es, deferred->copy, &deferred->parent->super,
+                                                        deferred->flow_index,
                                                         parsec_dtd_deferred_activation_woken, deferred);
         if( 0 == rc ) {
             /* Gone from the active tasks until the host has the value. The answer
@@ -460,58 +465,59 @@ static const parsec_task_class_t parsec_dtd_deferred_activation_tc = {
 };
 
 /**
- * Activate the successor @p reader, on another rank, from @p parent, which has
- * completed: now if the communication engine can read the value, and from a
- * task of its own once the value has been written back to the host if not.
+ * Activate the message @p remote_deps, which carries what @p parent left on its
+ * flow @p flow_index to its successors on other ranks: now if the communication
+ * engine can read the value, and from a task of its own once the value has been
+ * written back to the host if not.
+ *
+ * With a @p tile, the caller has counted a reader on it for the message, because
+ * a reader is among these successors. The message counts itself among the readers
+ * of the copy it sends once it is activated, and the one of the tile is given back
+ * then, and not before: until the value is on the host, it is the only thing that
+ * keeps the next writer of the tile from changing it.
  */
-static void
-parsec_dtd_activate_remote_successor(parsec_execution_stream_t *es,
-                                     parsec_dtd_task_t *parent_task, int parent_flow_index,
-                                     parsec_dtd_task_t *reader, int reader_flow_index,
-                                     uint32_t action_mask)
+void
+parsec_dtd_activate_message(parsec_execution_stream_t *es,
+                            parsec_dtd_task_t *parent, int flow_index,
+                            parsec_remote_deps_t *remote_deps,
+                            parsec_dtd_tile_t *tile)
 {
+    parsec_data_copy_t *copy = remote_deps->output[flow_index].data.data;
     parsec_dtd_deferred_activation_t *deferred;
-    /* The producer completed: read the value from the data. The host copy goes
-     * first, as the communication engine reads it without a write-back. */
-    parsec_data_copy_t *latest = parsec_dtd_tile_retain_latest_copy(FLOW_OF(parent_task, parent_flow_index)->tile,
-                                                                    parent_task->super.data[parent_flow_index].data_in);
-    parsec_data_copy_t *copy = (NULL != latest) ? latest : parent_task->super.data[parent_flow_index].data_out;
 
-    /* To make sure we do not release any remote data held by this task */
-    parsec_dtd_remote_task_retain(parent_task);
-
-    if( (NULL != es) && (NULL != copy) &&
-        parsec_device_copy_out_of_reach_of_comm(copy) ) {
-        deferred = (parsec_dtd_deferred_activation_t *)calloc(1, sizeof(*deferred));
-        PARSEC_OBJ_CONSTRUCT(&deferred->super, parsec_task_t);
-        deferred->super.task_class = &parsec_dtd_deferred_activation_tc;
-        deferred->super.taskpool   = parent_task->super.taskpool;
-        deferred->super.chore_mask = 1;
-        deferred->super.status     = PARSEC_TASK_STATUS_NONE;
-        deferred->super.priority   = INT32_MAX;
-        deferred->parent            = parent_task;
-        deferred->copy              = latest;  /* given back by the activation */
-        deferred->reader            = reader;
-        deferred->parent_flow_index = parent_flow_index;
-        deferred->reader_flow_index = reader_flow_index;
-        deferred->action_mask       = action_mask;
-        /* The taskpool is not done while the activation is */
-        parsec_taskpool_update_runtime_nbtask(deferred->super.taskpool, 1);
-        __parsec_schedule(es, &deferred->super, 0);
+    assert( (1U << flow_index) == remote_deps->outgoing_mask );
+    if( (NULL == es) || (NULL == copy) || !parsec_device_copy_out_of_reach_of_comm(copy) ) {
+        parsec_remote_dep_activate(es, &parent->super, remote_deps, remote_deps->outgoing_mask);
+        if( NULL != tile ) {
+            parsec_dtd_tile_reader_release(tile);
+        }
         return;
     }
 
-    parsec_dtd_activate_successor_of_completed(es, parent_task, action_mask, latest);
-    parsec_dtd_release_local_task(parent_task);
-    if( NULL != latest ) {
-        parsec_dtd_release_data_copy(latest);
-    }
+    deferred = (parsec_dtd_deferred_activation_t *)calloc(1, sizeof(*deferred));
+    PARSEC_OBJ_CONSTRUCT(&deferred->super, parsec_task_t);
+    deferred->super.task_class = &parsec_dtd_deferred_activation_tc;
+    deferred->super.taskpool   = parent->super.taskpool;
+    deferred->super.chore_mask = 1;
+    deferred->super.status     = PARSEC_TASK_STATUS_NONE;
+    deferred->super.priority   = INT32_MAX;
+    /* The parent holds the tile as well */
+    parsec_dtd_remote_task_retain(parent);
+    deferred->parent      = parent;
+    deferred->flow_index  = flow_index;
+    deferred->remote_deps = remote_deps;
+    parsec_dtd_retain_data_copy(copy);
+    deferred->copy        = copy;
+    deferred->tile        = tile;
+    /* The taskpool is not done while the activation is */
+    parsec_taskpool_update_runtime_nbtask(deferred->super.taskpool, 1);
+    __parsec_schedule(es, &deferred->super, 0);
 }
 #endif  /* defined(DISTRIBUTED) */
 
 /**
- * Activate @p successor, inserted after its parent @p parent_task completed, on
- * flow @p successor_flow_index, from the flow @p parent_flow_index of the parent.
+ * Activate @p successor, inserted after its parent @p parent_task completed, from
+ * the flow @p parent_flow_index of the parent.
  *
  * What the parent left in its data_out is not safe to hand over: a device may
  * have taken it back since the parent completed. The value is read from the data
@@ -524,27 +530,27 @@ void
 parsec_dtd_activate_successor_of_completed_writer(parsec_execution_stream_t *es,
                                                   parsec_dtd_tile_t *tile,
                                                   parsec_dtd_task_t *parent_task, int parent_flow_index,
-                                                  parsec_dtd_task_t *successor, int successor_flow_index)
+                                                  parsec_dtd_task_t *successor)
 {
-    uint32_t action_mask = 1U << parent_flow_index;
+    const int sends = parsec_dtd_task_is_local(parent_task) && parsec_dtd_task_is_remote(successor);
+    parsec_data_copy_t *latest = NULL;
 
-#if defined(DISTRIBUTED)
-    if( parsec_dtd_task_is_local(parent_task) && parsec_dtd_task_is_remote(successor) ) {
-        parsec_dtd_activate_remote_successor(es, parent_task, parent_flow_index,
-                                             successor, successor_flow_index, action_mask);
-        return;
+    if( parsec_dtd_task_is_local(parent_task) ) {
+        /* The host copy goes first, as the communication engine reads it
+         * without a write-back. */
+        latest = parsec_dtd_tile_retain_latest_copy(tile, parent_task->super.data[parent_flow_index].data_in);
     }
-#endif  /* defined(DISTRIBUTED) */
-    (void)successor_flow_index;
-    {
-        parsec_data_copy_t *latest = NULL;
-        if( parsec_dtd_task_is_local(parent_task) ) {
-            latest = parsec_dtd_tile_retain_latest_copy(tile, parent_task->super.data[parent_flow_index].data_in);
-        }
-        parsec_dtd_activate_successor_of_completed(es, parent_task, action_mask, latest);
-        if( NULL != latest ) {
-            parsec_dtd_release_data_copy(latest);
-        }
+    if( sends ) {
+        /* The message is activated from the parent, after the walk over its
+         * successors has given back what kept the parent for them. */
+        parsec_dtd_remote_task_retain(parent_task);
+    }
+    parsec_dtd_activate_successor_of_completed(es, parent_task, 1U << parent_flow_index, latest);
+    if( sends ) {
+        parsec_dtd_release_local_task(parent_task);
+    }
+    if( NULL != latest ) {
+        parsec_dtd_release_data_copy(latest);
     }
 }
 
@@ -4112,7 +4118,7 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
                     if( parsec_dtd_task_is_local(parent_task) || parsec_dtd_task_is_local(this_task)) {
                         parsec_dtd_activate_successor_of_completed_writer(parsec_my_execution_stream(), tile,
                                                                           parent_task, (PARENT_OF(this_task, flow_index))->flow_index,
-                                                                          this_task, flow_index);
+                                                                          this_task);
                     } else {
                         if( parsec_dtd_access_is_unordered(tile_op_type) ) {
                             parsec_dtd_last_user_lock(&(tile->last_user));
