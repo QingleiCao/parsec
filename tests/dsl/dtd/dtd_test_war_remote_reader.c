@@ -21,7 +21,7 @@
  * itself among the readers therefore shows as a reader that received the
  * second writer's value, nearly every time it happens.
  *
- * Two phases:
+ * Three phases:
  *
  *   - ahead, one round: the tasks of a tile are inserted back to back, so the
  *     second writer is inserted well before the first one completes and is
@@ -52,6 +52,18 @@
  *     A run where some rank had fewer threads, and nothing failed, then ends
  *     with SKIPPED_RETURN_CODE, so that ctest reports it as skipped rather
  *     than passed.
+ *
+ *   - late, one round: the owner inserts the readers and the second writer once
+ *     the body of the first writer ran, after a delay that goes from 0 to
+ *     LATE_SWEEP_NS from one tile to the next: while the first writer completes,
+ *     or when it is done. A reader inserted then was not known when the first
+ *     writer ended. If that ran on a GPU whose memory the communication engine
+ *     is not handed, nobody asked for the value on the host, and the message has
+ *     to wait until it is written back, counted all that time: the second writer
+ *     waits for nobody else. To make the completion last, a first writer on a
+ *     GPU has a second flow, the ballast, which is copied to the host first.
+ *     On a runtime that does not wait the message finds nothing to send, and the
+ *     run ends there.
  *
  * With "gpu" as the last argument the first writers run on a GPU (CUDA, or HIP
  * in a build without CUDA), the second ones still on the CPU. The first writer
@@ -125,9 +137,23 @@ static void host_to_gpu(void *dst, const void *src, size_t n) { (void)hipMemcpy(
 #define HOLD_UP_STEPS             128
 #define HOLD_UP_LENGTH_NS         20000
 #define INSERT_AFTER_SIGNAL_NS    4000
+/* In the late phase: the longest delay from the body of a first writer to the
+ * insertion of the readers, in how many steps it is reached, and the size of the
+ * ballast, in the 16-byte elements of create_and_distribute_data(): 8 MB, which
+ * take a good part of a millisecond to reach the host. */
+#define LATE_SWEEP_NS             (2 * 1000 * 1000)
+#define LATE_STEPS                32
+#define BALLAST_ELEMENTS          (512 * 1024)
 
-enum { AHEAD = 0, BEHIND = 1, NB_PHASES = 2 };
-static const char *phase_name[NB_PHASES] = { "ahead", "behind" };
+enum { AHEAD = 0, BEHIND = 1, LATE = 2, NB_PHASES = 3 };
+static const char *phase_name[NB_PHASES] = { "ahead", "behind", "late" };
+static int rounds_behind = DEFAULT_ROUNDS_BEHIND;
+
+/* Round 0 is ahead, then come the rounds behind, and the last one is late */
+static int phase_of(int round)
+{
+    return (0 == round) ? AHEAD : ((round <= rounds_behind) ? BEHIND : LATE);
+}
 
 static int32_t count_read[NB_PHASES];          /* readers that ran on this rank */
 static int32_t count_after_second[NB_PHASES];  /* readers that saw a value of the second writer */
@@ -241,8 +267,8 @@ static void hold_up_this_thread(int64_t delay_ns) { (void)delay_ns; }
 static int hold_ups_stop(void) { return 0; }
 #endif
 
-/* Round 0 is the ahead phase, the others are the behind phase. Each round runs
- * two writers on every tile, so the readers of round r expect 2 r + 1. */
+/* Each round runs two writers on every tile, so the readers of round r expect
+ * 2 r + 1. */
 static int read_kernel(parsec_execution_stream_t *es, parsec_task_t *this_task)
 {
     int round, where, *data, after = 0, before = 0;
@@ -253,15 +279,24 @@ static int read_kernel(parsec_execution_stream_t *es, parsec_task_t *this_task)
         after  |= (data[i] > 2 * round + 1);
         before |= (data[i] < 2 * round + 1);
     }
-    int phase = (0 == round) ? AHEAD : BEHIND;
+    int phase = phase_of(round);
     (void)parsec_atomic_fetch_inc_int32(&count_read[phase]);
     if( after )  (void)parsec_atomic_fetch_inc_int32(&count_after_second[phase]);
     if( before ) (void)parsec_atomic_fetch_inc_int32(&count_before_first[phase]);
     return PARSEC_HOOK_RETURN_DONE;
 }
 
-/* round is the round of a first writer of the behind phase, 0 for any other
- * writer; sequence numbers the behind sequences of the owner. */
+/* The last thing the body of a first writer does: its completion follows. round
+ * is 0 in the ahead phase and for the second writers. */
+static void first_writer_ran(int tile, int round, int sequence)
+{
+    if( 0 == round ) return;
+    if( BEHIND == phase_of(round) ) hold_up_this_thread(hold_up_delay(sequence));
+    parsec_atomic_wmb();
+    first_writer_round[tile] = round;
+}
+
+/* sequence numbers the behind sequences of the owner */
 static int write_kernel(parsec_execution_stream_t *es, parsec_task_t *this_task)
 {
     int tile, round, sequence, *data;
@@ -269,52 +304,44 @@ static int write_kernel(parsec_execution_stream_t *es, parsec_task_t *this_task)
 
     parsec_dtd_unpack_args(this_task, &tile, &round, &sequence, &data);
     for( int i = 0; i < ints_per_tile; i++ ) data[i] += 1;
-    if( round > 0 ) {
-        /* The last thing the body does: its completion follows */
-        hold_up_this_thread(hold_up_delay(sequence));
-        parsec_atomic_wmb();
-        first_writer_round[tile] = round;
-    }
+    first_writer_ran(tile, round, sequence);
     return PARSEC_HOOK_RETURN_DONE;
 }
 
 #if defined(GPU_TYPE)
-/* A first writer on a GPU: the same as write_kernel, on the device copy */
+/* A first writer on a GPU: the same as write_kernel, on the device copy. In the
+ * late phase it has a second flow, the ballast, which it leaves as it is. */
 static int write_on_gpu(parsec_device_gpu_module_t *gpu_device, parsec_gpu_task_t *gpu_task,
                         parsec_gpu_exec_stream_t *gpu_stream)
 {
     parsec_task_t *this_task = gpu_task->ec;
-    int tile, round, sequence, *host_data;
+    int tile, round, sequence, *host_data, *host_ballast;
     int *staging = (int *)malloc((size_t)ints_per_tile * sizeof(int));
     (void)gpu_device; (void)gpu_stream;
 
-    parsec_dtd_unpack_args(this_task, &tile, &round, &sequence, &host_data);
+    /* The last one is not looked at without a ballast */
+    parsec_dtd_unpack_args(this_task, &tile, &round, &sequence, &host_data, &host_ballast);
     int *device_data = parsec_dtd_get_dev_ptr(this_task, 0);
     gpu_to_host(staging, device_data, (size_t)ints_per_tile * sizeof(int));
     for( int i = 0; i < ints_per_tile; i++ ) staging[i] += 1;
     host_to_gpu(device_data, staging, (size_t)ints_per_tile * sizeof(int));
     free(staging);
-    if( round > 0 ) {
-        hold_up_this_thread(hold_up_delay(sequence));
-        parsec_atomic_wmb();
-        first_writer_round[tile] = round;
-    }
+    first_writer_ran(tile, round, sequence);
     return PARSEC_HOOK_RETURN_DONE;
 }
 #endif  /* defined(GPU_TYPE) */
 
-/* The owner inserts the second writer of a tile while the thread of the first
- * one is held up, or would be. */
-static void wait_for_first_writer(int tile, int round, int sequence)
+/* The owner of a tile goes on delay nanoseconds after the body of its first
+ * writer ran */
+static void wait_for_first_writer(int tile, int round, int64_t delay)
 {
-    int64_t start = now_ns(), delay;
+    int64_t start = now_ns();
     if( !wait_for_first_writers || (waits_expired >= MAX_WAITS_EXPIRED) ) return;
     while( first_writer_round[tile] < round ) {
         if( now_ns() - start > WAIT_LIMIT_NS ) { waits_expired++; return; }
         parsec_atomic_rmb();
     }
     start = now_ns();
-    delay = hold_up_delay(sequence) + INSERT_AFTER_SIGNAL_NS;
     while( now_ns() - start < delay ) ;
 }
 
@@ -322,22 +349,23 @@ int main(int argc, char **argv)
 {
     parsec_context_t *parsec;
     int rank, world, cores = -1, rc, failed = 0, no_round = 0, sequence = 0, hold_ups, on_gpu = 0;
-    int nb_tiles = DEFAULT_NB_TILES, rounds = DEFAULT_ROUNDS_BEHIND, readers = DEFAULT_READERS_PER_RANK;
-    int expected_reads[NB_PHASES] = { 0, 0 }, wrong_tiles = 0;
+    int nb_tiles = DEFAULT_NB_TILES, rounds, nb_late = 0, readers = DEFAULT_READERS_PER_RANK;
+    int expected_reads[NB_PHASES] = { 0, 0, 0 }, wrong_tiles = 0;
     parsec_tiled_matrix_t *dcA;
     parsec_arena_datatype_t *adt;
 
     if( argc > 1 ) cores = atoi(argv[1]);
     if( argc > 2 ) nb_tiles = atoi(argv[2]);
     if( argc > 3 ) ints_per_tile = atoi(argv[3]);
-    if( argc > 4 ) rounds = atoi(argv[4]);
+    if( argc > 4 ) rounds_behind = atoi(argv[4]);
     if( argc > 5 ) readers = atoi(argv[5]);
     if( argc > 6 ) on_gpu = (0 == strcmp(argv[6], "gpu"));
-    if( (nb_tiles < 1) || (ints_per_tile < 1) || (rounds < 0) || (readers < 1) || ((argc > 6) && !on_gpu) ) {
+    if( (nb_tiles < 1) || (ints_per_tile < 1) || (rounds_behind < 0) || (readers < 1) || ((argc > 6) && !on_gpu) ) {
         fprintf(stderr, "usage: %s [cores [tiles [ints per tile [rounds behind [readers per rank [gpu]]]]]]\n", argv[0]);
         return 1;
     }
     if( on_gpu ) hold_up_sweep_ns = GPU_HOLD_UP_SWEEP_NS;
+    rounds = 1 + rounds_behind + 1;
     first_writer_round = calloc(nb_tiles, sizeof(int32_t));
 
     rc = parsec_tests_context_init(cores, PARSEC_TEST_THREAD_SERIALIZED, &argc, &argv, &parsec, &rank, &world);
@@ -380,8 +408,18 @@ int main(int argc, char **argv)
     PARSEC_CHECK_ERROR(rc, "parsec_context_start");
 
 #if defined(GPU_TYPE)
-    parsec_task_class_t *gpu_writer_class = NULL, *cpu_writer_class = NULL;
+    parsec_task_class_t *gpu_writer_class = NULL, *late_gpu_writer_class = NULL, *cpu_writer_class = NULL;
+    parsec_data_collection_t *B = NULL;  /* the ballast: tile r is on rank r */
+    int TILE_BALLAST;
     if( on_gpu ) {
+        adt = parsec_matrix_adt_new_rect(parsec_datatype_double_complex_t, BALLAST_ELEMENTS, 1, BALLAST_ELEMENTS);
+        parsec_dtd_attach_arena_datatype(parsec, adt, &TILE_BALLAST);
+        parsec_tiled_matrix_t *dcB = create_and_distribute_data(rank, world, BALLAST_ELEMENTS, world);
+        memset(((parsec_matrix_block_cyclic_t *)dcB)->mat, 0,
+               (size_t)dcB->nb_local_tiles * (size_t)dcB->bsiz * (size_t)parsec_datadist_getsizeoftype(dcB->mtype));
+        B = (parsec_data_collection_t *)dcB;
+        parsec_data_collection_set_key(B, "B");
+        parsec_dtd_data_collection_init(B);
         gpu_writer_class = parsec_dtd_create_task_class(dtd_tp, "Write_Task_GPU",
                                                         sizeof(int), PARSEC_VALUE,
                                                         sizeof(int), PARSEC_VALUE,
@@ -389,6 +427,14 @@ int main(int argc, char **argv)
                                                         PASSED_BY_REF, PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
                                                         PARSEC_DTD_ARG_END);
         parsec_dtd_task_class_add_chore(dtd_tp, gpu_writer_class, GPU_TYPE, write_on_gpu);
+        late_gpu_writer_class = parsec_dtd_create_task_class(dtd_tp, "Late_Write_Task_GPU",
+                                                             sizeof(int), PARSEC_VALUE,
+                                                             sizeof(int), PARSEC_VALUE,
+                                                             sizeof(int), PARSEC_VALUE,
+                                                             PASSED_BY_REF, PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
+                                                             PASSED_BY_REF, PARSEC_INOUT | TILE_BALLAST,
+                                                             PARSEC_DTD_ARG_END);
+        parsec_dtd_task_class_add_chore(dtd_tp, late_gpu_writer_class, GPU_TYPE, write_on_gpu);
         cpu_writer_class = parsec_dtd_create_task_class(dtd_tp, "Write_Task_CPU",
                                                         sizeof(int), PARSEC_VALUE,
                                                         sizeof(int), PARSEC_VALUE,
@@ -399,14 +445,23 @@ int main(int argc, char **argv)
     }
 #endif
 
-    for( int round = 0; round <= rounds; round++ ) {
-        int phase = (0 == round) ? AHEAD : BEHIND;
+    for( int round = 0; round < rounds; round++ ) {
+        int phase = phase_of(round);
         for( int t = 0; t < nb_tiles; t++ ) {
             int key = A->data_key(A, t, 0);
             int owner = (int)A->rank_of_key(A, key);
 
 #if defined(GPU_TYPE)
-            if( on_gpu ) {
+            if( on_gpu && (LATE == phase) ) {
+                int ballast_key = B->data_key(B, owner, 0);
+                parsec_dtd_insert_task_with_task_class(dtd_tp, late_gpu_writer_class, 0, GPU_TYPE,
+                                                       PARSEC_DTD_EMPTY_FLAG, &t,
+                                                       PARSEC_DTD_EMPTY_FLAG, &round,
+                                                       PARSEC_DTD_EMPTY_FLAG, &sequence,
+                                                       PARSEC_DTD_EMPTY_FLAG, PARSEC_DTD_TILE_OF_KEY(A, key),
+                                                       PARSEC_PUSHOUT, PARSEC_DTD_TILE_OF_KEY(B, ballast_key),
+                                                       PARSEC_DTD_ARG_END);
+            } else if( on_gpu ) {
                 parsec_dtd_insert_task_with_task_class(dtd_tp, gpu_writer_class, 0, GPU_TYPE,
                                                        PARSEC_DTD_EMPTY_FLAG, &t,
                                                        PARSEC_DTD_EMPTY_FLAG, &round,
@@ -421,6 +476,10 @@ int main(int argc, char **argv)
                                    sizeof(int), &sequence, PARSEC_VALUE,
                                    PASSED_BY_REF, PARSEC_DTD_TILE_OF_KEY(A, key), PARSEC_INOUT | TILE_FULL | PARSEC_AFFINITY,
                                    PARSEC_DTD_ARG_END);
+            if( (LATE == phase) && (owner == rank) ) {
+                wait_for_first_writer(t, round, (int64_t)(nb_late % LATE_STEPS) * LATE_SWEEP_NS / LATE_STEPS);
+                nb_late++;
+            }
             for( int k = 1; k < world; k++ ) {
                 int where = (owner + k) % world;
                 if( where == rank ) expected_reads[phase] += readers;
@@ -433,7 +492,7 @@ int main(int argc, char **argv)
                 }
             }
             if( (BEHIND == phase) && (owner == rank) ) {
-                wait_for_first_writer(t, round, sequence);
+                wait_for_first_writer(t, round, hold_up_delay(sequence) + INSERT_AFTER_SIGNAL_NS);
                 sequence++;
             }
 #if defined(GPU_TYPE)
@@ -455,6 +514,9 @@ int main(int argc, char **argv)
         }
     }
     parsec_dtd_data_flush_all(dtd_tp, A);
+#if defined(GPU_TYPE)
+    if( on_gpu ) parsec_dtd_data_flush_all(dtd_tp, B);
+#endif
     rc = parsec_taskpool_wait(dtd_tp);
     PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
     hold_ups = hold_ups_stop();
@@ -468,7 +530,7 @@ int main(int argc, char **argv)
         parsec_data_t *data = A->data_of_key(A, key);
         int *ptr = PARSEC_DATA_COPY_GET_PTR(parsec_data_get_copy(data, 0));
         for( int i = 0; i < ints_per_tile; i++ ) {
-            if( 2 * (rounds + 1) != ptr[i] ) { wrong_tiles++; break; }
+            if( 2 * rounds != ptr[i] ) { wrong_tiles++; break; }
         }
     }
 
@@ -509,12 +571,26 @@ int main(int argc, char **argv)
     rc = parsec_tests_allreduce(parsec, NULL, &short_of_threads, 1, parsec_datatype_int_t, PARSEC_TESTS_REDUCE_SUM);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_allreduce");
     if( (0 == rank) && !failed && short_of_threads ) {
-        printf("%d of %d ranks had fewer than %d threads, so the behind phase was not checked: skipped "
+        printf("%d of %d ranks had fewer than %d threads, so the behind and late phases were not checked: skipped "
                "(run the ranks with more cores each, e.g. mpiexec --bind-to none)\n",
                short_of_threads, world, MIN_THREADS);
     }
 
+#if defined(GPU_TYPE)
+    if( on_gpu ) {
+        parsec_dtd_task_class_release(dtd_tp, gpu_writer_class);
+        parsec_dtd_task_class_release(dtd_tp, late_gpu_writer_class);
+        parsec_dtd_task_class_release(dtd_tp, cpu_writer_class);
+    }
+#endif
     parsec_taskpool_free(dtd_tp);
+#if defined(GPU_TYPE)
+    if( on_gpu ) {
+        parsec_dtd_data_collection_fini(B);
+        free_data((parsec_tiled_matrix_t *)B);
+        parsec_dtd_free_arena_datatype(parsec, TILE_BALLAST);
+    }
+#endif
     parsec_dtd_data_collection_fini(A);
     free_data(dcA);
     parsec_dtd_free_arena_datatype(parsec, TILE_FULL);
