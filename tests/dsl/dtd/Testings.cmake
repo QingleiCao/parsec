@@ -66,8 +66,12 @@ parsec_addtest_cmd(dsl/dtd/task_class_first_insert ${SHM_TEST_CMD_LIST} dsl/dtd/
 parsec_addtest_cmd(dsl/dtd/task_class_first_insert:implicit ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --implicit)
 # The same with the classes of the fences of PARSEC_ATOMIC_WRITE
 parsec_addtest_cmd(dsl/dtd/task_class_first_insert:fences ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --fences)
+# A class described before its taskpool has a context, then a flush, which never
+# ends if the class took the id of the flush class
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert:flush ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --flush)
 set_tests_properties(dsl/dtd/task_class_first_insert dsl/dtd/task_class_first_insert:implicit
-                     dsl/dtd/task_class_first_insert:fences PROPERTIES TIMEOUT 120)
+                     dsl/dtd/task_class_first_insert:fences dsl/dtd/task_class_first_insert:flush
+                     PROPERTIES TIMEOUT 120)
 parsec_addtest_cmd(dsl/dtd/template_counter ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_template_counter)
 parsec_addtest_cmd(dsl/dtd/untie ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_untie)
 parsec_addtest_cmd(dsl/dtd/tp_enqueue_dequeue ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_tp_enqueue_dequeue)

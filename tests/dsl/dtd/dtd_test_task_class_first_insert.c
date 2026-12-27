@@ -29,6 +29,10 @@
  * PARSEC_ATOMIC_WRITE and read it again. The runtime puts an empty task in front
  * of the writer and one behind it, of two classes of its own that it creates when
  * the first ones are needed: these too must exist once in a taskpool.
+ *
+ * With --flush a class is described, with its body, before its taskpool has a
+ * context, then used, and the tiles are flushed. The runtime tells the flush tasks
+ * by the id of their class, which must not go to the class of the application.
  */
 
 #include "parsec.h"
@@ -304,6 +308,76 @@ run_fences(parsec_context_t *parsec, int threads, int taskpools, int rank)
     return ret;
 }
 
+static int
+flush_write(parsec_execution_stream_t *es, parsec_task_t *this_task)
+{
+    int *data;
+
+    parsec_dtd_unpack_args(this_task, &data);
+    (*data)++;
+    (void)es;
+    return PARSEC_HOOK_RETURN_DONE;
+}
+
+/* A class that gets its body before its taskpool has a context, then a flush */
+static int
+run_flush(parsec_context_t *parsec, int threads, int taskpools)
+{
+    parsec_matrix_block_cyclic_t descA;
+    parsec_data_collection_t *A = &descA.super.super;
+    parsec_arena_datatype_t *adt;
+    int rc, ret = 0;
+
+    parsec_matrix_block_cyclic_init(&descA, PARSEC_MATRIX_INTEGER, PARSEC_MATRIX_TILE, 0,
+                                    1, 1, 1, threads, 0, 0, 1, threads, 1, 1, 1, 1, 0, 0);
+    descA.mat = parsec_data_allocate(threads * sizeof(int));
+    memset(descA.mat, 0, threads * sizeof(int));
+    parsec_data_collection_set_key(A, "A");
+    parsec_dtd_data_collection_init(A);
+    adt = parsec_matrix_adt_new_rect(parsec_datatype_int32_t, 1, 1, 1);
+    parsec_dtd_attach_arena_datatype(parsec, adt, &TILE_FULL);
+
+    for( int t = 0; t < taskpools; t++ ) {
+        parsec_taskpool_t *dtd_tp = parsec_dtd_taskpool_new();
+        parsec_task_class_t *write_tc;
+
+        write_tc = parsec_dtd_create_task_class(dtd_tp, "write",
+                                                PASSED_BY_REF, PARSEC_INOUT | TILE_FULL,
+                                                PARSEC_DTD_ARG_END);
+        rc = parsec_dtd_task_class_add_chore(dtd_tp, write_tc, PARSEC_DEV_CPU, flush_write);
+        PARSEC_CHECK_ERROR(rc, "parsec_dtd_task_class_add_chore");
+        rc = parsec_context_add_taskpool(parsec, dtd_tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+
+        for( int k = 0; k < threads; k++ ) {
+            parsec_dtd_insert_task_with_task_class(dtd_tp, write_tc, 0, PARSEC_DEV_CPU,
+                                                   PARSEC_DTD_EMPTY_FLAG, PARSEC_DTD_TILE_OF_KEY(A, k),
+                                                   PARSEC_DTD_ARG_END);
+        }
+        parsec_dtd_data_flush_all(dtd_tp, A);
+        rc = parsec_taskpool_wait(dtd_tp);
+        PARSEC_CHECK_ERROR(rc, "parsec_taskpool_wait");
+
+        for( int k = 0; k < threads; k++ ) {
+            if( (t + 1) != ((int *)descA.mat)[k] ) {
+                parsec_warning("Taskpool %d: tile %d is %d after the flush, %d was expected\n",
+                               t, k, ((int *)descA.mat)[k], t + 1);
+                ret = 1;
+            }
+        }
+        parsec_dtd_task_class_release(dtd_tp, write_tc);
+        parsec_taskpool_free(dtd_tp);
+    }
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    parsec_dtd_free_arena_datatype(parsec, TILE_FULL);
+    parsec_dtd_data_collection_fini(A);
+    parsec_data_free(descA.mat);
+    parsec_tiled_matrix_destroy((parsec_tiled_matrix_t *)&descA);
+    return ret;
+}
+
 /* Take "flag" and "flag value" out of the command line, which PaRSEC parses next */
 static int
 consume_flag(int *argc, char **argv, const char *flag)
@@ -346,6 +420,7 @@ main(int argc, char **argv)
     int classes = consume_value(&argc, argv, "--classes", NB_LEAF_BODIES);
     int implicit = consume_flag(&argc, argv, "--implicit");
     int fences = consume_flag(&argc, argv, "--fences");
+    int flush = consume_flag(&argc, argv, "--flush");
     int expected = 0;
     /* The time the mempools take to build depends on the machine and on the
      * number of threads: sweep the delay over three orders of magnitude. */
@@ -360,10 +435,11 @@ main(int argc, char **argv)
     PARSEC_CHECK_ERROR(rc, "parsec_context_query");
     threads = rc;
 
-    if( fences ) {
+    if( fences || flush ) {
         rc = parsec_context_start(parsec);
         PARSEC_CHECK_ERROR(rc, "parsec_context_start");
-        ret = run_fences(parsec, threads, 10 * taskpools, rank);
+        ret = fences ? run_fences(parsec, threads, 10 * taskpools, rank)
+                     : run_flush(parsec, threads, taskpools);
         rc = parsec_tests_context_fini(&parsec);
         PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
         return ret;

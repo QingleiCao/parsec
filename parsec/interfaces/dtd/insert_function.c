@@ -782,7 +782,6 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     (void)data;
 
     parsec_dtd_taskpool_t *dtd_tp = (parsec_dtd_taskpool_t *)tp;
-    parsec_dtd_param_t flush_param;
 
     /* The sizes the keys of the configuration give, before they are used */
     parsec_dtd_taskpool_resolve_config(tp);
@@ -792,20 +791,9 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
 
     parsec_dtd_taskpool_alloc_stream_windows(dtd_tp);
 
-    /* The first taskclass of every taskpool is the flush taskclass */
-    parsec_dtd_task_class_t *data_flush_tc;
-    flush_param.op = PARSEC_AFFINITY | PARSEC_INOUT;
-    flush_param.size = PASSED_BY_REF;
-    data_flush_tc = parsec_dtd_create_task_classv("parsec_dtd_data_flush", 1, &flush_param);
-    parsec_dtd_task_class_ensure_layout(dtd_tp, data_flush_tc);
-    __parsec_chore_t **incarnations = (__parsec_chore_t**)&data_flush_tc->super.incarnations;
-    (*incarnations)[0].type = PARSEC_DEV_CPU;
-    (*incarnations)[0].flags = PARSEC_CHORE_FLAG_NONE;
-    (*incarnations)[0].hook = parsec_dtd_data_flush_sndrcv;
-    data_flush_tc->cpu_func_ptr = parsec_dtd_data_flush_sndrcv;
-    data_flush_tc->ordering_only = 1;
-    (*incarnations)[1].type = PARSEC_DEV_NONE;
-    (*incarnations)[1].flags = PARSEC_CHORE_FLAG_NONE;
+    /* The flush class exists since the taskpool does: only its mempools need the context */
+    parsec_dtd_task_class_ensure_layout(dtd_tp,
+            (parsec_dtd_task_class_t *)tp->task_classes_array[PARSEC_DTD_FLUSH_TC_ID]);
 
     parsec_data_collection_init(&dtd_tp->new_tile_dc, dtd_tp->super.context->nb_nodes, dtd_tp->super.context->my_rank);
     dtd_tp->new_tile_dc.data_key = parsec_dtd_tile_new_dc_data_key;
@@ -817,13 +805,35 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     dtd_tp->new_tile_dc.vpid_of = parsec_dtd_tile_new_dc_vpid_of;
     dtd_tp->new_tile_dc.vpid_of_key = parsec_dtd_tile_new_dc_vpid_of_key;
     dtd_data_collection_init(&dtd_tp->new_tile_dc, (0 < dtd_tp->tile_hash_size) ? dtd_tp->tile_hash_size : parsec_dtd_tile_hash_table_size);
+    return PARSEC_SUCCESS;
+}
+
+/* The first task class of every taskpool is the flush class: the runtime knows its
+ * tasks by the id of their class, PARSEC_DTD_FLUSH_TC_ID. The ids follow the order in
+ * which the classes get their first body, and an application can describe classes
+ * before it adds the taskpool to a context, so this one is made with the taskpool. */
+static void
+parsec_dtd_taskpool_create_flush_class(parsec_dtd_taskpool_t *dtd_tp)
+{
+    parsec_dtd_param_t flush_param = { .op = PARSEC_AFFINITY | PARSEC_INOUT, .size = PASSED_BY_REF };
+    parsec_dtd_task_class_t *data_flush_tc;
+
+    data_flush_tc = parsec_dtd_create_task_classv("parsec_dtd_data_flush", 1, &flush_param);
+    __parsec_chore_t **incarnations = (__parsec_chore_t**)&data_flush_tc->super.incarnations;
+    (*incarnations)[0].type = PARSEC_DEV_CPU;
+    (*incarnations)[0].flags = PARSEC_CHORE_FLAG_NONE;
+    (*incarnations)[0].hook = parsec_dtd_data_flush_sndrcv;
+    data_flush_tc->cpu_func_ptr = parsec_dtd_data_flush_sndrcv;
+    data_flush_tc->ordering_only = 1;
+    (*incarnations)[1].type = PARSEC_DEV_NONE;
+    (*incarnations)[1].flags = PARSEC_CHORE_FLAG_NONE;
 
     /* Bookkeeping of the task class */
     uint64_t fkey = parsec_dtd_task_class_cache_key((uintptr_t)parsec_dtd_data_flush_sndrcv, 1);
     parsec_dtd_register_task_class(&dtd_tp->super, fkey, (parsec_task_class_t*)data_flush_tc);
-    parsec_dtd_insert_task_class(dtd_tp, (parsec_dtd_task_class_t*)data_flush_tc);
+    parsec_dtd_insert_task_class(dtd_tp, data_flush_tc);
+    assert(PARSEC_DTD_FLUSH_TC_ID == data_flush_tc->super.task_class_id);
     set_deps_for_flush_task(&data_flush_tc->super);
-    return PARSEC_SUCCESS;
 }
 
 /* To create object of class parsec_dtd_task_t that inherits parsec_task_t
@@ -2220,6 +2230,8 @@ parsec_dtd_taskpool_new(void)
                                             (int *)&__tp->super.profiling_array[0],
                                             (int *)&__tp->super.profiling_array[1]);
 #endif
+
+    parsec_dtd_taskpool_create_flush_class(__tp);
 
     return (parsec_taskpool_t *)__tp;
 }
