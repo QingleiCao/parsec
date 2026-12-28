@@ -17,9 +17,10 @@
  *         share cores and own one hyperthread each
  *
  * With the argument comm, for two processes or more, one of these cores gets no
- * worker. The communication thread must be bound to that core.
+ * worker. The communication thread must be bound to that core. The argument
+ * bind_comm does the same, but names the core with the MCA parameter bind_comm.
  *
- * Usage: inherited_binding <core|pu> [comm] [-- <parsec parameters>]
+ * Usage: inherited_binding <core|pu> [comm|bind_comm] [-- <parsec parameters>]
  */
 
 #include "parsec.h"
@@ -109,7 +110,9 @@ int main(int argc, char *argv[])
     hwloc_topology_t topology;
     hwloc_bitmap_t mask;
     int rc, nb_cores, nb_workers, nb_outside, nb_bound, world, pargc = 0;
-    int one_pu = (argc > 1 && 0 == strcmp(argv[1], "pu")), comm = (argc > 2 && 0 == strcmp(argv[2], "comm"));
+    int one_pu = (argc > 1 && 0 == strcmp(argv[1], "pu"));
+    int bind_comm = (argc > 2 && 0 == strcmp(argv[2], "bind_comm"));
+    int comm = bind_comm || (argc > 2 && 0 == strcmp(argv[2], "comm"));
     char **pargv = NULL, *str;
 
     for( int a = 1; a < argc; a++ ) {
@@ -135,6 +138,11 @@ int main(int argc, char *argv[])
     }
 
     nb_workers = nb_cores - comm;
+    if( bind_comm ) {  /* the workers take the first cores */
+        char core[16];
+        snprintf(core, sizeof(core), "%d", nb_cores - 1);
+        setenv("PARSEC_MCA_bind_comm", core, 1);
+    }
     rc = parsec_tests_context_init(nb_workers, PARSEC_TEST_THREAD_SERIALIZED, &pargc, &pargv, &parsec, NULL, &world);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
     read_threads(topology, mask, &nb_outside, &nb_bound);

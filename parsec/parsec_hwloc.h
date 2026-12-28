@@ -112,8 +112,9 @@ extern int parsec_hwloc_fini(void);
 extern int parsec_hwloc_nb_real_cores();
 
 /**
- * Bind the current thread on the core of index cpu_index.
+ * Bind the current thread on the core of logical index cpu_index.
  *
+ * @return cpu_index, or a negative value if the thread could not be bound.
  */
 int parsec_hwloc_bind_on_core_index(int cpu_index, int ht_index);
 

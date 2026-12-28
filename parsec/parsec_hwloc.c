@@ -494,9 +494,6 @@ int parsec_hwloc_bind_on_core_index(int cpu_index, int local_ht_index)
     PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "Thread bound on core index %i, [HT %i ]",
                         cpu_index, local_ht_index);
 
-    /* Get the number at Proc level*/
-    cpu_index = obj->os_index;
-
   free_and_return:
     /* Free our cpuset copy */
     HWLOC_FREE(cpuset);

@@ -44,10 +44,8 @@ int parsec_bindthread(int cpu, int ht)
     }
 #elif defined(PARSEC_HAVE_HWLOC) && !defined(__APPLE__)
     {
-        cpu = parsec_hwloc_bind_on_core_index(cpu, ht);
-        if(cpu == -1 ) {
-            parsec_warning("Core binding on node %i failed", cpu);
-            return -1;
+        if( parsec_hwloc_bind_on_core_index(cpu, ht) < 0 ) {
+            return -1;  /* already reported */
         }
     }
 #else /* We bind thread ourself in function of architecture */
