@@ -112,8 +112,9 @@ extern int parsec_hwloc_fini(void);
 extern int parsec_hwloc_nb_real_cores();
 
 /**
- * Bind the current thread on the core of index cpu_index.
+ * Bind the current thread on the core of logical index cpu_index.
  *
+ * @return cpu_index, or a negative value if the thread could not be bound.
  */
 int parsec_hwloc_bind_on_core_index(int cpu_index, int ht_index);
 
@@ -164,8 +165,11 @@ int parsec_hwloc_export_topology(int *buflen, char **xmlbuffer);
 void parsec_hwloc_free_xml_buffer(char *xmlbuffer);
 
 /**
- * Bind the current thread according the mask of index mask_index.
+ * Bind the current thread to all the cores of mask_index, a set of logical core
+ * indexes: the OS may move the thread between them.
  *
+ * @return the first PU of the binding, or a negative value if the thread could
+ * not be bound.
  */
 #if defined(PARSEC_HAVE_HWLOC)
 #include <hwloc.h>

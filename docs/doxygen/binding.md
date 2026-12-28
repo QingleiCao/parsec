@@ -214,10 +214,12 @@ Examples:
 
 The communication thread has its own binding policy.
 
-If `bind_comm` is not set, the communication thread first tries to bind
-to a resource in the `FREE` mask. If all allowed resources are already
-used by worker threads, it falls back to the full `ALLOWED` mask and may
-share resources with workers.
+If `bind_comm` is not set, the communication thread is bound to the whole
+`FREE` mask. If all allowed resources are already used by worker threads,
+it falls back to the full `ALLOWED` mask and may share resources with
+workers. Within the mask the operating system places the thread. PaRSEC
+does not pick one resource, because another process of the node may use
+it: each process computes its `FREE` mask from its own threads only.
 
 If `bind_comm` is set to a non-negative value, the value is interpreted
 relative to the allowed cpuset:

@@ -11,6 +11,11 @@
  *  @{
  */
 
+/**
+ * Bind the current thread on the core cpu, a logical index with hwloc.
+ *
+ * @return cpu, or -1 if the thread could not be bound.
+ */
 int parsec_bindthread(int cpu, int ht);
 
 #if defined(PARSEC_HAVE_HWLOC)

@@ -494,9 +494,6 @@ int parsec_hwloc_bind_on_core_index(int cpu_index, int local_ht_index)
     PARSEC_DEBUG_VERBOSE(20, parsec_debug_output, "Thread bound on core index %i, [HT %i ]",
                         cpu_index, local_ht_index);
 
-    /* Get the number at Proc level*/
-    cpu_index = obj->os_index;
-
   free_and_return:
     /* Free our cpuset copy */
     HWLOC_FREE(cpuset);
@@ -546,6 +543,16 @@ int parsec_hwloc_bind_on_mask_index(hwloc_cpuset_t cpuset)
     }
 
     binding_mask = parsec_hwloc_cpuset_convert_to_system(cpuset);
+    /* The mask has all the PUs of each core: keep those the process inherited */
+    if( !parsec_runtime_ignore_bindings ) {
+        hwloc_bitmap_and(binding_mask, binding_mask, parsec_cpuset_original);
+    }
+
+    if (hwloc_set_cpubind(parsec_hwloc_loaded_topology, binding_mask, HWLOC_CPUBIND_THREAD)) {
+        parsec_hwloc_print_cpuset(1, 0, "parsec_hwloc: couldn't bind to mask cpuset", binding_mask);
+        hwloc_bitmap_free(binding_mask);
+        return PARSEC_ERROR;
+    }
 
     parsec_hwloc_print_cpuset(9, 0, "Thread binding: cpuset binding [LOGICAL ]: ", cpuset);
     parsec_hwloc_print_cpuset(4, 0, "Thread binding: cpuset binding [PHYSICAL]: ", binding_mask);
