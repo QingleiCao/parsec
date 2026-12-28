@@ -53,23 +53,33 @@ int  parsec_arena_auto_init(void);
 void parsec_arena_auto_fini(void);
 
 /**
- * Allocator and deallocator of the arenas constructed from now on, when both
- * are set; otherwise parsec_data_allocate and parsec_data_free. An application
- * can make arena memory (received data, new and temporary data, host copies of
- * accelerator data) pinned host memory without pinning the data collections,
- * which accelerators register themselves. Each arena keeps the pair it was
- * constructed with. PARSEC_ARENA_AUTO is constructed by parsec_init() and
- * released by parsec_fini(): it takes the pair set before parsec_init(), and
- * gives its memory back with that pair in parsec_fini().
+ * @brief Choose the allocator of the arenas constructed from now on.
  *
- * Like parsec_data_allocate, the pair belongs to the application: parsec_fini
- * leaves it set, so arenas constructed after a later parsec_init use it too.
+ * Arenas hold the received data, the new and temporary data, and the host
+ * copies of accelerator data. By default they use parsec_data_allocate and
+ * parsec_data_free, which applications also use for their data collections.
+ * This function changes the arenas alone: their memory can be pinned, say,
+ * while the collections stay pageable until the application registers them.
+ *
+ * Each arena keeps the pair it was constructed with, so memory always goes
+ * back to the function that matches its allocation. PARSEC_ARENA_AUTO is
+ * constructed by parsec_init() and released by parsec_fini(): to choose its
+ * allocator, call this function before parsec_init().
+ *
+ * The choice belongs to the application, and parsec_fini() leaves it in place.
  * An application whose allocator depends on state it tears down between
- * contexts (a GPU context for pinned memory, say) sets both to NULL, or to a
- * new pair, before it constructs arenas in the next context.
+ * contexts (a GPU context for pinned memory, say) chooses again before it
+ * constructs arenas in the next context.
+ *
+ * @note Not thread safe: no other thread may construct an arena during the call.
+ *
+ * @param allocate the allocator, or NULL
+ * @param release the function that frees what @p allocate returns, or NULL
+ * @return PARSEC_SUCCESS, also when both are NULL, which restores the default;
+ *   PARSEC_ERR_BAD_PARAM if only one is NULL, and nothing changes.
  */
-extern parsec_data_allocate_t parsec_arena_data_allocate;
-extern parsec_data_free_t     parsec_arena_data_free;
+PARSEC_DECLSPEC int parsec_arena_set_default_allocator(parsec_data_allocate_t allocate,
+                                                       parsec_data_free_t release);
 
 #define PARSEC_ALIGN(x,a,t) (((x)+((t)(a)-1)) & ~(((t)(a)-1)))
 #define PARSEC_ALIGN_PTR(x,a,t) ((t)PARSEC_ALIGN((uintptr_t)x, a, uintptr_t))

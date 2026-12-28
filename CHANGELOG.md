@@ -17,15 +17,15 @@ Unreleased
    `PROF_TRACE`). `find_package(PaRSEC REQUIRED COMPONENTS CUDA)` fails if
    PaRSEC was built without CUDA; with `OPTIONAL_COMPONENTS`, test
    `PaRSEC_<component>_FOUND`.
+ - `parsec_arena_set_default_allocator()` chooses the allocator of arena
+   memory (received, new and temporary data, and host copies of accelerator
+   data), to pin it, say, without changing that of the data collections. Call
+   it before `parsec_init()` to cover the buffers of `[ shape = AUTO ]` too.
 
 ### Changed
 
  - GPU: worker threads now handle eligible accelerator task completions by
    default. Set `--mca device_shift_completion 0` to restore the previous default.
-
- - PTG: the buffers of `[ shape = AUTO ]` come from the default allocator,
-   unless the application sets `parsec_arena_data_allocate` and
-   `parsec_arena_data_free` before `parsec_init()` (to pin them, say).
 
 ### Deprecated
 
