@@ -16,7 +16,10 @@
  *   pu    only the last PU of each of these cores, as for two processes that
  *         share cores and own one hyperthread each
  *
- * Usage: inherited_binding <core|pu> [-- <parsec parameters>]
+ * With the argument comm, for two processes or more, one of these cores gets no
+ * worker. The communication thread must be bound to that core.
+ *
+ * Usage: inherited_binding <core|pu> [comm] [-- <parsec parameters>]
  */
 
 #include "parsec.h"
@@ -68,7 +71,8 @@ static int restrict_process(hwloc_topology_t topology, int one_pu, hwloc_bitmap_
     return nb;
 }
 
-/* Count the threads of the process that can run outside of the mask, and the PUs that have a thread bound to them */
+/* Count the threads of the process that can run outside of the mask, and the cores that have a thread bound to them:
+ * a worker to one of the PUs of the core, the communication thread to all those in the mask */
 static void read_threads(hwloc_topology_t topology, hwloc_bitmap_t mask, int *nb_outside, int *nb_bound)
 {
     hwloc_bitmap_t cpuset = hwloc_bitmap_alloc(), bound = hwloc_bitmap_alloc();
@@ -78,11 +82,13 @@ static void read_threads(hwloc_topology_t topology, hwloc_bitmap_t mask, int *nb
     *nb_outside = *nb_bound = 0;
     while( NULL != tasks && NULL != (entry = readdir(tasks)) ) {
         int tid = atoi(entry->d_name);
+        hwloc_obj_t core;
         char *str;
         if( tid <= 0 || 0 != hwloc_linux_get_tid_cpubind(topology, tid, cpuset) )
             continue;
-        if( 1 == hwloc_bitmap_weight(cpuset) )
-            hwloc_bitmap_or(bound, bound, cpuset);
+        core = hwloc_get_next_obj_covering_cpuset_by_type(topology, cpuset, HWLOC_OBJ_CORE, NULL);
+        if( NULL != core && hwloc_bitmap_isincluded(cpuset, core->cpuset) )
+            hwloc_bitmap_set(bound, core->logical_index);
         if( hwloc_bitmap_isincluded(cpuset, mask) )
             continue;
         hwloc_bitmap_list_asprintf(&str, cpuset);
@@ -102,7 +108,8 @@ int main(int argc, char *argv[])
     parsec_context_t *parsec = NULL;
     hwloc_topology_t topology;
     hwloc_bitmap_t mask;
-    int rc, nb_threads, nb_outside, nb_bound, pargc = 0, one_pu = (argc > 1 && 0 == strcmp(argv[1], "pu"));
+    int rc, nb_cores, nb_workers, nb_outside, nb_bound, world, pargc = 0;
+    int one_pu = (argc > 1 && 0 == strcmp(argv[1], "pu")), comm = (argc > 2 && 0 == strcmp(argv[2], "comm"));
     char **pargv = NULL, *str;
 
     for( int a = 1; a < argc; a++ ) {
@@ -116,27 +123,35 @@ int main(int argc, char *argv[])
     hwloc_topology_init(&topology);
     hwloc_topology_load(topology);
     mask = hwloc_bitmap_alloc();
-    nb_threads = restrict_process(topology, one_pu, mask);
-    if( 0 == nb_threads ) {
+    /* The MPI launcher may have left a single core to each process: start from all of them */
+    if( comm )
+        (void)hwloc_set_cpubind(topology, hwloc_topology_get_topology_cpuset(topology), HWLOC_CPUBIND_PROCESS);
+    nb_cores = restrict_process(topology, one_pu, mask);
+    if( 0 == nb_cores ) {
         printf("skipped: this test needs four cores and a system that can bind\n");
         hwloc_bitmap_free(mask);
         hwloc_topology_destroy(topology);
         return TEST_SKIPPED;
     }
 
-    rc = parsec_tests_context_init(nb_threads, PARSEC_TEST_THREAD_SERIALIZED, &pargc, &pargv, &parsec, NULL, NULL);
+    nb_workers = nb_cores - comm;
+    rc = parsec_tests_context_init(nb_workers, PARSEC_TEST_THREAD_SERIALIZED, &pargc, &pargv, &parsec, NULL, &world);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
     read_threads(topology, mask, &nb_outside, &nb_bound);
     rc = parsec_tests_context_fini(&parsec);
     PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
 
     hwloc_bitmap_list_asprintf(&str, mask);
-    printf("inherited PUs %s: %d threads outside, %d PUs with a bound thread for %d workers\n",
-           str, nb_outside, nb_bound, nb_threads);
+    printf("inherited PUs %s: %d threads outside, %d cores with a bound thread for %d workers%s\n",
+           str, nb_outside, nb_bound, nb_workers, comm ? " and the communication thread" : "");
     free(str);
     hwloc_bitmap_free(mask);
     hwloc_topology_destroy(topology);
-    return (0 == nb_outside && nb_bound >= nb_threads) ? EXIT_SUCCESS : EXIT_FAILURE;
+    if( comm && world < 2 ) {
+        fprintf(stderr, "a single process has no communication thread\n");
+        return EXIT_FAILURE;
+    }
+    return (0 == nb_outside && nb_bound >= nb_cores) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 #else

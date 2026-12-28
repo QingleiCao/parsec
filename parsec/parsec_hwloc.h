@@ -164,8 +164,11 @@ int parsec_hwloc_export_topology(int *buflen, char **xmlbuffer);
 void parsec_hwloc_free_xml_buffer(char *xmlbuffer);
 
 /**
- * Bind the current thread according the mask of index mask_index.
+ * Bind the current thread to all the cores of mask_index, a set of logical core
+ * indexes: the OS may move the thread between them.
  *
+ * @return the first PU of the binding, or a negative value if the thread could
+ * not be bound.
  */
 #if defined(PARSEC_HAVE_HWLOC)
 #include <hwloc.h>

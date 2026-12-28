@@ -75,6 +75,9 @@ parsec_addtest_cmd(api/comm_reshape ${SHM_TEST_CMD_LIST} api/comm_reshape)
 
 if( MPI_C_FOUND )
   parsec_addtest_cmd(api/init_fini:mp ${MPI_TEST_CMD_LIST} 4 api/init_fini)
+  # The communication thread is bound to the core without a worker
+  parsec_addtest_cmd(api/inherited_binding:core:comm:mp ${MPI_TEST_CMD_LIST} 2 api/inherited_binding core comm)
+  parsec_addtest_cmd(api/inherited_binding:pu:comm:mp ${MPI_TEST_CMD_LIST} 2 api/inherited_binding pu comm)
   parsec_addtest_cmd(api/compose:mp ${MPI_TEST_CMD_LIST} 4 api/compose)
   parsec_addtest_cmd(api/operator:mp ${MPI_TEST_CMD_LIST} 4 api/operator)
   # The context runs on the communicator of its configuration, which is not MPI_COMM_WORLD
