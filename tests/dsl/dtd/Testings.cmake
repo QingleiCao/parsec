@@ -266,6 +266,12 @@ if( MPI_C_FOUND )
     # Queue the remote result's copy into the owner's matrix instead of receiving in place.
     parsec_addtest_cmd(dsl/dtd/user_copy_coherence:mp:gpu:queued ${MPI_TEST_CMD_LIST} 2 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_user_copy_coherence --mca device_cuda_enabled 1 --mca device cuda --mca dtd_recv_inplace 0 --mca runtime_comm_thread_multiple 0)
     set_tests_properties(dsl/dtd/user_copy_coherence:mp:gpu:queued PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run TIMEOUT 60)
+    # A flush brings a new version to a tile while its previous one is still being sent from a GPU buffer
+    # the application attached to it. The same with an engine that is not handed the memory of a GPU.
+    parsec_addtest_cmd(dsl/dtd/flush_pending_send:mp:3:gpu ${MPI_TEST_CMD_LIST} 3 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_flush_pending_send 2 --mca device_cuda_enabled 1 --mca device cuda)
+    parsec_addtest_cmd(dsl/dtd/flush_pending_send:mp:3:gpu:hostcomm ${MPI_TEST_CMD_LIST} 3 ${CTEST_CUDA_LAUNCHER_OPTIONS} dsl/dtd/dtd_test_flush_pending_send 2 --mca device_cuda_enabled 1 --mca device cuda --mca runtime_comm_use_device_types ^gpu)
+    set_tests_properties(dsl/dtd/flush_pending_send:mp:3:gpu dsl/dtd/flush_pending_send:mp:3:gpu:hostcomm
+                         PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run TIMEOUT 60)
     # A GPU writer placed off the tile's home rank, then a local reader, a remote reader and a flush
     # inserted after it completed. The device is given a handful of blocks so the copies written in
     # between take the writer's copy back before those late tasks are inserted.
