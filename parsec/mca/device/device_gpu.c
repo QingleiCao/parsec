@@ -1851,15 +1851,18 @@ parsec_device_data_reserve_space( parsec_device_gpu_module_t* gpu_device,
                 } else {
                     /* Check if this copy is the last dangling reference to the oldmaster. This is safe to do as we own one of the data refcounts. */
                     int release_protected_cpu_mirror = parsec_gpu_has_protected_cpu_mirror(oldmaster);
-                    int do_unlock = oldmaster->super.obj_reference_count != 1;
+                    /* The detach gives up the reference the copy holds on the data. It may be the last one by
+                     * then even if it was not when we looked: somebody else lets go of theirs without taking
+                     * the lock we hold. So do not look: keep the data alive past the detach, let go of the
+                     * lock, and only then give up our reference. */
+                    PARSEC_OBJ_RETAIN(oldmaster);
                     parsec_data_copy_detach(oldmaster, lru_gpu_elem, gpu_device->super.device_index);
                     parsec_atomic_wmb();
-                    /* detach could have released the oldmaster if it only had a single refcount */
-                    if( do_unlock )
-                        parsec_atomic_unlock( &oldmaster->lock );
+                    parsec_atomic_unlock( &oldmaster->lock );
                     if( release_protected_cpu_mirror ) {
-                        parsec_data_release_self_contained_data(oldmaster);
+                        parsec_data_release_self_contained_data_ext(oldmaster, 1);
                     }
+                    PARSEC_OBJ_RELEASE(oldmaster);
                 }
 
                 /* The data is not used, it's not one of ours, and it has been detached from the device
