@@ -597,7 +597,7 @@ typedef struct {
     uint32_t                      minimum_version;
     parsec_ptg_writebacks_t       *ptg_writes;
     struct parsec_dtd_tile_s      *dtd_tile;  /**< set by a DTD flush, with a reference: wait for all the
-                                               *   readers of the host copy, tasks and messages */
+                                               *   readers of the tile, tasks and messages */
 } parsec_writeback_t;
 
 /* Called only where the communication engine may be used. A partial write

@@ -172,12 +172,28 @@ void parsec_ptg_writebacks_submitted(parsec_execution_stream_t *es, parsec_ptg_w
  * caller holds `mine` readers. A message counts itself on the copy it reads, and
  * so does a receive in place; the tasks are counted on the tile. The copy goes
  * first: what was received in place is counted for its tasks before the receive
- * gives its reader back. */
-static int dtd_host_copy_is_read(const parsec_writeback_t *writeback, int32_t mine)
+ * gives its reader back.
+ * Once the host copy is written, the flush refreshes the device buffers that the
+ * application attached to the tile. A message may be sending an older version
+ * from one of them, so they count as well. */
+static int dtd_flush_must_wait(const parsec_writeback_t *writeback, int32_t mine)
 {
-    return NULL != writeback->dtd_tile &&
-           (parsec_dtd_data_copy_reader_count(writeback->destination) > mine ||
-            parsec_dtd_tile_reader_count(writeback->dtd_tile) > 0);
+    parsec_data_t *data = writeback->destination->original;
+    int is_read = 0;
+
+    if( NULL == writeback->dtd_tile ) return 0;
+    if( parsec_dtd_data_copy_reader_count(writeback->destination) > mine ||
+        parsec_dtd_tile_reader_count(writeback->dtd_tile) > 0 ) return 1;
+    if( NULL == data || !data->has_user_device_copy ) return 0;
+
+    parsec_atomic_lock(&data->lock);
+    for( uint32_t i = 1; i < parsec_nb_devices && !is_read; i++ ) {
+        parsec_data_copy_t *copy = data->device_copies[i];
+        is_read = NULL != copy && !(copy->flags & PARSEC_DATA_FLAG_PARSEC_OWNED) &&
+                  parsec_dtd_data_copy_reader_count(copy) > 0;
+    }
+    parsec_atomic_unlock(&data->lock);
+    return is_read;
 }
 
 /* A host pin excludes a GPU pushout, but does not make the host current.
@@ -189,7 +205,7 @@ static int try_writeback(parsec_execution_stream_t *es, const parsec_writeback_t
     parsec_data_copy_t *host = writeback->destination;
     if( !parsec_device_data_copy_try_pin_reader(host) ) return PARSEC_HOOK_RETURN_AGAIN;
     /* From here on a receive in place finds this pin, and goes elsewhere */
-    if( dtd_host_copy_is_read(writeback, 1) ) {
+    if( dtd_flush_must_wait(writeback, 1) ) {
         parsec_device_data_copy_unpin_reader(host);
         return PARSEC_HOOK_RETURN_AGAIN;
     }
@@ -232,7 +248,7 @@ static int deferred_writeback_hook(parsec_execution_stream_t *es, parsec_task_t 
         PARSEC_DATA_COPY_RELEASE(deferred->refresh);
         deferred->refresh = NULL;
     }
-    if( dtd_host_copy_is_read(&deferred->writeback, 0) ) return PARSEC_HOOK_RETURN_AGAIN;
+    if( dtd_flush_must_wait(&deferred->writeback, 0) ) return PARSEC_HOOK_RETURN_AGAIN;
 #if defined(DISTRIBUTED)
     /* Leave serialized MPI and DTD continuations to the communication
      * thread. Do not send a busy tile back and forth while a pushout runs. */
@@ -391,7 +407,7 @@ void parsec_remote_dep_memcpy(parsec_execution_stream_t* es,
 {
     assert( dst );
     /* A PTG assignment advances only the destination's version. */
-    const parsec_writeback_t writeback = { tp, src, dst, data->local, NULL, 1, NULL };
+    const parsec_writeback_t writeback = { tp, src, dst, data->local, NULL, 1, NULL, NULL };
     (void)parsec_reshape_writeback(es, &writeback);
 }
 #endif  /* !defined(DISTRIBUTED) */
