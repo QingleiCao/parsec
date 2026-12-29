@@ -596,6 +596,8 @@ typedef struct {
     parsec_task_t                 *resume;
     uint32_t                      minimum_version;
     parsec_ptg_writebacks_t       *ptg_writes;
+    struct parsec_dtd_tile_s      *dtd_tile;  /**< set by a DTD flush, with a reference: wait for all the
+                                               *   readers of the host copy, tasks and messages */
 } parsec_writeback_t;
 
 /* Called only where the communication engine may be used. A partial write
@@ -671,11 +673,13 @@ void parsec_remote_dep_enqueue_writeback(const parsec_writeback_t *writeback);
 
 /* Publish the destination at or above minimum_version. A queued copy
  * resumes the optional task at prepare_output on a worker after publication.
- * An inline copy returns DONE. */
+ * An inline copy returns DONE. A DTD flush passes its tile: the host copy may
+ * still hold an older version that a message is sending or that a task reads,
+ * and is only written once these readers are gone. */
 int parsec_remote_dep_memcpy_and_resume(parsec_execution_stream_t *es, parsec_taskpool_t *tp,
                                         parsec_data_copy_t *dst, parsec_data_copy_t *src,
                                         parsec_dep_data_description_t *data, parsec_task_t *task,
-                                        uint32_t minimum_version);
+                                        uint32_t minimum_version, struct parsec_dtd_tile_s *dtd_tile);
 
 /* This function adds a command in the command queue to activate
  * release_deps of dep we had to delay in DTD runs.

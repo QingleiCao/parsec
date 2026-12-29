@@ -12,6 +12,7 @@
 #include "parsec/data_internal.h"
 #include "parsec/class/list.h"
 #include "parsec/remote_dep.h"
+#include "parsec/interfaces/dtd/insert_function_internal.h"
 #include "parsec/datarepo.h"
 #include "parsec/utils/debug.h"
 #include "parsec/execution_stream.h"
@@ -167,6 +168,18 @@ void parsec_ptg_writebacks_submitted(parsec_execution_stream_t *es, parsec_ptg_w
     ptg_writeback_done(es, writes);
 }
 
+/* Whether a DTD flush has to wait before it writes the host copy, on which the
+ * caller holds `mine` readers. A message counts itself on the copy it reads, and
+ * so does a receive in place; the tasks are counted on the tile. The copy goes
+ * first: what was received in place is counted for its tasks before the receive
+ * gives its reader back. */
+static int dtd_host_copy_is_read(const parsec_writeback_t *writeback, int32_t mine)
+{
+    return NULL != writeback->dtd_tile &&
+           (parsec_dtd_data_copy_reader_count(writeback->destination) > mine ||
+            parsec_dtd_tile_reader_count(writeback->dtd_tile) > 0);
+}
+
 /* A host pin excludes a GPU pushout, but does not make the host current.
  * If the merge needs the GPU's value, return its retained copy to the
  * caller and drop the pin before requesting the transfer into that memory. */
@@ -175,6 +188,11 @@ static int try_writeback(parsec_execution_stream_t *es, const parsec_writeback_t
 {
     parsec_data_copy_t *host = writeback->destination;
     if( !parsec_device_data_copy_try_pin_reader(host) ) return PARSEC_HOOK_RETURN_AGAIN;
+    /* From here on a receive in place finds this pin, and goes elsewhere */
+    if( dtd_host_copy_is_read(writeback, 1) ) {
+        parsec_device_data_copy_unpin_reader(host);
+        return PARSEC_HOOK_RETURN_AGAIN;
+    }
 
     *refresh = retain_newer_owner(host);
     if( NULL != *refresh ) {
@@ -189,6 +207,7 @@ static int try_writeback(parsec_execution_stream_t *es, const parsec_writeback_t
         parsec_fatal("Writing back through a datatype failed: the source and destination layouts do not hold the same data");
     parsec_data_mark_written_back(host, writeback->minimum_version);
     parsec_device_data_copy_unpin_reader(host);
+    if( NULL != writeback->dtd_tile ) parsec_dtd_tile_release(writeback->dtd_tile);
     if( NULL != writeback->ptg_writes ) ptg_writeback_done(es, writeback->ptg_writes);
     return PARSEC_HOOK_RETURN_DONE;
 }
@@ -213,6 +232,7 @@ static int deferred_writeback_hook(parsec_execution_stream_t *es, parsec_task_t 
         PARSEC_DATA_COPY_RELEASE(deferred->refresh);
         deferred->refresh = NULL;
     }
+    if( dtd_host_copy_is_read(&deferred->writeback, 0) ) return PARSEC_HOOK_RETURN_AGAIN;
 #if defined(DISTRIBUTED)
     /* Leave serialized MPI and DTD continuations to the communication
      * thread. Do not send a busy tile back and forth while a pushout runs. */
@@ -284,7 +304,7 @@ void parsec_ptg_writeback(parsec_execution_stream_t *es, parsec_task_t *producer
                           const parsec_dep_type_description_t *layout,
                           parsec_ptg_writebacks_t **pending)
 {
-    parsec_writeback_t writeback = { producer->taskpool, src, dst, *layout, NULL, 1, NULL };
+    parsec_writeback_t writeback = { producer->taskpool, src, dst, *layout, NULL, 1, NULL, NULL };
     parsec_data_copy_t *refresh = NULL;
 #if defined(DISTRIBUTED)
     const bool can_inline = 0 != (parsec_ce.parsec_context->flags & PARSEC_CONTEXT_FLAG_COMM_MT);
