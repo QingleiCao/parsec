@@ -540,6 +540,21 @@ parsec_cuda_module_init( int dev_id, parsec_device_module_t** module )
         parsec_info_object_array_init(&exec_stream->infos, &parsec_per_stream_infos, exec_stream);
 
         /* Allocate the stream */
+#if defined(HIP_VERSION)
+        /* HIP maps the streams of each priority to at most GPU_MAX_HW_QUEUES (4 by
+         * default) hardware queues, and streams that share a queue wait for each
+         * other. The 2 streams that copy between host and device use the queues of
+         * the highest priority, which leaves the 4 queues of the normal priority
+         * to the 4 execution streams that run the kernels. */
+        if( j < 2 ) {
+            int least_priority, greatest_priority;
+            cudastatus = cudaDeviceGetStreamPriorityRange( &least_priority, &greatest_priority );
+            PARSEC_CUDA_CHECK_ERROR( "cudaDeviceGetStreamPriorityRange", cudastatus,
+                                     {goto release_device;} );
+            cudastatus = cudaStreamCreateWithPriority( &(cuda_stream->cuda_stream), cudaStreamDefault,
+                                                       greatest_priority );
+        } else
+#endif  /* defined(HIP_VERSION) */
         cudastatus = cudaStreamCreate( &(cuda_stream->cuda_stream) );
         PARSEC_CUDA_CHECK_ERROR( "cudaStreamCreate", cudastatus,
                                  {goto release_device;} );
