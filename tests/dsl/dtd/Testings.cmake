@@ -36,6 +36,10 @@ parsec_addtest_cmd(dsl/dtd/tile_version ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_ti
 parsec_addtest_cmd(dsl/dtd/global_id_for_dc_assumed ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_global_id_for_dc_assumed)
 parsec_addtest_cmd(dsl/dtd/hierarchy ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_hierarchy)
 parsec_addtest_cmd(dsl/dtd/insert_task_interface ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_task_interface)
+foreach(_case first again)
+  parsec_addtest_cmd(dsl/dtd/insert_unknown_thread:${_case} ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_insert_unknown_thread ${_case})
+  set_tests_properties(dsl/dtd/insert_unknown_thread:${_case} PROPERTIES PASS_REGULAR_EXPRESSION "can only be inserted or flushed by the thread")
+endforeach()
 parsec_addtest_cmd(dsl/dtd/flag_dont_track ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_flag_dont_track)
 parsec_addtest_cmd(dsl/dtd/atomic_write ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_atomic_write)
 
@@ -54,6 +58,20 @@ parsec_addtest_cmd(dsl/dtd/null_as_tile ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_nu
 parsec_addtest_cmd(dsl/dtd/reduce ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_reduce)
 parsec_addtest_cmd(dsl/dtd/explicit_task_creation ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_explicit_task_creation)
 parsec_addtest_cmd(dsl/dtd/task_class_release ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_release)
+# Several threads insert the first tasks of a task class at once: a thread that
+# sees the mempools of the class half built crashes.
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert)
+# The same with classes that the insertion itself creates: the threads must end
+# up with one class for a function, not one each.
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert:implicit ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --implicit)
+# The same with the classes of the fences of PARSEC_ATOMIC_WRITE
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert:fences ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --fences)
+# A class described before its taskpool has a context, then a flush, which never
+# ends if the class took the id of the flush class
+parsec_addtest_cmd(dsl/dtd/task_class_first_insert:flush ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_task_class_first_insert --flush)
+set_tests_properties(dsl/dtd/task_class_first_insert dsl/dtd/task_class_first_insert:implicit
+                     dsl/dtd/task_class_first_insert:fences dsl/dtd/task_class_first_insert:flush
+                     PROPERTIES TIMEOUT 120)
 parsec_addtest_cmd(dsl/dtd/template_counter ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_template_counter)
 parsec_addtest_cmd(dsl/dtd/untie ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_untie)
 parsec_addtest_cmd(dsl/dtd/tp_enqueue_dequeue ${SHM_TEST_CMD_LIST} dsl/dtd/dtd_test_tp_enqueue_dequeue)

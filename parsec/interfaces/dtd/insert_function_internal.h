@@ -341,6 +341,8 @@ struct parsec_dtd_task_class_s {
     int8_t                     dep_in_index;
     int8_t                     count_of_params;
     int                        ref_count;
+    int                        mempools_ready; /**< set once both mempools and the task layout are
+                                                *   complete, see parsec_dtd_task_class_has_mempools() */
     parsec_dtd_param_t        *params;
     parsec_hook_t             *cpu_func_ptr;
     parsec_advance_task_function_t gpu_func_ptr;
@@ -409,6 +411,12 @@ parsec_dtd_tile_insert( uint64_t key,
 parsec_dtd_task_class_t *
 parsec_dtd_find_task_class( parsec_dtd_taskpool_t  *tp,
                             uint64_t key );
+
+void
+parsec_dtd_register_task_class_handle( parsec_dtd_taskpool_t *dtd_tp,
+                                       const parsec_key_handle_t *kh,
+                                       uint64_t key,
+                                       parsec_task_class_t *tc );
 
 void
 parsec_dtd_add_profiling_info( parsec_taskpool_t *tp,

@@ -594,28 +594,69 @@ parsec_dtd_value_slot_cursor(void *cursor)
     return (void *)(uintptr_t)parsec_dtd_align_up_size((uintptr_t)cursor, sizeof(void *));
 }
 
+/*
+ * Are the task mempools and the task layout of the class complete?
+ *
+ * They are built once, under the task_class_lock of the taskpool, by the first
+ * thread that needs them, while other threads may be inserting the first tasks
+ * of the same class. The builder publishes mempools_ready last, with release
+ * semantics; a thread that reads it set, with acquire semantics, can use both
+ * mempools and the layout fields without the lock. No field of the mempools can
+ * play this role: parsec_mempool_construct() sets them, thread_mempools
+ * included, before it constructs the per-thread pools.
+ *
+ * The acquire load is a plain load on x86 and a single load-acquire on aarch64,
+ * and the flag is written once: the check costs an insertion nothing more than
+ * the pointer test it replaces. Compiler builtins as in parsec_object.h, the
+ * atomic layer of PaRSEC has no acquire load.
+ */
 static inline int
 parsec_dtd_task_class_has_mempools(const parsec_dtd_task_class_t *dtd_tc)
 {
-    /*
-     * The local task mempool is constructed last, after the remote mempool, so
-     * its thread_mempools pointer is the task-class layout-ready sentinel.
-     */
-    return NULL != dtd_tc->local_task_mempool.thread_mempools;
+#if defined(__GNUC__) || defined(__clang__)
+    return 0 != __atomic_load_n(&dtd_tc->mempools_ready, __ATOMIC_ACQUIRE);
+#else
+    /* volatile accesses are acquire/release on the toolchains that lack the builtins */
+    return 0 != *(volatile const int *)&dtd_tc->mempools_ready;
+#endif
 }
 
+static inline void
+parsec_dtd_task_class_publish_mempools(parsec_dtd_task_class_t *dtd_tc)
+{
+#if defined(__GNUC__) || defined(__clang__)
+    __atomic_store_n(&dtd_tc->mempools_ready, 1, __ATOMIC_RELEASE);
+#else
+    *(volatile int *)&dtd_tc->mempools_ready = 1;
+#endif
+}
+
+/* The execution stream of the calling thread, which owns the mempools the tasks
+ * come from. A thread that PaRSEC does not know has none. */
+static inline parsec_execution_stream_t *
+parsec_dtd_inserting_stream(void)
+{
+    parsec_execution_stream_t *es = parsec_my_execution_stream();
+    if( NULL == es ) {
+        parsec_fatal("DTD tasks can only be inserted or flushed by the thread that called parsec_init(), "
+                     "or from the body of a task. This thread is not known to PaRSEC.\n");
+    }
+    return es;
+}
+
+/* Called with the task_class_lock of the taskpool held, see
+ * parsec_dtd_task_class_ensure_layout(). */
 static void
 parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
                                          parsec_dtd_task_class_t *dtd_tc)
 {
-    parsec_execution_stream_t *es = parsec_my_execution_stream();
+    parsec_execution_stream_t *es = parsec_dtd_inserting_stream();
     size_t nb_flows, flow_storage_size, rank_sent_to_storage_size;
     size_t local_task_size, remote_task_size;
 
     assert(NULL != dtd_tp);
     assert(NULL != dtd_tp->super.context);
     assert(NULL != dtd_tc);
-    assert(NULL != es);
 
     nb_flows = (size_t)dtd_tc->super.nb_flows;
     flow_storage_size = nb_flows * sizeof(parsec_dtd_task_flow_t);
@@ -640,6 +681,9 @@ parsec_dtd_task_class_construct_mempools(parsec_dtd_taskpool_t *dtd_tp,
                              PARSEC_OBJ_CLASS(parsec_dtd_task_t), local_task_size,
                              offsetof(parsec_dtd_task_t, mempool_owner),
                              es->virtual_process->nb_cores);
+
+    /* Last: from here on the other threads use the mempools without the lock */
+    parsec_dtd_task_class_publish_mempools(dtd_tc);
 }
 
 static void
@@ -738,7 +782,6 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     (void)data;
 
     parsec_dtd_taskpool_t *dtd_tp = (parsec_dtd_taskpool_t *)tp;
-    parsec_dtd_param_t flush_param;
 
     /* The sizes the keys of the configuration give, before they are used */
     parsec_dtd_taskpool_resolve_config(tp);
@@ -748,20 +791,9 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
 
     parsec_dtd_taskpool_alloc_stream_windows(dtd_tp);
 
-    /* The first taskclass of every taskpool is the flush taskclass */
-    parsec_dtd_task_class_t *data_flush_tc;
-    flush_param.op = PARSEC_AFFINITY | PARSEC_INOUT;
-    flush_param.size = PASSED_BY_REF;
-    data_flush_tc = parsec_dtd_create_task_classv("parsec_dtd_data_flush", 1, &flush_param);
-    parsec_dtd_task_class_ensure_layout(dtd_tp, data_flush_tc);
-    __parsec_chore_t **incarnations = (__parsec_chore_t**)&data_flush_tc->super.incarnations;
-    (*incarnations)[0].type = PARSEC_DEV_CPU;
-    (*incarnations)[0].flags = PARSEC_CHORE_FLAG_NONE;
-    (*incarnations)[0].hook = parsec_dtd_data_flush_sndrcv;
-    data_flush_tc->cpu_func_ptr = parsec_dtd_data_flush_sndrcv;
-    data_flush_tc->ordering_only = 1;
-    (*incarnations)[1].type = PARSEC_DEV_NONE;
-    (*incarnations)[1].flags = PARSEC_CHORE_FLAG_NONE;
+    /* The flush class exists since the taskpool does: only its mempools need the context */
+    parsec_dtd_task_class_ensure_layout(dtd_tp,
+            (parsec_dtd_task_class_t *)tp->task_classes_array[PARSEC_DTD_FLUSH_TC_ID]);
 
     parsec_data_collection_init(&dtd_tp->new_tile_dc, dtd_tp->super.context->nb_nodes, dtd_tp->super.context->my_rank);
     dtd_tp->new_tile_dc.data_key = parsec_dtd_tile_new_dc_data_key;
@@ -773,13 +805,35 @@ parsec_dtd_enqueue_taskpool(parsec_taskpool_t *tp, void *data)
     dtd_tp->new_tile_dc.vpid_of = parsec_dtd_tile_new_dc_vpid_of;
     dtd_tp->new_tile_dc.vpid_of_key = parsec_dtd_tile_new_dc_vpid_of_key;
     dtd_data_collection_init(&dtd_tp->new_tile_dc, (0 < dtd_tp->tile_hash_size) ? dtd_tp->tile_hash_size : parsec_dtd_tile_hash_table_size);
+    return PARSEC_SUCCESS;
+}
+
+/* The first task class of every taskpool is the flush class: the runtime knows its
+ * tasks by the id of their class, PARSEC_DTD_FLUSH_TC_ID. The ids follow the order in
+ * which the classes get their first body, and an application can describe classes
+ * before it adds the taskpool to a context, so this one is made with the taskpool. */
+static void
+parsec_dtd_taskpool_create_flush_class(parsec_dtd_taskpool_t *dtd_tp)
+{
+    parsec_dtd_param_t flush_param = { .op = PARSEC_AFFINITY | PARSEC_INOUT, .size = PASSED_BY_REF };
+    parsec_dtd_task_class_t *data_flush_tc;
+
+    data_flush_tc = parsec_dtd_create_task_classv("parsec_dtd_data_flush", 1, &flush_param);
+    __parsec_chore_t **incarnations = (__parsec_chore_t**)&data_flush_tc->super.incarnations;
+    (*incarnations)[0].type = PARSEC_DEV_CPU;
+    (*incarnations)[0].flags = PARSEC_CHORE_FLAG_NONE;
+    (*incarnations)[0].hook = parsec_dtd_data_flush_sndrcv;
+    data_flush_tc->cpu_func_ptr = parsec_dtd_data_flush_sndrcv;
+    data_flush_tc->ordering_only = 1;
+    (*incarnations)[1].type = PARSEC_DEV_NONE;
+    (*incarnations)[1].flags = PARSEC_CHORE_FLAG_NONE;
 
     /* Bookkeeping of the task class */
     uint64_t fkey = parsec_dtd_task_class_cache_key((uintptr_t)parsec_dtd_data_flush_sndrcv, 1);
     parsec_dtd_register_task_class(&dtd_tp->super, fkey, (parsec_task_class_t*)data_flush_tc);
-    parsec_dtd_insert_task_class(dtd_tp, (parsec_dtd_task_class_t*)data_flush_tc);
+    parsec_dtd_insert_task_class(dtd_tp, data_flush_tc);
+    assert(PARSEC_DTD_FLUSH_TC_ID == data_flush_tc->super.task_class_id);
     set_deps_for_flush_task(&data_flush_tc->super);
-    return PARSEC_SUCCESS;
 }
 
 /* To create object of class parsec_dtd_task_t that inherits parsec_task_t
@@ -1539,6 +1593,24 @@ parsec_dtd_untrack_remote_dep(parsec_dtd_taskpool_t *tp,
     return parsec_dtd_untrack_task(tp, key);
 }
 
+/* Registers tc under key, which is absent, in the bucket that the caller holds
+ * locked through kh. */
+void
+parsec_dtd_register_task_class_handle(parsec_dtd_taskpool_t *dtd_tp,
+                                      const parsec_key_handle_t *kh,
+                                      uint64_t key,
+                                      parsec_task_class_t *tc)
+{
+    dtd_hash_table_pointer_item_t *item =(dtd_hash_table_pointer_item_t *)
+            parsec_thread_mempool_allocate(dtd_tp->hash_table_bucket_mempool->thread_mempools);
+
+    item->ht_item.key = (parsec_key_t)key;
+    item->mempool_owner = dtd_tp->hash_table_bucket_mempool->thread_mempools;
+    item->value = (void *)tc;
+
+    parsec_hash_table_nolock_insert_handle(dtd_tp->function_h_table, kh, &item->ht_item);
+}
+
 /* **************************************************************************** */
 /**
  * This function registers a task class into the taskpool hash table
@@ -1564,19 +1636,9 @@ parsec_dtd_register_task_class(parsec_taskpool_t *tp,
     parsec_key_handle_t kh;
 
     parsec_hash_table_lock_bucket_handle(hash_table, key, &kh);
-    if( parsec_hash_table_nolock_find_handle(hash_table, &kh) != NULL ) {
-        parsec_hash_table_unlock_bucket_handle(hash_table, &kh);
-        return;
+    if( parsec_hash_table_nolock_find_handle(hash_table, &kh) == NULL ) {
+        parsec_dtd_register_task_class_handle(dtd_tp, &kh, key, tc);
     }
-
-    dtd_hash_table_pointer_item_t *item =(dtd_hash_table_pointer_item_t *)
-            parsec_thread_mempool_allocate(dtd_tp->hash_table_bucket_mempool->thread_mempools);
-
-    item->ht_item.key = (parsec_key_t)key;
-    item->mempool_owner = dtd_tp->hash_table_bucket_mempool->thread_mempools;
-    item->value = (void *)tc;
-
-    parsec_hash_table_nolock_insert_handle(hash_table, &kh, &item->ht_item);
     parsec_hash_table_unlock_bucket_handle(hash_table, &kh);
 }
 
@@ -2168,6 +2230,8 @@ parsec_dtd_taskpool_new(void)
                                             (int *)&__tp->super.profiling_array[0],
                                             (int *)&__tp->super.profiling_array[1]);
 #endif
+
+    parsec_dtd_taskpool_create_flush_class(__tp);
 
     return (parsec_taskpool_t *)__tp;
 }
@@ -3623,8 +3687,7 @@ parsec_dtd_create_task_with_id(parsec_dtd_taskpool_t *dtd_tp, parsec_task_class_
     } else {
         dtd_task_mempool = &((parsec_dtd_task_class_t *)tc)->remote_task_mempool;
     }
-    parsec_execution_stream_t *es = parsec_my_execution_stream();
-    assert(NULL != es);
+    parsec_execution_stream_t *es = parsec_dtd_inserting_stream();
     assert(es->th_id >= 0 && es->th_id < (int)dtd_task_mempool->nb_thread_mempools);
     /* These task-class mempools are sized by the number of execution streams in
      * the VP. Use the dense VP-local thread id; core_id is a hwloc binding id
@@ -4171,6 +4234,84 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
     }
 }
 
+/*
+ * The task class of the tasks that parsec_dtd_insert_task() creates for
+ * fpointer, when the lookup of the caller did not find one. The threads that
+ * insert the first tasks of a function at the same time all get here: the
+ * bucket of the key stays locked from the lookup to the registration, so one of
+ * them creates the class and the others find it. A class per thread would take
+ * a slot of the taskpool each, of PARSEC_DTD_NB_TASK_CLASSES.
+ *
+ * The class is registered last. The lookup of the other threads does not take
+ * the lock, and must only return a class that has its incarnation, its
+ * task_class_id and its mempools.
+ *
+ * parsec_dtd_insert_task_class() and parsec_dtd_task_class_ensure_layout() take
+ * the task_class_lock of the taskpool, here inside the lock of the bucket.
+ * Nothing takes the two the other way round.
+ */
+static parsec_task_class_t *
+parsec_dtd_find_or_create_implicit_task_class(parsec_dtd_taskpool_t *dtd_tp,
+                                              uint64_t fkey,
+                                              void *fpointer, int32_t device_type,
+                                              const char *name_of_kernel,
+                                              int nb_params,
+                                              const parsec_dtd_param_t *params)
+{
+    parsec_hash_table_t *hash_table = dtd_tp->function_h_table;
+    dtd_hash_table_pointer_item_t *item;
+    parsec_dtd_task_class_t *dtd_tc;
+    parsec_task_class_t *tc;
+    parsec_key_handle_t kh;
+
+    parsec_hash_table_lock_bucket_handle(hash_table, (parsec_key_t)fkey, &kh);
+    item = (dtd_hash_table_pointer_item_t *)parsec_hash_table_nolock_find_handle(hash_table, &kh);
+    if( NULL != item ) {
+        /* Another thread created it since the lookup of the caller */
+        tc = (parsec_task_class_t *)item->value;
+        parsec_hash_table_unlock_bucket_handle(hash_table, &kh);
+        return tc;
+    }
+
+    dtd_tc = parsec_dtd_create_task_classv(name_of_kernel, nb_params, params);
+    tc = &dtd_tc->super;
+
+    __parsec_chore_t *incarnations = (__parsec_chore_t *)tc->incarnations;
+    incarnations[0].type = device_type;
+    incarnations[0].flags = PARSEC_CHORE_FLAG_NONE;
+    incarnations[0].evaluate = parsec_dtd_atomic_write_evaluate_chore;
+    if( PARSEC_DEV_IS_GPU(device_type) ) {
+        /* GPU variants need the DTD-to-device-task submit wrapper. */
+        incarnations[0].hook = parsec_dtd_gpu_task_submit;
+        dtd_tc->gpu_func_ptr = (parsec_advance_task_function_t)fpointer;
+    }
+    else if( (parsec_dtd_funcptr_t *)fake_first_out_body == fpointer ) {
+        /* A placeholder for what the tile went through before: it takes nothing */
+        incarnations[0].hook = fpointer;
+        dtd_tc->cpu_func_ptr = fpointer;
+        dtd_tc->ordering_only = 1;
+    }
+    else {
+        /* As for a chore added with parsec_dtd_task_class_add_chore(): the
+         * submit takes the ownership of what the task writes back from a
+         * GPU before the user function runs, or the next GPU task keeps
+         * its old copy; it also bumps the version of an ATOMIC_WRITE flow. */
+        incarnations[0].hook = parsec_dtd_cpu_task_submit;
+        dtd_tc->cpu_func_ptr = fpointer;
+    }
+    incarnations[1].type = PARSEC_DEV_NONE;
+    incarnations[1].flags = PARSEC_CHORE_FLAG_NONE;
+    incarnations[1].hook = NULL;
+
+    /* Bookkeeping of the task class */
+    parsec_dtd_insert_task_class(dtd_tp, dtd_tc);
+    parsec_dtd_task_class_ensure_layout(dtd_tp, dtd_tc);
+    parsec_dtd_register_task_class_handle(dtd_tp, &kh, fkey, tc);
+    parsec_hash_table_unlock_bucket_handle(hash_table, &kh);
+
+    return tc;
+}
+
 static inline parsec_task_t *
 __parsec_dtd_taskpool_create_task(parsec_taskpool_t *tp,
                                   void *fpointer, int32_t priority, int32_t device_type,
@@ -4334,40 +4475,11 @@ __parsec_dtd_taskpool_create_task(parsec_taskpool_t *tp,
         tc = (parsec_task_class_t *)parsec_dtd_find_task_class(dtd_tp, fkey);
 
         if( NULL == tc ) {
-            dtd_tc = parsec_dtd_create_task_classv(name_of_kernel, nb_params, params);
-            tc = &dtd_tc->super;
-
-            __parsec_chore_t *incarnations = (__parsec_chore_t *)tc->incarnations;
-            incarnations[0].type = device_type;
-            incarnations[0].flags = PARSEC_CHORE_FLAG_NONE;
-            incarnations[0].evaluate = parsec_dtd_atomic_write_evaluate_chore;
-            if( PARSEC_DEV_IS_GPU(device_type) ) {
-                /* GPU variants need the DTD-to-device-task submit wrapper. */
-                incarnations[0].hook = parsec_dtd_gpu_task_submit;
-                dtd_tc->gpu_func_ptr = (parsec_advance_task_function_t)fpointer;
-            }
-            else if( (parsec_dtd_funcptr_t *)fake_first_out_body == fpointer ) {
-                /* A placeholder for what the tile went through before: it takes nothing */
-                incarnations[0].hook = fpointer;
-                dtd_tc->cpu_func_ptr = fpointer;
-                dtd_tc->ordering_only = 1;
-            }
-            else {
-                /* As for a chore added with parsec_dtd_task_class_add_chore(): the
-                 * submit takes the ownership of what the task writes back from a
-                 * GPU before the user function runs, or the next GPU task keeps
-                 * its old copy; it also bumps the version of an ATOMIC_WRITE flow. */
-                incarnations[0].hook = parsec_dtd_cpu_task_submit;
-                dtd_tc->cpu_func_ptr = fpointer;
-            }
-            incarnations[1].type = PARSEC_DEV_NONE;
-            incarnations[1].flags = PARSEC_CHORE_FLAG_NONE;
-            incarnations[1].hook = NULL;
-
-            /* Bookkeeping of the task class */
-            parsec_dtd_register_task_class(&dtd_tp->super, fkey, tc);
-            parsec_dtd_insert_task_class(dtd_tp, dtd_tc);
-        } else if( tc->incarnations[0].type != device_type ) {
+            /* Not found without the lock: look again and create it with the lock */
+            tc = parsec_dtd_find_or_create_implicit_task_class(dtd_tp, fkey, fpointer, device_type,
+                                                               name_of_kernel, nb_params, params);
+        }
+        if( tc->incarnations[0].type != device_type ) {
             parsec_fatal("Direct DTD task creation for '%s' requested device type %#x, "
                          "but the cached task class uses device type %#x\n",
                          name_of_kernel, device_type, tc->incarnations[0].type);

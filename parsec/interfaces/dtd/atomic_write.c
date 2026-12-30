@@ -76,7 +76,10 @@ typedef enum {
 } parsec_dtd_atomic_fence_t;
 
 /* The task class of a fence, created on first use (the chores of the epilogue depend on the devices of
- * the taskpool). Both take the data (INOUT) and the rank to run on (a value used as affinity). */
+ * the taskpool). Both take the data (INOUT) and the rank to run on (a value used as affinity). The
+ * threads that need the first fence at the same time end up with one class: as for the class of a
+ * function (parsec_dtd_find_or_create_implicit_task_class()), the bucket of the key stays locked from
+ * the lookup to the registration, which comes last. */
 static parsec_task_class_t *
 parsec_dtd_atomic_write_fence_class(parsec_dtd_taskpool_t *dtd_tp, parsec_dtd_atomic_fence_t fence)
 {
@@ -85,8 +88,17 @@ parsec_dtd_atomic_write_fence_class(parsec_dtd_taskpool_t *dtd_tp, parsec_dtd_at
                                       : parsec_dtd_atomic_write_prologue_body;
     uint64_t fkey = parsec_dtd_task_class_cache_key((uintptr_t)body, 1);
     parsec_task_class_t *tc = (parsec_task_class_t *)parsec_dtd_find_task_class(dtd_tp, fkey);
+    dtd_hash_table_pointer_item_t *item;
+    parsec_key_handle_t kh;
 
     if( NULL != tc ) {
+        return tc;
+    }
+    parsec_hash_table_lock_bucket_handle(dtd_tp->function_h_table, (parsec_key_t)fkey, &kh);
+    item = (dtd_hash_table_pointer_item_t *)parsec_hash_table_nolock_find_handle(dtd_tp->function_h_table, &kh);
+    if( NULL != item ) {  /* another thread created it since the first lookup */
+        tc = (parsec_task_class_t *)item->value;
+        parsec_hash_table_unlock_bucket_handle(dtd_tp->function_h_table, &kh);
         return tc;
     }
     tc = parsec_dtd_create_task_class(&dtd_tp->super,
@@ -108,7 +120,8 @@ parsec_dtd_atomic_write_fence_class(parsec_dtd_taskpool_t *dtd_tp, parsec_dtd_at
     }
     ((parsec_dtd_task_class_t *)tc)->atomic_write_fence = 1;
     ((parsec_dtd_task_class_t *)tc)->ordering_only = 1;
-    parsec_dtd_register_task_class(&dtd_tp->super, fkey, tc);  /* the taskpool releases it with the others */
+    parsec_dtd_register_task_class_handle(dtd_tp, &kh, fkey, tc);  /* the taskpool releases it with the others */
+    parsec_hash_table_unlock_bucket_handle(dtd_tp->function_h_table, &kh);
     return tc;
 }
 
