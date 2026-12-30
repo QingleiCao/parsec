@@ -1,0 +1,33 @@
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+/* PRODUCER calls CONSUMER, which has two parameters, with one. */
+PRODUCER(i)
+
+i = 0 .. 3
+
+: A( i )
+
+  RW X <- A(i)
+       -> X CONSUMER(i)
+BODY
+{
+    /* Nothing */
+}
+END
+
+CONSUMER(k, l)
+
+k = 0 .. 3
+l = 0 .. 0
+
+: A( k )
+
+  READ X <- X PRODUCER(k)
+BODY
+{
+    /* Nothing */
+}
+END

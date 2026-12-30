@@ -39,6 +39,7 @@ static FILE *dpcppfile;       /* Only opened if the JDF has DPCPP code, or if th
 static int   dpcppfile_lineno;
 static const char *jdf_basename;
 static const char *jdf_cfilename;
+static const char *jdf_hfilename;
 static const char *jdf_dpcppfilename;
 
 /* Optional declarations of local functions */
@@ -427,6 +428,13 @@ static char* dump_rank(void** elem, void *arg)
 }
 
 /**
+ * Set while malloc_and_dump_jdf_expr_list() dumps expressions for the
+ * messages of the sanity checks: dump_expr() then gives inline C code as it
+ * is written in the JDF.
+ */
+static int dump_c_code_as_written = 0;
+
+/**
  * dump_expr:
  *   dumps the jdf_expr* pointed to by elem into arg->sa, prefixing each
  *   non-global variable with arg->prefix
@@ -608,10 +616,15 @@ char * dump_expr(void **elem, void *arg)
         string_arena_add_string(sa, "%s", e->jdf_var);
         break;
     case JDF_C_CODE:
-        if(  NULL == e->jdf_c_code.fname ) {
-            /* Keep the output clean. Don't add anything to could make this string unique,
-             * as it is used for validation purposes in the jdf_sanity_check_remote_memory_references.
+        if( dump_c_code_as_written ) {
+            /* For a message: the code as the user wrote it. Don't add anything that
+             * could make this string unique, as jdf_sanity_check_remote_memory_references
+             * compares these strings.
              */
+            string_arena_add_string(sa, "%%{%s%%}", e->jdf_c_code.code);
+        } else if(  NULL == e->jdf_c_code.fname ) {
+            /* In generated code, an expression whose function was not generated
+             * stops the C compiler. */
             string_arena_add_string(sa, "\n#error Expression %s has not been generated\n",
                                     e->jdf_c_code.code);
         } else if( e->jdf_c_code.dep_context ) {
@@ -2086,9 +2099,8 @@ static void jdf_generate_affinity( const jdf_t *jdf, const jdf_function_entry_t 
     (void)jdf;
 
     if( data_affinity->var != NULL ) {
-        fprintf(stderr, "Internal Error: data affinity must reference a data, not a complete call (%s:%d).\n",
-                data_affinity->super.filename, data_affinity->super.lineno);
-        assert( NULL == data_affinity->var );
+        jdf_fatal(JDF_OBJECT_LINENO(data_affinity), "The affinity of %s must be a data, not a call to a task.\n", f->fname);
+        exit(1);
     }
 
     coutput("static inline int %s(const %s *this_task,\n"
@@ -4028,10 +4040,10 @@ jdf_generate_function_incarnation_list( const jdf_t *jdf,
             jdf_def_list_t* dyld_proptotype_property;
             jdf_find_property(body->properties, "dyldtype", &dyld_proptotype_property);
             if ( NULL == dyld_proptotype_property ) {
-                fprintf(stderr,
-                        "Internal Error: function prototype (dyldtype) of dyld function (%s) is not defined in %s body of task %s at line %d\n",
-                        dyld_property->expr->jdf_var, dev_upper, f->fname, JDF_OBJECT_LINENO( body ) );
-                assert( NULL != dyld_proptotype_property );
+                jdf_fatal(JDF_OBJECT_LINENO(body),
+                          "The function prototype (dyldtype) of the dyld function (%s) is not defined in the %s body of task %s\n",
+                          dyld_property->expr->jdf_var, dev_upper, f->fname);
+                exit(1);
             }
             string_arena_add_string(sa, "      .dyld     = \"%s\",\n", dyld_property->expr->jdf_var);
         }
@@ -4943,8 +4955,11 @@ char *malloc_and_dump_jdf_expr_list(const jdf_expr_t *el)
     info.suffix = "";
     info.assignments = "assignments";
 
+    /* For the messages of the sanity checks: no inline C function is generated yet */
+    dump_c_code_as_written = 1;
     UTIL_DUMP_LIST(sa, el, next,
                    dump_expr, (void*)&info, "", "", ", ", "");
+    dump_c_code_as_written = 0;
     res = strdup( string_arena_get_string(sa) );
     string_arena_free(sa);
     string_arena_free(sa2);
@@ -6276,7 +6291,7 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     string_arena_t *sa_datatype   = string_arena_new(1024);
     string_arena_t *sa_cond       = string_arena_new(256);
 
-    int last_datatype_idx, continue_dependencies, type, skip_condition, generate_exit_label = 0;
+    int last_datatype_idx, continue_dependencies, type, skip_condition;
     uint32_t current_mask = 0;
     expr_info_t info = EMPTY_EXPR_INFO;
 
@@ -6406,21 +6421,21 @@ jdf_generate_code_datatype_lookup(const jdf_t *jdf,
     }
 
     if( type == JDF_DEP_FLOW_IN ) {
-        if( 0 < strlen(string_arena_get_string(sa_coutput)) ) {
-            coutput("  if( (*flow_mask) & 0x80000000U ) { /* these are the input dependencies remote datatypes  */\n"
-                    "%s"
-                    "    goto no_mask_match;\n"
-                    "  }\n",
-                    string_arena_get_string(sa_coutput));
-            generate_exit_label = 1;
-        }
+        /* A query about an input carries the index of a flow, while the output
+         * section below matches masks of dependency indexes. Keep it out of
+         * that section even when the class has no data input: its control
+         * inputs are asked about too, and must match nothing. */
+        coutput("  if( (*flow_mask) & 0x80000000U ) { /* these are the input dependencies remote datatypes  */\n"
+                "%s"
+                "    goto no_mask_match;\n"
+                "  }\n",
+                string_arena_get_string(sa_coutput));
         type = JDF_DEP_FLOW_OUT;
         goto redo;  /* generate the code for the output dependencies */
     } else {
         coutput("\n  /* these are the output dependencies remote datatypes */\n%s", string_arena_get_string(sa_coutput));
     }
-    if( generate_exit_label )
-        coutput(" no_mask_match:\n");
+    coutput(" no_mask_match:\n");
 
     coutput("  data->data                             = NULL;\n"
             "  data->wire.forward.datatype = data->wire.layout.datatype = PARSEC_DATATYPE_NULL;\n"
@@ -6513,10 +6528,6 @@ jdf_generate_code_data_lookup(const jdf_t *jdf,
                 "                                      %s((const parsec_taskpool_t*)__parsec_tp, (const parsec_assignment_t*)&this_task->locals));\n"
                 "    data_repo_entry_addto_usage_limit(%s_repo, this_task->repo_entry->ht_item.key, 1);\n"
                 "    this_task->repo_entry->generator = (void*)this_task;  /* for AYU */\n"
-                "#if defined(PARSEC_SIM)\n"
-                "    assert(this_task->repo_entry ->sim_exec_date == 0);\n"
-                "    this_task->repo_entry ->sim_exec_date = this_task->sim_exec_date;\n"
-                "#endif\n"
                 "  }\n",
                 f->fname,
                 jdf_property_get_string(f->properties, JDF_PROP_UD_MAKE_KEY_FN_NAME, NULL),
@@ -7438,10 +7449,9 @@ static char *jdf_dump_context_assignment(string_arena_t *sa_open,
     }
 
     if( nbparam_given != nbparam_required ) {
-        fprintf(stderr,
-                "Internal Error: Wrong number of arguments when calling %s at line %d (%d instead of %d)\n",
-                targetf->fname, JDF_OBJECT_LINENO(flow), nbparam_given, nbparam_required );
-        assert( nbparam_given == nbparam_required );
+        jdf_fatal(JDF_OBJECT_LINENO(call), "Wrong number of arguments when calling %s (%d instead of %d)\n",
+                  targetf->fname, nbparam_given, nbparam_required);
+        exit(1);
     }
 
     /* Now we generate the local definitions that are defined *only* at the call
@@ -8544,12 +8554,50 @@ static void jdf_dump_external_code(const jdf_external_entry_t *entries, const ch
     }
 }
 
+#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
+static int indent_child = -1;  /* The process that indents the C files and writes them */
+#endif
+
+/**
+ * Close the output files, and remove them if they are incomplete: make would
+ * consider them up to date at the next run.
+ */
+static void jdf2c_finish_files(int complete)
+{
+    FILE      **files[] = { &cfile, &hfile, &dpcppfile };
+    const char *names[] = { jdf_cfilename, jdf_hfilename, jdf_dpcppfilename };
+    int opened[3];
+
+    for( int i = 0; i < 3; i++ ) {
+        opened[i] = (NULL != *files[i]);
+        if( opened[i] ) fclose(*files[i]);
+        *files[i] = NULL;
+    }
+#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
+    /* wait for the indent command to generate the output files for us */
+    if( -1 != indent_child ) {
+        waitpid(indent_child, NULL, 0);
+        indent_child = -1;
+    }
+#endif
+    for( int i = 0; !complete && (i < 3); i++ ) {
+        if( opened[i] ) (void)remove(names[i]);
+    }
+}
+
+/** The code generation exits where it meets a fatal error. */
+static void jdf2c_at_exit(void)
+{
+    jdf2c_finish_files(0);
+}
+
 int jdf2c(const char *output_c, const char *output_h,
           const char *output_dpcpp, const char *_jdf_basename, jdf_t *jdf)
 {
     int ret = 0;
 
     jdf_cfilename = output_c;
+    jdf_hfilename = output_h;
     jdf_dpcppfilename = output_dpcpp;
     jdf_basename = _jdf_basename;
     jdf_declare_shape_datatypes(jdf);
@@ -8568,7 +8616,6 @@ int jdf2c(const char *output_c, const char *output_h,
      * indent/awk commands, so that we can spare the rename and rely on a
      * classic fsync on the output to ensure visibility.
      */
-    int child = -1;
     int cpipefd[2] = {-1,-1};
     int hpipefd[2] = {-1,-1};
     ret = pipe(cpipefd);
@@ -8581,12 +8628,13 @@ int jdf2c(const char *output_c, const char *output_h,
         perror("Creating pipe between jdf2c and indent");
         goto err;
     }
-    child = fork();
-    if( -1 == child ) {
+    indent_child = fork();
+    if( -1 == indent_child ) {
         perror("Creating fork to run indent");
+        ret = -1;
         goto err;
     }
-    if( 0 == child ) {
+    if( 0 == indent_child ) {
         char *command;
         close(cpipefd[1]);
         close(hpipefd[1]);
@@ -8625,7 +8673,9 @@ int jdf2c(const char *output_c, const char *output_h,
     cfile = fdopen(cpipefd[1], "w");
     close(hpipefd[0]);
     hfile = fdopen(hpipefd[1], "w");
+    atexit(jdf2c_at_exit);  /* not in the child, which leaves through exit() too */
 #else /* defined(PARSEC_HAVE_INDENT) */
+    atexit(jdf2c_at_exit);
     cfile = fopen(output_c, "w");
     if( cfile == NULL ) {
         fprintf(stderr, "unable to create %s: %s\n", output_c, strerror(errno));
@@ -8644,9 +8694,7 @@ int jdf2c(const char *output_c, const char *output_h,
     /* The DPCPP code cannot be compiled with the C compiler: it is generated in a separate file,
      * if there is some, or if the user explicitly asked for it.
      * This file must be opened after the fork() above: the child would inherit the unflushed
-     * stdio buffer, and its exit() would write it again into the file shared with the parent.
-     * Opening it here also keeps the error paths above from reaching the err label before
-     * 'child' is initialized. */
+     * stdio buffer, and its exit() would write it again into the file shared with the parent. */
     if( jdf_has_dpcpp_chore(jdf) || JDF_COMPILER_GLOBAL_ARGS.output_dpcpp_requested ) {
         dpcppfile = fopen(jdf_dpcppfilename, "w");
         if( dpcppfile == NULL ) {
@@ -8751,25 +8799,10 @@ int jdf2c(const char *output_c, const char *output_h,
     }
 
  err:
-    if( NULL != cfile ) {
-        fclose(cfile);
+    if( jdf_nb_fatal_errors > 0 ) {
+        ret = -1;
     }
-
-    if( NULL != hfile ) {
-        fclose(hfile);
-    }
-
-    if( NULL != dpcppfile ) {
-        fclose(dpcppfile);
-        dpcppfile = NULL;
-    }
-
-#if defined(PARSEC_HAVE_INDENT) && !(defined(__WINDOWS__) || defined(__MING64__) || defined(__CYGWIN__))
-    /* wait for the indent command to generate the output files for us */
-    if( -1 != child ) {
-        waitpid(child, NULL, 0);
-    }
-#endif
+    jdf2c_finish_files(0 == ret);
     return ret;
 }
 

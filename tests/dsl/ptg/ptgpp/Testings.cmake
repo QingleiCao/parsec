@@ -64,6 +64,17 @@ set_tests_properties(dsl/ptg/ptgpp/shape_type
   DEPENDS "${PARSEC_PTGPP_EXECUTABLE}"
   PASS_REGULAR_EXPRESSION "type cannot be used together with a shape")
 
+# A fatal error of parsec-ptgpp gives an exit code, and no output file
+parsec_addtest_cmd(dsl/ptg/ptgpp/fatal_arena_index
+  COMMAND ${CMAKE_COMMAND} -DPTGPP=$<TARGET_FILE:PaRSEC::parsec-ptgpp> -DJDF=${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/fatal_arena_index.jdf
+          "-DMESSAGE=Old construct arena_index used" -P ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/check_fatal_error.cmake)
+parsec_addtest_cmd(dsl/ptg/ptgpp/fatal_range_input
+  COMMAND ${CMAKE_COMMAND} -DPTGPP=$<TARGET_FILE:PaRSEC::parsec-ptgpp> -DJDF=${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/fatal_range_input.jdf
+          "-DMESSAGE=features a range as input but is not a Control dependency" -P ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/check_fatal_error.cmake)
+parsec_addtest_cmd(dsl/ptg/ptgpp/fatal_call_arguments
+  COMMAND ${CMAKE_COMMAND} -DPTGPP=$<TARGET_FILE:PaRSEC::parsec-ptgpp> -DJDF=${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/fatal_call_arguments.jdf
+          "-DMESSAGE=Wrong number of arguments when calling CONSUMER" -P ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/check_fatal_error.cmake)
+
 parsec_addtest_cmd(dsl/ptg/ptgpp/shape_not_code
   COMMAND ${PARSEC_PTGPP_EXECUTABLE} ${PARSEC_PTGPP_FLAGS} -E -i ${CMAKE_CURRENT_SOURCE_DIR}/dsl/ptg/ptgpp/shape_not_code.jdf -o shape_not_code -f shape_not_code)
 set_tests_properties(dsl/ptg/ptgpp/shape_not_code
@@ -94,6 +105,9 @@ set_tests_properties(
 )
 
 parsec_addtest_cmd(dsl/ptg/ptgpp/write_check ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/write_check)
+if(PARSEC_SIM)
+  parsec_addtest_cmd(dsl/ptg/ptgpp/simcost ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/simcost)
+endif(PARSEC_SIM)
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_copy ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_copy)
 # The regular expression makes ctest ignore the exit code of parsec_fatal()
 parsec_addtest_cmd(dsl/ptg/ptgpp/new_zero_size ${SHM_TEST_CMD_LIST} dsl/ptg/ptgpp/new_zero_size)

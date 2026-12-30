@@ -7,6 +7,12 @@ parsec_addtest_executable(C write_check SOURCES vector.c)
 target_link_libraries(write_check PRIVATE tests_runtime_common)
 target_ptg_sources(write_check PRIVATE "write_check.jdf")
 
+if(PARSEC_SIM)
+  parsec_addtest_executable(C simcost)
+  target_link_libraries(simcost PRIVATE tests_runtime_common)
+  target_ptg_sources(simcost PRIVATE "simcost.jdf")
+endif(PARSEC_SIM)
+
 parsec_addtest_executable(C new_copy)
 target_link_libraries(new_copy PRIVATE tests_runtime_common)
 target_ptg_sources(new_copy PRIVATE "new_copy.jdf")
