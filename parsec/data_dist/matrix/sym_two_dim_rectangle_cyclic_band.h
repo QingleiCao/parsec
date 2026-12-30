@@ -28,7 +28,8 @@ typedef struct parsec_matrix_sym_block_cyclic_band_s {
 
 /*
  * parsec_matrix_sym_block_cyclic_band_t structure init
- * It inherits from off-band, so should be called after initialization of off_band
+ * It inherits from both parts, so should be called after the initialization of
+ * band and off_band.
  */
 void parsec_matrix_sym_block_cyclic_band_init( parsec_matrix_sym_block_cyclic_band_t *desc,
                                      int nodes, int myrank, int band_size );
