@@ -74,7 +74,16 @@ static int parsec_level_zero_memcpy_async(struct parsec_device_gpu_module_s *gpu
     parsec_level_zero_exec_stream_t *level_zero_stream = (parsec_level_zero_exec_stream_t *)gpu_stream;
 
     (void)gpu;
-    (void)direction; /* level_zero does not need to specify if source or destination is host or device */
+
+    /* level_zero does not need to specify if source or destination is host or device.
+     * The copies of a list start in order but may complete in any order, and a copy
+     * within the device reads what an earlier copy of the same list wrote when a
+     * device copy moves to a larger buffer (parsec_device_issue_resizes()). */
+    if( parsec_device_gpu_transfer_direction_d2d == direction ) {
+        ret = zeCommandListAppendBarrier(level_zero_stream->command_lists[gpu_stream->start],
+                                         NULL, 0, NULL);
+        PARSEC_LEVEL_ZERO_CHECK_ERROR( "zeCommandListAppendBarrier ", ret, { return PARSEC_ERROR; } );
+    }
 
     ret = (ze_result_t)zeCommandListAppendMemoryCopy(level_zero_stream->command_lists[gpu_stream->start],
                                                      dest,

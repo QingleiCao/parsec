@@ -169,6 +169,12 @@ typedef struct parsec_gpu_flow_info_s {
                                         */
     parsec_data_copy_t       *held_out;   /* The copy this task keeps alive between its pop and its completion,
                                         * see data_out_held in the task. Private to the driver. */
+    void                     *resize_to; /* A larger device buffer reserved for the copy of a flow that
+                                          * writes it and asks for more room (flow_span) than the copy
+                                          * has. The push stage copies the content there once the
+                                          * transfers of the task are issued, and its completion gives
+                                          * the buffer to the copy. NULL otherwise.
+                                          */
 
 } parsec_gpu_flow_info_t;
 

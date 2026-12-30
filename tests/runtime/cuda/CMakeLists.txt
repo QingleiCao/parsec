@@ -129,6 +129,15 @@ if(PARSEC_HAVE_CUDA)
     target_link_libraries(gpu_writeback_other PRIVATE tests_runtime_common)
   endif(PARSEC_HAVE_MPI)
 
+  # A task that asks for more room than the copy of its tile has. With one
+  # allocation per tile there is no larger buffer to move to.
+  if(NOT PARSEC_GPU_ALLOC_PER_TILE)
+    parsec_addtest_executable(C gpu_grow_copy)
+    target_include_directories(gpu_grow_copy PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+    target_ptg_sources(gpu_grow_copy PRIVATE "gpu_grow_copy.jdf")
+    target_link_libraries(gpu_grow_copy PRIVATE tests_runtime_common CUDA::cudart)
+  endif(NOT PARSEC_GPU_ALLOC_PER_TILE)
+
   # The tile an output is written back to is a new version of it for the devices
   parsec_addtest_executable(C gpu_writeback_version)
   target_include_directories(gpu_writeback_version PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)

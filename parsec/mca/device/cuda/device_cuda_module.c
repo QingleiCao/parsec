@@ -502,11 +502,12 @@ parsec_cuda_gdr_unmap_pool(parsec_device_cuda_module_t *cuda_device)
  * to the stream.
  *
  * The data is in place on return, before any copy already queued on the stream
- * completes. That is safe because the runtime never relies on the order of the
- * copies of a stream: a copy to the device targets memory no device work is
+ * completes. That is safe because such a transfer never has to wait for a copy
+ * queued before it: a copy to the device targets memory no device work is
  * using, and a copy from the device starts once the host has seen the event of
  * the work that produced its source. The store fence that ends
- * gdr_copy_to_mapping makes the data visible to the work submitted after it.
+ * gdr_copy_to_mapping makes the data visible to the work submitted after it,
+ * such as the copy of a tile into a larger buffer.
  */
 static int
 parsec_cuda_gdr_copy(parsec_device_cuda_module_t *cuda_device, void *dest, void *source,
