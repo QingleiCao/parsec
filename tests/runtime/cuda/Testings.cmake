@@ -190,6 +190,10 @@ if(PARSEC_HAVE_CUDA)
     parsec_addtest_cmd(runtime/cuda/dtd_gpu_late_successor:gpu:nopeer ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_late_successor --mca device_cuda_enabled 2 --mca device_cuda_memory_use 10 --mca device_cuda_nvlink_mask 0)
     set_tests_properties(runtime/cuda/dtd_gpu_late_successor:gpu:nopeer PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
   endif()
+  if(TARGET dtd_gpu_same_tile_flows)
+    parsec_addtest_cmd(runtime/cuda/dtd_gpu_same_tile_flows:gpu ${SHM_TEST_CMD_LIST} ${CTEST_CUDA_LAUNCHER_OPTIONS} runtime/cuda/dtd_gpu_same_tile_flows --mca device_cuda_enabled 2 --mca device_cuda_memory_use 10)
+    set_tests_properties(runtime/cuda/dtd_gpu_same_tile_flows:gpu PROPERTIES FIXTURES_REQUIRED parsec_cuda_kernels_run)
+  endif()
   if(MPI_C_FOUND AND TARGET dtd_gpu_late_successor)
     # The value a process reads is sent from the one that wrote it on a GPU,
     # after that task is done and with no pushout asked for.

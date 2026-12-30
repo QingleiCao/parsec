@@ -198,6 +198,9 @@ if(PARSEC_HAVE_CUDA)
   # A DTD task inserted once the GPU task that wrote its input is done
   parsec_addtest_executable(C dtd_gpu_late_successor SOURCES dtd_gpu_late_successor.c)
   target_link_libraries(dtd_gpu_late_successor PRIVATE CUDA::cudart)
+  # A DTD task that names the same tile in several of its flows
+  parsec_addtest_executable(C dtd_gpu_same_tile_flows SOURCES dtd_gpu_same_tile_flows.c)
+  target_link_libraries(dtd_gpu_same_tile_flows PRIVATE CUDA::cudart)
 
   # A GPU writer waits for the message that still reads what the previous one wrote
   parsec_addtest_executable(C dtd_gpu_remote_reader SOURCES dtd_gpu_remote_reader.c)

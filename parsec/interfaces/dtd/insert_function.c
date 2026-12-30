@@ -1064,6 +1064,10 @@ parsec_dtd_register_mca_params(void)
                                         false, false, parsec_dtd_recv_inplace, &parsec_dtd_recv_inplace);
 }
 
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
+static void parsec_dtd_init_shared_tile_flows(void);
+#endif
+
 static void
 parsec_dtd_lazy_init(void)
 {
@@ -1086,6 +1090,10 @@ parsec_dtd_lazy_init(void)
         /* Falling back to default output stream */
         parsec_dtd_debug_output = parsec_debug_output;
     }
+
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
+    parsec_dtd_init_shared_tile_flows();
+#endif
 
     /* Initializing the tile mempool and attaching it to the tp */
     parsec_dtd_tile_mempool = (parsec_mempool_t*) malloc (sizeof(parsec_mempool_t));
@@ -1232,6 +1240,8 @@ parsec_execute_and_come_back(parsec_taskpool_t *tp,
 void *
 parsec_dtd_task_flow_ptr(const parsec_task_t *this_task, int flow_index)
 {
+    /* The device layer knows a tile named twice through one flow only */
+    flow_index = parsec_dtd_flow_on_tile(this_task, flow_index);
     /* A body must be handed the copy that lives on the device it was
      * scheduled on. The device layer elects that copy into data_out
      * before the body runs, and leaves data_out NULL for a task that
@@ -2872,6 +2882,21 @@ data_lookup_of_dtd_task(parsec_execution_stream_t *es,
         }
     }
 
+    /* The flows whose tile is tracked through another flow of this task work on
+     * the copy that flow ended up with, each with a reference of its own. */
+    for( current_dep = 0; current_dep < current_task->super.task_class->nb_flows; current_dep++ ) {
+        parsec_data_copy_t *copy;
+        if( !((FLOW_OF(current_task, current_dep))->flags & FLOW_SHARES_TILE) ||
+            (NULL != current_task->super.data[current_dep].data_in) ) {
+            continue;
+        }
+        copy = current_task->super.data[parsec_dtd_flow_on_tile(this_task, current_dep)].data_in;
+        if( NULL != copy ) {
+            parsec_dtd_retain_data_copy(copy);
+            current_task->super.data[current_dep].data_in = copy;
+        }
+    }
+
     return PARSEC_HOOK_RETURN_DONE;
 }
 
@@ -2911,6 +2936,9 @@ output_data_of_dtd_task(parsec_execution_stream_t *es,
          * the device gave it. The tasks that only order the others wrote nothing: a
          * new version would have the devices load the same data again. */
         parsec_dtd_flow_info_t *flow = FLOW_OF(current_task, current_dep);
+        if( flow->flags & FLOW_SHARES_TILE ) {
+            continue;  /* the flow that stands for this one hands the data on */
+        }
         parsec_data_copy_t *written = current_task->super.data[current_dep].data_out;
         if( (NULL != written) && (written == current_task->super.data[current_dep].data_in) &&
             (0 == written->device_index) &&
@@ -3179,6 +3207,26 @@ parsec_dtd_destroy_template( const parsec_task_class_t *tc )
     free((void*)tc);
 }
 
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) || defined(PARSEC_HAVE_DEV_HIP_SUPPORT) || defined(PARSEC_HAVE_DEV_LEVEL_ZERO_SUPPORT)
+/* What the device sees of the flows of a task that name the same tile, by index
+ * of the flow: see parsec_dtd_gpu_task_submit(). Filled by parsec_dtd_lazy_init(). */
+static parsec_flow_t parsec_dtd_no_access_flow[MAX_PARAM_COUNT];
+static parsec_flow_t parsec_dtd_read_write_flow[MAX_PARAM_COUNT];
+
+static void
+parsec_dtd_init_shared_tile_flows(void)
+{
+    for( int i = 0; i < MAX_PARAM_COUNT; i++ ) {
+        parsec_dtd_no_access_flow[i].name = "same tile";
+        parsec_dtd_no_access_flow[i].flow_index = i;
+        parsec_dtd_no_access_flow[i].flow_flags = PARSEC_FLOW_ACCESS_NONE;
+        parsec_dtd_read_write_flow[i].name = "same tile";
+        parsec_dtd_read_write_flow[i].flow_index = i;
+        parsec_dtd_read_write_flow[i].flow_flags = PARSEC_FLOW_ACCESS_RW;
+    }
+}
+#endif
+
 static parsec_hook_return_t parsec_dtd_gpu_task_submit(parsec_execution_stream_t *es, parsec_task_t *this_task)
 {
     (void) es;
@@ -3195,9 +3243,21 @@ static parsec_hook_return_t parsec_dtd_gpu_task_submit(parsec_execution_stream_t
     for(int i = 0; i < dtd_tc->super.nb_flows; i++) {
         parsec_dtd_flow_info_t *flow = FLOW_OF(dtd_task, i);
         if(flow->op_type & PARSEC_PUSHOUT)
-            gpu_task->pushout |= 1<<i;
+            gpu_task->pushout |= 1 << parsec_dtd_flow_on_tile(this_task, i);
         gpu_task->flow_info[i].flow = dtd_tc->super.in[i];
         gpu_task->flow_info[i].flow_span = this_task->data[i].data_in->original->span;
+    }
+    /* The device moves, locks and versions the data of each flow. Show it a tile
+     * named in several flows once: through the flow that stands for them, with
+     * the accesses of all of them. The others have nothing for the device to do. */
+    for(int i = 0; i < dtd_tc->super.nb_flows; i++) {
+        const int lead = parsec_dtd_flow_on_tile(this_task, i);
+        if( lead == i ) continue;
+        gpu_task->flow_info[i].flow = &parsec_dtd_no_access_flow[i];
+        if( (dtd_tc->super.in[i]->flow_flags & PARSEC_FLOW_ACCESS_READ) &&
+            !(gpu_task->flow_info[lead].flow->flow_flags & PARSEC_FLOW_ACCESS_READ) ) {
+            gpu_task->flow_info[lead].flow = &parsec_dtd_read_write_flow[lead];
+        }
     }
 
     parsec_device_module_t *device = this_task->selected_device;
@@ -3861,6 +3921,103 @@ parsec_dtd_record_local_task_inserted(parsec_dtd_taskpool_t *dtd_tp)
     return 1;
 }
 
+/* Whether a flow writes its tile */
+static inline int
+parsec_dtd_flow_writes(const parsec_dtd_flow_info_t *flow)
+{
+    const int op_type = flow->op_type & PARSEC_GET_OP_TYPE;
+    return (PARSEC_INOUT == op_type) || (PARSEC_OUTPUT == op_type);
+}
+
+/* **************************************************************************** */
+/**
+ * Give a task a single place in the chain of users of each tile it names
+ *
+ * A task may name the same tile in several of its flows. If each of these
+ * flows entered the chain of the tile, the task would be its own predecessor
+ * there: it would wait for itself, be counted among the readers of a copy it
+ * may write, and hand the tile on once per flow. One flow stands for all of
+ * them instead: the first one that writes the tile, so that the task waits for
+ * the readers before it and owns the tile until the next writer, or the first
+ * one when none writes. The other flows are marked FLOW_SHARES_TILE and name
+ * that flow as their parent; data_lookup_of_dtd_task() gives them its copy
+ * when the task is about to run.
+ *
+ * A local task holds one reference per writing flow, given back when the walk
+ * over its successors finds the next owner of the tile. The walk does this for
+ * the flow that stands in the chain only, so the references of the other
+ * writing flows of the tile are given back here.
+ *
+ * @param[in,out]   this_task
+ *                      The task being inserted
+ *
+ * @ingroup     DTD_INTERFACE_INTERNAL
+ */
+static void
+parsec_dtd_share_tiles_between_flows(parsec_dtd_task_t *this_task)
+{
+    const int nb_flows = this_task->super.task_class->nb_flows;
+    int first, other, lead, writers, shared;
+    parsec_dtd_flow_info_t *flow;
+    parsec_dtd_tile_t *tile;
+
+    for( first = 0; first < nb_flows - 1; first++ ) {
+        flow = FLOW_OF(this_task, first);
+        tile = flow->tile;
+        if( (NULL == tile) || (flow->op_type & PARSEC_DONT_TRACK) || (flow->flags & FLOW_SHARES_TILE) ) {
+            continue;  /* not tracked, or seen with an earlier flow */
+        }
+        /* A lead that is not the first flow of its tile has FLOW_SHARES_TILE
+         * cleared below, so this loop reaches it again: its tile is grouped
+         * already, and counting its writers a second time would give back
+         * references the task still needs. */
+        for( other = 0; other < first; other++ ) {
+            if( (FLOW_OF(this_task, other)->tile == tile) &&
+                !(FLOW_OF(this_task, other)->op_type & PARSEC_DONT_TRACK) ) {
+                break;
+            }
+        }
+        if( other < first ) {
+            continue;
+        }
+
+        lead = first;
+        writers = parsec_dtd_flow_writes(flow);
+        shared = 0;
+        for( other = first + 1; other < nb_flows; other++ ) {
+            flow = FLOW_OF(this_task, other);
+            if( (flow->tile != tile) || (flow->op_type & PARSEC_DONT_TRACK) ) {
+                continue;
+            }
+            flow->flags |= FLOW_SHARES_TILE;
+            shared = 1;
+            if( parsec_dtd_flow_writes(flow) && (0 == writers++) ) {
+                lead = other;  /* the first flow that writes the tile */
+            }
+        }
+        if( !shared ) {
+            continue;
+        }
+
+        if( lead != first ) {
+            FLOW_OF(this_task, first)->flags |= FLOW_SHARES_TILE;
+            FLOW_OF(this_task, lead)->flags &= ~FLOW_SHARES_TILE;
+        }
+        for( other = first; other < nb_flows; other++ ) {
+            flow = FLOW_OF(this_task, other);
+            if( (flow->tile == tile) && (flow->flags & FLOW_SHARES_TILE) ) {
+                parsec_dtd_set_parent(this_task, lead, this_task, other);
+            }
+        }
+
+        if( parsec_dtd_task_is_local(this_task) ) {
+            for( ; writers > 1; writers-- ) {
+                parsec_dtd_release_local_task(this_task);
+            }
+        }
+    }
+}
+
 /* **************************************************************************** */
 /**
  * Function to insert dtd task in PaRSEC
@@ -3889,6 +4046,9 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
         parsec_dtd_remote_task_retain(this_task);
     }
 
+    /* A tile named in several flows is tracked through one of them */
+    parsec_dtd_share_tiles_between_flows(this_task);
+
     /* In the next segment we resolve the dependencies of each flow */
     for( flow_index = 0, tile = NULL, tile_op_type = 0; flow_index < tc->nb_flows; flow_index++ ) {
         parsec_dtd_tile_user_t last_user, last_writer;
@@ -3912,6 +4072,16 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
             tile->arena_index = (tile_op_type & PARSEC_GET_REGION_INFO);
         }
         (FLOW_OF(this_task, flow_index))->arena_index = (tile_op_type & PARSEC_GET_REGION_INFO);
+
+        if( (FLOW_OF(this_task, flow_index))->flags & FLOW_SHARES_TILE ) {
+            /* Another flow of this task stands for this one in the chain of
+             * the tile, and brings the data: nothing to wait for here. The
+             * flow that stands in the chain also inserts any ATOMIC_WRITE
+             * fence the tile needs; an ATOMIC_WRITE flow never shares its
+             * tile (parsec_dtd_atomic_write_check_task()). */
+            satisfied_flow++;
+            continue;
+        }
 
         /* This access may need an ATOMIC_WRITE fence in front of it */
         parsec_dtd_atomic_write_order(dtd_tp, this_task, tile, tile_op_type);
@@ -4013,64 +4183,6 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
                                           this_task, flow_index, last_user.alive);
             }
 
-            /* Are we using the same data multiple times for the same task? */
-            if( last_user.task == this_task ) {
-                satisfied_flow += 1;
-                this_task->super.data[flow_index].data_in = this_task->super.data[last_user.flow_index].data_in;
-                /* We retain data for each flow of a task */
-                if( this_task->super.data[last_user.flow_index].data_in != NULL) {
-                    parsec_dtd_retain_data_copy(this_task->super.data[last_user.flow_index].data_in);
-                }
-
-                /* What if we have the same task using the same data in different flows
-                 * with the corresponding  operation type on the data : R then W, we are
-                 * doomed and this is to not get doomed
-                 */
-                if( parsec_dtd_task_is_local(this_task)) {
-                    /* Checking if a task uses same data on different
-                     * flows in the order W, R ...
-                     * If yes, we MARK the later flow, as the last flow
-                     * needs to release ownership and it is not released
-                     * in the case where the last flow is a R.
-                     */
-                    if(((last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_INOUT ||
-                        (last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_OUTPUT)
-                       && ((tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_INPUT)) {
-                        FLOW_OF(this_task, flow_index)->flags |= RELEASE_OWNERSHIP_SPECIAL;
-                    } else if((last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_INPUT &&
-                              (tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_INPUT ) {
-                        /* we unset flag for previous flow and set it for last one */
-                        FLOW_OF(last_user.task, last_user.flow_index)->flags &= ~RELEASE_OWNERSHIP_SPECIAL;
-                        FLOW_OF(this_task, flow_index)->flags |= RELEASE_OWNERSHIP_SPECIAL;
-                    }
-
-                    if(((tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_OUTPUT ||
-                        (tile_op_type & PARSEC_GET_OP_TYPE) == PARSEC_INOUT)
-                       && (last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_INPUT ) {
-
-                        /* clearing bit set to track special release of ownership */
-                        FLOW_OF(last_user.task, last_user.flow_index)->flags &= ~RELEASE_OWNERSHIP_SPECIAL;
-
-                        if( this_task->super.data[flow_index].data_in != NULL) {
-/* #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) */
-/*                            parsec_atomic_lock(&this_task->super.data[flow_index].data_in->original->lock); */
-/* #endif */
-                            parsec_dtd_tile_reader_release(tile);
-/* #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) */
-/*                            parsec_atomic_unlock(&this_task->super.data[flow_index].data_in->original->lock); */
-/* #endif */
-                        }
-                    }
-                }
-
-                /* This will fail if a task has W -> R -> W on the same data */
-                if(((last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_OUTPUT ||
-                    (last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_INOUT)) {
-                    if( parsec_dtd_task_is_local(this_task)) {
-                        parsec_dtd_release_local_task(this_task);
-                    }
-                }
-            }
             assert(NULL != last_user.task);
         } else {  /* Have parent, but parent is not alive
                      We have to call iterate successor on the parent to activate this task
@@ -4078,35 +4190,6 @@ parsec_insert_dtd_task(parsec_task_t *__this_task)
             if( last_user.task != NULL) {
                 parsec_dtd_set_parent(last_writer.task, last_writer.flow_index,
                                       this_task, flow_index);
-
-                /* There might be cases where the parent might have iterated it's successor
-                 * while we are forming a task using same data in multiple flows. In those
-                 * cases the task we are forming will never be enabled if it has an order of
-                 * operation on the data as following: R, .... R, W. This takes care of those
-                 * cases.
-                 *
-                 * The tile keeps pointing at its last user after that user is gone, and
-                 * a finished task goes back to the mempool, from where the very next
-                 * insertion can get it again. The pointer comparison alone then holds
-                 * for a task that has never touched this tile, and the release below
-                 * takes a reader away from a copy that never counted it. A task that
-                 * really uses the tile in this flow is the only one that may do this.
-                 */
-                if( last_user.task == this_task &&
-                    FLOW_OF(this_task, last_user.flow_index)->tile == tile ) {
-                    if((last_user.op_type & PARSEC_GET_OP_TYPE) == PARSEC_INPUT ) {
-                        if( this_task->super.data[last_user.flow_index].data_in != NULL) {
-/* #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) */
-/*                            parsec_atomic_lock(&this_task->super.data[last_user.flow_index].data_in->original->lock); */
-/* #endif */
-                            parsec_dtd_tile_reader_release(tile);
-/* #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) */
-/*                            parsec_atomic_unlock(&this_task->super.data[last_user.flow_index].data_in->original->lock); */
-/* #endif */
-                        }
-                    }
-
-                }
 
                 /* we can avoid all the hash table crap if the last_writer is not alive */
                 if( put_in_chain ) {
@@ -4611,7 +4694,7 @@ parsec_dtd_get_dev_ptr(parsec_task_t *this_task, int i)
     assert(i < nb_flows);
     if( i >= nb_flows ) return NULL;
 
-    dev_ptr = PARSEC_DATA_COPY_GET_PTR(this_task->data[i].data_out);
+    dev_ptr = PARSEC_DATA_COPY_GET_PTR(this_task->data[parsec_dtd_flow_on_tile(this_task, i)].data_out);
 
     return dev_ptr;
 }
