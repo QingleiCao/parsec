@@ -1,5 +1,8 @@
 parsec_addtest_cmd(api/trim_chores ${SHM_TEST_CMD_LIST} api/trim_chores)
 parsec_addtest_cmd(api/init_fini ${SHM_TEST_CMD_LIST} api/init_fini)
+# The threads stay inside the binding the process inherits
+parsec_addtest_cmd(api/inherited_binding:core ${SHM_TEST_CMD_LIST} api/inherited_binding core)
+parsec_addtest_cmd(api/inherited_binding:pu ${SHM_TEST_CMD_LIST} api/inherited_binding pu)
 # The configuration, like the number of cores given to parsec_init(), wins over the MCA parameter
 parsec_addtest_cmd(api/kv_config:config ${SHM_TEST_CMD_LIST} api/kv_config config -- --mca runtime_num_cores 2)
 parsec_addtest_cmd(api/kv_config:fallback ${SHM_TEST_CMD_LIST} api/kv_config fallback -- --mca runtime_num_cores 2)

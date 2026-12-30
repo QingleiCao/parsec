@@ -47,7 +47,9 @@ hwloc_cpuset_t parsec_cpuset_original;
 /**
  * @brief The set of resources we are allowed to bind onto. If the MCA parameter for
  * ignoring the binding is provided this cpuset will then contain all possible cores
- * on the node.
+ * on the node. Unlike parsec_cpuset_original, which holds the OS index of PUs, it
+ * holds logical core indexes, as parsec_hwloc_bind_on_core_index() and
+ * parsec_hwloc_cpuset_convert_to_system() expect them.
  */
 hwloc_cpuset_t parsec_cpuset_restricted;
 
@@ -125,11 +127,17 @@ int parsec_hwloc_init(void)
         parsec_available_binding_resources = hwloc_get_nbobjs_by_type(parsec_hwloc_loaded_topology, binding_unit);
         hwloc_bitmap_set_range(parsec_cpuset_restricted, 0, parsec_available_binding_resources-1);
     } else {
-        hwloc_bitmap_copy(parsec_cpuset_restricted, parsec_cpuset_original);
+        /* The OS numbers the PUs in any order, so the inherited cpuset must be translated:
+         * a core is allowed if the process inherited at least one of its PUs. */
+        hwloc_obj_t core = NULL;
+        while( NULL != (core = hwloc_get_next_obj_by_type(parsec_hwloc_loaded_topology, HWLOC_OBJ_CORE, core)) ) {
+            if( hwloc_bitmap_intersects(core->cpuset, parsec_cpuset_original) )
+                hwloc_bitmap_set(parsec_cpuset_restricted, core->logical_index);
+        }
         /** No need to check for return code: the set will be unchanged (0x0)
          *  if get_cpubind fails */
         hwloc_topology_dup(&parsec_hwloc_restricted_topology, parsec_hwloc_loaded_topology);
-        hwloc_topology_restrict(parsec_hwloc_restricted_topology, parsec_cpuset_restricted, 0);
+        hwloc_topology_restrict(parsec_hwloc_restricted_topology, parsec_cpuset_original, 0);
         parsec_available_binding_resources = hwloc_get_nbobjs_inside_cpuset_by_type(parsec_hwloc_restricted_topology,
                                                                                     parsec_cpuset_original, binding_unit);
     }
@@ -454,19 +462,27 @@ int parsec_hwloc_bind_on_core_index(int cpu_index, int local_ht_index)
                  cpu_index,  parsec_hwloc_nb_real_cores());
         return PARSEC_ERR_NOT_FOUND;
     }
-    /* Get the cpuset of the core if not using SMT/HyperThreading,
-     * get the cpuset of the designated child object (PU) otherwise */
+    /* Get a copy of its cpuset that we may modify. Keep only the PUs the process
+     * inherited: it may own a single hyperthread of the core, and another process
+     * the other one. A core without any of them was requested explicitly, as an
+     * absolute index, and is used as is. */
+    cpuset = HWLOC_DUP(core->cpuset);
+    if( !parsec_runtime_ignore_bindings && hwloc_bitmap_intersects(cpuset, parsec_cpuset_original) ) {
+        hwloc_bitmap_and(cpuset, cpuset, parsec_cpuset_original);
+    }
+    /* Use the core if not using SMT/HyperThreading, the designated PU otherwise */
     if( local_ht_index > -1) {
-        obj = core->children[local_ht_index % core->arity];
+        int nb_pus = hwloc_get_nbobjs_inside_cpuset_by_type(parsec_hwloc_loaded_topology, cpuset, HWLOC_OBJ_PU);
+        obj = (nb_pus <= 0) ? NULL :
+            hwloc_get_obj_inside_cpuset_by_type(parsec_hwloc_loaded_topology, cpuset, HWLOC_OBJ_PU, local_ht_index % nb_pus);
         if(!obj) {
             parsec_warning("parsec_hwloc: unable to get the core of index %i, HT %i (nb cores = %i)",
                      cpu_index, local_ht_index, parsec_hwloc_nb_real_cores());
+            HWLOC_FREE(cpuset);
             return PARSEC_ERR_NOT_FOUND;
         }
+        hwloc_bitmap_copy(cpuset, obj->cpuset);
     }
-
-    /* Get a copy of its cpuset that we may modify.  */
-    cpuset = HWLOC_DUP(obj->cpuset);
     HWLOC_SINGLIFY(cpuset);
 
     /* And try to bind ourself there.  */
