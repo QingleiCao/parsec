@@ -6,9 +6,9 @@
 # the parsec_ptgpp program. Used by the 'simple' function below.
 #
 function(target_ptg_source_ex)
-  set(options DEBUG LINE FORCE_PROFILE)
+  set(options DEBUG LINE FORCE_PROFILE DYNAMIC_TERMDET)
   set(oneValueArgs TARGET MODE SOURCE DESTINATION DESTINATION_C DESTINATION_H DESTINATION_DPCPP FUNCTION_NAME DEP_MANAGEMENT)
-  set(multipleValueArgs WARNINGS IGNORE_PROPERTIES PTGPP_FLAGS)
+  set(multiValueArgs WARNINGS IGNORE_PROPERTIES PTGPP_FLAGS)
   cmake_parse_arguments(PARSEC_PTGPP "${options}" "${oneValueArgs}"
           "${multiValueArgs}" ${ARGN} )
 
@@ -72,20 +72,20 @@ function(target_ptg_source_ex)
     list(APPEND _ptgpp_flags "--force-profile")
   endif()
   if(PARSEC_PTGPP_DYNAMIC_TERMDET)
-    list(APPEND -ptgpp_flags "--dynmic-termdet")
+    list(APPEND _ptgpp_flags "--dynamic-termdet")
   endif()
 
   if(DEFINED PARSEC_PTGPP_DEP_MANAGEMENT)
     list(APPEND _ptgpp_flags "--dep-management;${PARSEC_PTGPP_DEP_MANAGEMENT}")
   endif()
   if(DEFINED PARSEC_PTGPP_WARNINGS)
-    foreach(_flag "${PARSEC_PTGPP_WARNINGS}")
-      list(APPEND _ptgpp_flags "-W${_flag}")
+    foreach(_flag IN LISTS PARSEC_PTGPP_WARNINGS)
+      list(APPEND _ptgpp_flags "--W${_flag}")
     endforeach()
   endif()
   if(DEFINED PARSEC_PTGPP_IGNORE_PROPERTIES)
-    foreach(_prop "${PARSEC_PTGPP_IGNORE_PROPERTIES}")
-      list(APPEND _ptgpp_flags "--ignore-property;${_prop}")
+    foreach(_prop IN LISTS PARSEC_PTGPP_IGNORE_PROPERTIES)
+      list(APPEND _ptgpp_flags "--ignore-properties;${_prop}")
     endforeach()
   endif()
 

@@ -861,6 +861,11 @@ int parsec_profiling_add_taskpool_properties(parsec_taskpool_t *h)
     parsec_task_class_t *f;
     parsec_property_t *p;
 
+    /* PINS init creates the dictionary: without PINS there is none, and no
+     * property to provide */
+    if( NULL == dict ) {
+        return PARSEC_SUCCESS;
+    }
     if((h->nb_task_classes > 0) && (NULL == h->task_classes_array)) {
         parsec_debug_verbose(5, parsec_debug_output, "Taskpool %s: this taskpool is not completely initialized. This is a bug in this taskpool: it did not set its task classes array. thus it cannot be profiled", h->taskpool_name);
         return PARSEC_ERR_BAD_PARAM;
