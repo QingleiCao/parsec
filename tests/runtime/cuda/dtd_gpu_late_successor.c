@@ -30,13 +30,19 @@
  *   late_flush_new  as late_flush, with such a tile
  *   late_gpu_read   a GPU task on the other GPU reads the array
  *   late_gpu_write  a GPU task on the other GPU reads and updates the array
+ *   late_read_replica
+ *                   a task on the host reads the array after a GPU task on the
+ *                   other GPU did. The GPU that read shares the value with the
+ *                   one that wrote it, and the host still does not have it
+ *   late_flush_replica
+ *                   as late_read_replica, with a flush instead of the last task
  *   late_flush_evicted
  *                   as late_flush, with tasks that need so much of the memory
  *                   of the GPU in between that its copy of the array is taken
  *                   back (it needs the memory of the GPU to be small, for
  *                   instance --mca device_cuda_memory_number_of_blocks 4)
  *
- * The last two need two GPUs. When the GPUs cannot read each other's memory
+ * The scenarios that name another GPU need two. When the GPUs cannot read each other's memory
  * (--mca device_cuda_nvlink_mask 0), the value can only reach the second one
  * through the host, so the first has to write it back.
  *
@@ -198,10 +204,18 @@ static int fill_on_cuda(parsec_device_gpu_module_t *gpu_device,
 #endif  /* defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) */
 
 typedef enum { LATE_READ, LATE_WRITE, LATE_FLUSH, LATE_READ_TWICE, LATE_REMOTE,
-               LATE_READ_NEW, LATE_FLUSH_NEW, LATE_GPU_READ, LATE_GPU_WRITE, LATE_FLUSH_EVICTED, NB_SCENARIOS } scenario_t;
+               LATE_READ_NEW, LATE_FLUSH_NEW, LATE_GPU_READ, LATE_GPU_WRITE, LATE_READ_REPLICA, LATE_FLUSH_REPLICA,
+               LATE_FLUSH_EVICTED, NB_SCENARIOS } scenario_t;
 static const char *scenario_name[NB_SCENARIOS] = { "late_read", "late_write", "late_flush", "late_read_twice", "late_remote",
-                                                   "late_read_new", "late_flush_new", "late_gpu_read", "late_gpu_write", "late_flush_evicted" };
-static int needs_two_gpus(scenario_t scenario) { return (LATE_GPU_READ == scenario) || (LATE_GPU_WRITE == scenario); }
+                                                   "late_read_new", "late_flush_new", "late_gpu_read", "late_gpu_write",
+                                                   "late_read_replica", "late_flush_replica", "late_flush_evicted" };
+/* The second GPU writes in these scenarios, and the first one reads: a search of the devices for the
+ * current value finds the copy that was only read first. */
+static int reads_a_replica(scenario_t scenario) { return (LATE_READ_REPLICA == scenario) || (LATE_FLUSH_REPLICA == scenario); }
+static int needs_two_gpus(scenario_t scenario)
+{
+    return (LATE_GPU_READ == scenario) || (LATE_GPU_WRITE == scenario) || reads_a_replica(scenario);
+}
 /* The tile of these scenarios starts with no memory, and the first task is the GPU one that writes it. */
 static int starts_without_host_memory(scenario_t scenario) { return (LATE_READ_NEW == scenario) || (LATE_FLUSH_NEW == scenario); }
 
@@ -307,7 +321,7 @@ static void run_scenario(parsec_context_t *parsec, scenario_t scenario, int tria
     device_saw_lowest = device_saw_highest = -1;
 
     PROGRESS("inserting the first tasks");
-    if( needs_two_gpus(scenario) ) prefer_gpu(tile, 0);
+    if( needs_two_gpus(scenario) ) prefer_gpu(tile, reads_a_replica(scenario) ? 1 : 0);
     if( starts_without_host_memory(scenario) ) {
         /* Nothing touches the tile on the host: the value only ever exists on the GPU. */
         parsec_dtd_insert_task_with_task_class(dtd_tp, fill_tc, 0, PARSEC_DEV_CUDA,
@@ -406,6 +420,23 @@ static void run_scenario(parsec_context_t *parsec, scenario_t scenario, int tria
         expect(home_rank, "what the second GPU found", trial, scenario, device_saw_lowest, 1);
         expect(home_rank, "what the second GPU found", trial, scenario, device_saw_highest, 1);
         expected_final = 2;
+        break;
+    case LATE_READ_REPLICA:
+    case LATE_FLUSH_REPLICA:
+        prefer_gpu(tile, 0);
+        parsec_dtd_insert_task_with_task_class(dtd_tp, gpu_read_tc, 0, PARSEC_DEV_CUDA,
+                PARSEC_DTD_EMPTY_FLAG, &home_rank,
+                PARSEC_DTD_EMPTY_FLAG, tile, PARSEC_DTD_ARG_END);
+        wait_everywhere(dtd_tp, nop_tc);
+        expect(home_rank, "what the first GPU read", trial, scenario, device_saw_lowest, 1);
+        expect(home_rank, "what the first GPU read", trial, scenario, device_saw_highest, 1);
+        if( LATE_FLUSH_REPLICA == scenario ) break;
+        parsec_dtd_insert_task_with_task_class(dtd_tp, read_tc, 0, PARSEC_DEV_CPU,
+                PARSEC_DTD_EMPTY_FLAG, &home_rank,
+                PARSEC_DTD_EMPTY_FLAG, tile, PARSEC_DTD_ARG_END);
+        wait_everywhere(dtd_tp, nop_tc);
+        expect(home_rank, "what the host read", trial, scenario, host_saw_lowest, 1);
+        expect(home_rank, "what the host read", trial, scenario, host_saw_highest, 1);
         break;
     case LATE_REMOTE: {
         /* The last process reads, which is the same one as the writer when there is only one */

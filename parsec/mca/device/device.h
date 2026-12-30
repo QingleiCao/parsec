@@ -313,7 +313,8 @@ int  parsec_device_data_copy_try_pin_reader(parsec_data_copy_t *copy);
  * value where it looks. A copy that lives on an accelerator and holds a value
  * the host has not seen is out of reach of the host, and of an accelerator
  * that cannot read the memory of the one that holds it: it needs to be written
- * back first.
+ * back first. That can be true of a shared copy too, when it was filled from
+ * another accelerator.
  *
  * @return 1 if @p copy must be written back to the host before @p reader can
  *         read it, 0 if it can read it already (or nothing can be done).
@@ -336,8 +337,9 @@ void parsec_device_flush_user_copies(parsec_execution_stream_t *es, parsec_taskp
 parsec_data_copy_t *parsec_device_closest_copy( const parsec_device_module_t *reader, parsec_data_copy_t *copy );
 
 /**
- * Ask the device holding @p copy to write it back to its host mirror. The
- * request is carried out asynchronously, by the manager of that device: the
+ * Ask for the value of @p copy to be written back to its host mirror, by the
+ * device that owns it: the one that holds @p copy, or the one @p copy was filled
+ * from. The request is carried out asynchronously, by the manager of that device: the
  * caller keeps polling parsec_device_copy_needs_writeback() until the host
  * mirror is current. Asking twice is harmless.
  *

@@ -4148,9 +4148,55 @@ parsec_device_send_release_copy_cmd_to_device(parsec_data_copy_t *copy,
     parsec_lifo_push( &(owner->pending), (parsec_list_item_t*)gpu_task );
 }
 
+/* Whether a copy on an accelerator is the only one with its value, as far as its
+ * own state tells. Storage ownership only determines eviction: an application
+ * allocation can hold such a value too. */
+static inline int
+parsec_device_copy_owns_value( const parsec_data_copy_t *copy )
+{
+    return (PARSEC_DATA_COHERENCY_OWNED == copy->coherency_state) && !parsec_data_copy_is_placeholder(copy);
+}
+
+/* Whether the host holds the value of @p copy, or a later one */
+static inline int
+parsec_device_host_has_value( const parsec_data_copy_t *copy )
+{
+    const parsec_data_copy_t *host_copy = copy->original->device_copies[0];
+    return (NULL != host_copy) && (PARSEC_DATA_COHERENCY_INVALID != host_copy->coherency_state) &&
+           (host_copy->version >= copy->version);
+}
+
+/* The copy to write back for the host to hold the value of @p copy, or NULL if the
+ * host holds it already (or nobody can give it).
+ *
+ * That is @p copy itself as long as its device owns the value. A shared copy is
+ * not enough to tell: an accelerator that read the value from the memory of
+ * another one shares it with that one, and the host may not have it yet. The
+ * owner is still there then, and is the one that writes the value back.
+ *
+ * The lock of the data must be held. */
+static parsec_data_copy_t *
+parsec_device_copy_to_write_back( const parsec_data_copy_t *copy )
+{
+    const parsec_data_t *original = copy->original;
+
+    if( parsec_device_copy_owns_value(copy) ) return (parsec_data_copy_t*)copy;
+    if( parsec_device_host_has_value(copy) ) return NULL;
+    for( uint32_t device = 1; device < parsec_nb_devices; device++ ) {
+        parsec_data_copy_t *candidate = original->device_copies[device];
+        if( (NULL != candidate) && parsec_mca_device_is_gpu(candidate->device_index) &&
+            parsec_device_copy_owns_value(candidate) &&
+            /* An owner that went on to a later version cannot give this one any more */
+            (candidate->version == copy->version) ) return candidate;
+    }
+    return NULL;
+}
+
 int
 parsec_device_copy_needs_writeback( const parsec_device_module_t *reader, const parsec_data_copy_t *copy )
 {
+    int needs_writeback;
+
     if( (NULL == copy->original) || !parsec_mca_device_is_gpu(copy->device_index) ) return 0;
     if( reader->device_index == copy->device_index ) return 0;
     if( PARSEC_DEV_IS_GPU(reader->type) &&
@@ -4159,11 +4205,14 @@ parsec_device_copy_needs_writeback( const parsec_device_module_t *reader, const 
          * value takes it from there. */
         return 0;
     }
-    /* Storage ownership only determines eviction. An application allocation
-     * can still hold the sole current value needed by a host reader. */
-    if( parsec_data_copy_is_placeholder(copy) ) return 0;
     /* A data without a host copy gets one when the value is written back. */
-    return PARSEC_DATA_COHERENCY_OWNED == copy->coherency_state;
+    if( parsec_device_copy_owns_value(copy) ) return 1;
+    /* The usual case of a shared copy, told without the lock */
+    if( parsec_device_host_has_value(copy) ) return 0;
+    parsec_atomic_lock(&copy->original->lock);
+    needs_writeback = (NULL != parsec_device_copy_to_write_back(copy));
+    parsec_atomic_unlock(&copy->original->lock);
+    return needs_writeback;
 }
 
 /* Distance from @p reader to @p copy for reading @p version: lower is closer,
@@ -4255,18 +4304,17 @@ int
 parsec_device_request_writeback( parsec_execution_stream_t *es, parsec_data_copy_t *copy,
                                  const parsec_task_t *reader, int reader_flow )
 {
-    parsec_device_gpu_module_t *owner =
-        (parsec_device_gpu_module_t*)parsec_mca_device_get(copy->device_index);
+    parsec_device_gpu_module_t *owner;
+    parsec_data_copy_t *source;
     parsec_device_writeback_request_t *request;
     parsec_gpu_task_t *gpu_task;
     parsec_hook_return_t rc;
     parsec_dep_data_description_t host_layout;
     int has_host_layout = 0;
 
-    /* Whoever asks has just seen the copy hold the only current value. Another
+    /* Whoever asks has just seen that the host does not have the value. Another
      * request may have had it written back since. */
-    if( (PARSEC_DATA_COHERENCY_OWNED != copy->coherency_state) ||
-        parsec_data_copy_is_placeholder(copy) ) return PARSEC_SUCCESS;
+    if( !parsec_device_copy_needs_writeback(parsec_mca_device_get(0), copy) ) return PARSEC_SUCCESS;
 
     /* A data that never had a host copy gets one from the layout the reader
      * expects. When nobody can tell what it is, the value cannot be brought
@@ -4284,13 +4332,16 @@ parsec_device_request_writeback( parsec_execution_stream_t *es, parsec_data_copy
      * a request queued then is for a value the host has, and may outlive an
      * application copy detached as soon as the host has it. */
     parsec_atomic_lock(&copy->original->lock);
-    if( (copy->flags & PARSEC_DATA_FLAG_WRITEBACK_REQUESTED) ||
-        (PARSEC_DATA_COHERENCY_OWNED != copy->coherency_state) ) {
+    source = parsec_device_copy_to_write_back(copy);
+    if( (NULL == source) || (source->flags & PARSEC_DATA_FLAG_WRITEBACK_REQUESTED) ) {
         parsec_atomic_unlock(&copy->original->lock);
         return PARSEC_SUCCESS;
     }
-    copy->flags |= PARSEC_DATA_FLAG_WRITEBACK_REQUESTED;
+    source->flags |= PARSEC_DATA_FLAG_WRITEBACK_REQUESTED;
+    /* The request names the copy, and holds it until the manager is done. */
+    PARSEC_DATA_COPY_RETAIN(source);
     parsec_atomic_unlock(&copy->original->lock);
+    owner = (parsec_device_gpu_module_t*)parsec_mca_device_get(source->device_index);
 
     gpu_task = (parsec_gpu_task_t *)PARSEC_OBJ_NEW(parsec_gpu_dsl_task_t);
     gpu_task->task_type = PARSEC_GPU_TASK_TYPE_WRITEBACK;
@@ -4304,15 +4355,13 @@ parsec_device_request_writeback( parsec_execution_stream_t *es, parsec_data_copy
     request->asker_taskpool = (NULL != reader) ? reader->taskpool : NULL;
     request->has_host_layout = has_host_layout;
     if( has_host_layout ) request->host_layout = host_layout;
-    /* The request names the copy, and holds it until the manager is done. */
-    PARSEC_DATA_COPY_RETAIN(copy);
-    gpu_task->ec->data[0].data_in = copy;
+    gpu_task->ec->data[0].data_in = source;
 #if defined(PARSEC_PROF_TRACE)
     gpu_task->prof_stage_key_end = -1;  /* pure internal management, we do not trace it */
 #endif
     PARSEC_DEBUG_VERBOSE(10, parsec_gpu_output_stream,
                          "GPU[%d:%s]: asking for data copy %p [%p] to be written back to the host",
-                         owner->super.device_index, owner->super.name, copy, copy->original);
+                         owner->super.device_index, owner->super.name, source, source->original);
     /* The scheduler either hands the request to the manager of the device, or
      * makes this thread the manager for as long as the device has work. */
     rc = parsec_device_kernel_scheduler(&owner->super, es, gpu_task);
@@ -4359,18 +4408,20 @@ parsec_device_request_writeback_notify( parsec_execution_stream_t *es, parsec_da
     if( !parsec_device_copy_out_of_reach_of_comm(copy) ) return 1;
 
     waiter = (parsec_device_writeback_waiter_t*)malloc(sizeof(*waiter));
-    waiter->copy     = copy;
     waiter->callback = callback;
     waiter->cookie   = cookie;
-    PARSEC_DATA_COPY_RETAIN(copy);
 
     /* Looked at again with the lock held: a write-back that ends between the
      * look and the wait would tell nobody that this one is waiting. The
-     * completion changes the state of the copy before it looks for waiters. */
+     * completion changes the state of the copy before it looks for waiters. It
+     * names the copy that was written back: that is the one to wait for. */
     parsec_atomic_lock(&parsec_device_writeback_waiters_lock);
-    if( !parsec_device_copy_out_of_reach_of_comm(copy) ) {
+    parsec_atomic_lock(&copy->original->lock);
+    waiter->copy = parsec_device_copy_to_write_back(copy);
+    if( NULL != waiter->copy ) PARSEC_DATA_COPY_RETAIN(waiter->copy);
+    parsec_atomic_unlock(&copy->original->lock);
+    if( NULL == waiter->copy ) {
         parsec_atomic_unlock(&parsec_device_writeback_waiters_lock);
-        PARSEC_DATA_COPY_RELEASE(copy);
         free(waiter);
         return 1;
     }
@@ -4387,7 +4438,7 @@ parsec_device_request_writeback_notify( parsec_execution_stream_t *es, parsec_da
         if( *link == waiter ) {
             *link = waiter->next;
             parsec_atomic_unlock(&parsec_device_writeback_waiters_lock);
-            PARSEC_DATA_COPY_RELEASE(copy);
+            PARSEC_DATA_COPY_RELEASE(waiter->copy);
             free(waiter);
             return rc;
         }

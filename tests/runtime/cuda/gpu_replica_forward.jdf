@@ -1,0 +1,178 @@
+extern "C" %{
+/*
+ * Copyright (c) 2026      The University of Tennessee and The University
+ *                         of Tennessee Research Foundation.  All rights
+ *                         reserved.
+ */
+
+/**
+ * A value goes from one GPU to another, and from there to the host:
+ *
+ *   WRITER(k) on one GPU  ->  READER(k) on the other GPU  ->  CHECK(k) on the host
+ *
+ * READER only reads the value and passes on its own copy of it. When the GPUs
+ * read each other's memory, that copy is shared with the GPU of WRITER and the
+ * host does not have the value yet: it has to be written back, by the GPU of
+ * WRITER, before CHECK runs. Otherwise CHECK reads what the tile held before.
+ *
+ * The tiles take turns, so that each GPU writes for the other. The result is the
+ * exit code, and with less than two CUDA devices the test reports a skip.
+ */
+
+#include "parsec/parsec_config.h"
+#include "parsec.h"
+#include "tests/tests_data.h"
+#include "parsec/mca/device/device.h"
+#include "tests/tests_runtime.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <cuda_runtime.h>
+
+#define TILE_NB  32
+#define NB_TILES 16
+
+static volatile int32_t nb_wrong = 0;
+
+%}
+
+/* The value that travels, and a tile that only tells READER where to run */
+descA [type = "parsec_matrix_block_cyclic_t*"]
+descB [type = "parsec_matrix_block_cyclic_t*"]
+
+WRITER(k)
+
+k = 0 .. descA->super.nt-1
+
+: descA(0, k)
+
+RW A <- descA(0, k)
+     -> A READER(k)
+
+BODY [type=CUDA]
+{
+    if( cudaSuccess != cudaMemsetAsync(A, k + 1, (size_t)descA->super.bsiz * sizeof(double), parsec_body.stream) ) {
+        return PARSEC_HOOK_RETURN_ERROR;
+    }
+}
+END
+
+READER(k)
+
+k = 0 .. descA->super.nt-1
+
+: descB(0, k)
+
+READ A <- A WRITER(k)
+       -> A CHECK(k)
+RW   B <- descB(0, k)
+       -> descB(0, k)
+
+BODY [type=CUDA]
+{
+    if( cudaSuccess != cudaMemcpyAsync(B, A, (size_t)descB->super.bsiz * sizeof(double),
+                                       cudaMemcpyDeviceToDevice, parsec_body.stream) ) {
+        return PARSEC_HOOK_RETURN_ERROR;
+    }
+}
+END
+
+CHECK(k)
+
+k = 0 .. descA->super.nt-1
+
+: descA(0, k)
+
+READ A <- A READER(k)
+
+BODY
+{
+    const unsigned char *bytes = (const unsigned char*)A;
+    for( size_t i = 0; i < (size_t)descA->super.bsiz * sizeof(double); i++ ) {
+        if( bytes[i] != (unsigned char)(k + 1) ) {
+            fprintf(stderr, "TEST FAILED: the host reads 0x%02x in tile %d, not 0x%02x\n", bytes[i], k, k + 1);
+            (void)parsec_atomic_fetch_inc_int32(&nb_wrong);
+            break;
+        }
+    }
+}
+END
+
+extern "C" %{
+
+static void init_tiles(parsec_matrix_block_cyclic_t *desc, int rank, const char *key)
+{
+    parsec_matrix_block_cyclic_init(desc, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE, rank,
+                                    TILE_NB, TILE_NB, TILE_NB, NB_TILES * TILE_NB,
+                                    0, 0, TILE_NB, NB_TILES * TILE_NB,
+                                    1, 1, 1, 1, 0, 0);
+    desc->mat = parsec_data_allocate(test_tile_storage_bytes(desc));
+    assert(NULL != desc->mat);
+    memset(desc->mat, 0, test_tile_storage_bytes(desc));
+    parsec_data_collection_set_key(&desc->super.super, key);
+    int rc = parsec_data_collection_register_memory(&desc->super.super, test_tile_storage_bytes(desc), PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_register_memory");
+}
+
+static void release_tiles(parsec_matrix_block_cyclic_t *desc)
+{
+    int rc = parsec_data_collection_unregister_memory(&desc->super.super, PARSEC_DEVICES_ALL);
+    PARSEC_CHECK_ERROR(rc, "parsec_data_collection_unregister_memory");
+    parsec_data_free(desc->mat);
+    parsec_tiled_matrix_destroy(&desc->super);
+}
+
+int main(int argc, char **argv)
+{
+    parsec_context_t *parsec;
+    parsec_matrix_block_cyclic_t descA, descB;
+    parsec_gpu_replica_forward_taskpool_t *taskpool;
+    int rank = 0, world = 1, rc, nb_gpus = 0, gpu[2];
+
+    rc = parsec_tests_context_init(-1, PARSEC_TEST_THREAD_SERIALIZED, &argc, &argv, &parsec, &rank, &world);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_init");
+    assert(1 == world);
+
+    for( int device = 0; (device < (int)parsec_nb_devices) && (nb_gpus < 2); device++ ) {
+        if( PARSEC_DEV_CUDA == parsec_mca_device_get(device)->type ) gpu[nb_gpus++] = device;
+    }
+    if( nb_gpus < 2 ) {
+        parsec_warning("This test requires at least two CUDA devices");
+        rc = parsec_tests_context_fini(&parsec);
+        PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+        /* A skip, not a pass (SKIP_RETURN_CODE in tests/CMakeLists.txt) */
+        return -PARSEC_ERR_DEVICE;
+    }
+
+    init_tiles(&descA, rank, "descA");
+    init_tiles(&descB, rank, "descB");
+    for( int k = 0; k < NB_TILES; k++ ) {
+        parsec_advise_data_on_device(descA.super.super.data_of(&descA.super.super, 0, k), gpu[k % 2],
+                                     PARSEC_DEV_DATA_ADVICE_PREFERRED_DEVICE);
+        parsec_advise_data_on_device(descB.super.super.data_of(&descB.super.super, 0, k), gpu[(k + 1) % 2],
+                                     PARSEC_DEV_DATA_ADVICE_PREFERRED_DEVICE);
+    }
+
+    taskpool = parsec_gpu_replica_forward_new(&descA, &descB);
+    assert(NULL != taskpool);
+    parsec_matrix_adt_define_square(&taskpool->arenas_datatypes[PARSEC_gpu_replica_forward_DEFAULT_ADT_IDX],
+                                    parsec_datatype_double_t, TILE_NB);
+    rc = parsec_context_add_taskpool(parsec, (parsec_taskpool_t*)taskpool);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_add_taskpool");
+    rc = parsec_context_start(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_start");
+    rc = parsec_context_wait(parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_context_wait");
+
+    parsec_matrix_arena_datatype_destruct_free_type(&taskpool->arenas_datatypes[PARSEC_gpu_replica_forward_DEFAULT_ADT_IDX]);
+    parsec_taskpool_free((parsec_taskpool_t*)taskpool);
+    release_tiles(&descA);
+    release_tiles(&descB);
+    rc = parsec_tests_context_fini(&parsec);
+    PARSEC_CHECK_ERROR(rc, "parsec_tests_context_fini");
+    return (0 == nb_wrong) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+%}
