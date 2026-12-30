@@ -130,7 +130,7 @@ fields (like `send_part` above, it takes the side to fill):
 
 AUTO is for an input from another task on a `READ` flow. Anywhere else it is
 refused, at run time, with a message that names the task class and the flow.
-The buffers it allocates are not pinned.
+The buffers it allocates are not pinned by default.
 
 ### At a displacement
 

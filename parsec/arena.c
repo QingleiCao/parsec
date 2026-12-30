@@ -55,7 +55,20 @@ extern int arena_memory_used_key, arena_memory_unused_key;
 
 size_t parsec_arena_max_allocated_memory = SIZE_MAX;  /* unlimited */
 size_t parsec_arena_max_cached_memory    = 256*1024*1024; /* limited to 256MB */
+/* Set together by parsec_arena_set_default_allocator(). NULL: use what
+ * parsec_data_allocate and parsec_data_free are when an arena is constructed. */
+static parsec_data_allocate_t parsec_arena_default_allocate = NULL;
+static parsec_data_free_t     parsec_arena_default_release  = NULL;
 
+int parsec_arena_set_default_allocator(parsec_data_allocate_t allocate,
+                                       parsec_data_free_t release)
+{
+    if( (NULL == allocate) != (NULL == release) )
+        return PARSEC_ERR_BAD_PARAM;
+    parsec_arena_default_allocate = allocate;
+    parsec_arena_default_release  = release;
+    return PARSEC_SUCCESS;
+}
 
 int parsec_arena_construct_ex(parsec_arena_t* arena,
                              size_t elem_size,
@@ -82,8 +95,13 @@ int parsec_arena_construct_ex(parsec_arena_t* arena,
     arena->max_used     = (max_allocated_memory / elem_size > (size_t)INT32_MAX)? INT32_MAX: max_allocated_memory / elem_size;
     arena->released     = 0;
     arena->max_released = (max_cached_memory / elem_size > (size_t)INT32_MAX)? INT32_MAX: max_cached_memory / elem_size;
-    arena->data_malloc  = parsec_data_allocate;
-    arena->data_free    = parsec_data_free;
+    if( NULL != parsec_arena_default_allocate ) {
+        arena->data_malloc  = parsec_arena_default_allocate;
+        arena->data_free    = parsec_arena_default_release;
+    } else {
+        arena->data_malloc  = parsec_data_allocate;
+        arena->data_free    = parsec_data_free;
+    }
     arena->nb_classes   = 0;
     arena->class_lifo   = NULL;
     return PARSEC_SUCCESS;
