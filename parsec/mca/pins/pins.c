@@ -11,6 +11,7 @@
 #include <assert.h>
 #include "parsec/mca/pins/pins.h"
 #include "parsec/constants.h"
+#include "parsec/sys/atomic.h"
 #include "parsec/utils/debug.h"
 #include "parsec/execution_stream.h"
 
@@ -77,6 +78,11 @@ int parsec_pins_register_callback(struct parsec_execution_stream_s* es,
 
     cb_event->cb_func = cb_func;
     cb_event->cb_data = cb_data;
+
+    /* A callback on a disabled event would never be called. All threads
+     * register their callbacks at the same time. */
+    (void)parsec_atomic_fetch_or_int64((int64_t*)&parsec_pins_enable_mask,
+                                       (int64_t)PARSEC_PINS_FLAG_MASK(method_flag));
 
     return PARSEC_SUCCESS;
 }
