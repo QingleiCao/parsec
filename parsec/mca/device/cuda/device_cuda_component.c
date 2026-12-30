@@ -38,15 +38,6 @@ static int device_cuda_component_register(void);
 /* mca params */
 int parsec_device_cuda_enabled_index, parsec_device_cuda_enabled, parsec_cuda_nvlink_mask;
 int parsec_cuda_max_streams = PARSEC_GPU_MAX_STREAMS;
-/* The default percentage of the free GPU memory that PaRSEC reserves. Each hardware
- * queue of HIP takes GPU memory (20 MB on a Radeon VII with ROCm 6.3) that
- * hipMemGetInfo hardly reports, and the copy streams have queues of their own (see
- * the creation of the streams): leave more to the libraries. */
-#if defined(HIP_VERSION)
-#define PARSEC_CUDA_MEMORY_USE_DEFAULT 94
-#else
-#define PARSEC_CUDA_MEMORY_USE_DEFAULT 95
-#endif  /* defined(HIP_VERSION) */
 int parsec_cuda_memory_block_size, parsec_cuda_memory_percentage, parsec_cuda_memory_number_of_blocks;
 char* parsec_cuda_lib_path = NULL;
 
@@ -165,7 +156,7 @@ static int device_cuda_component_register(void)
                                         false, false, 512*1024, &parsec_cuda_memory_block_size);
     (void)parsec_mca_param_reg_int_name("device_cuda", "memory_use",
                                         "The percentage of the total GPU memory to be used by this PaRSEC context",
-                                        false, false, PARSEC_CUDA_MEMORY_USE_DEFAULT, &parsec_cuda_memory_percentage);
+                                        false, false, 95, &parsec_cuda_memory_percentage);
     (void)parsec_mca_param_reg_int_name("device_cuda", "memory_number_of_blocks",
                                         "Alternative to device_cuda_memory_use: sets exactly the number of blocks to allocate (-1 means to use a percentage of the available memory)",
                                         false, false, -1, &parsec_cuda_memory_number_of_blocks);
