@@ -2378,7 +2378,7 @@ static void jdf_generate_ctl_gather_compute(const jdf_t *jdf, const jdf_function
     const jdf_expr_t *le;
     const jdf_function_entry_t *targetf;
     const jdf_param_list_t *pl;
-    int nbopen, depdone;
+    int nbopen;
     assignment_info_t ai;
     jdf_expr_t *ld, *local_defs;
 
@@ -2417,28 +2417,14 @@ static void jdf_generate_ctl_gather_compute(const jdf_t *jdf, const jdf_function
              UTIL_DUMP_LIST_FIELD(sa2, of->locals, next, name, dump_string, NULL,
                                   "  ", "(void)", "; ", ";"));
 
-    if( NULL != dep->local_defs ) {
-        local_defs = dep->local_defs;
-        depdone = 0;
-    } else {
-        local_defs = call->local_defs;
-        depdone = 1;
-    }
+    /* The local definitions of the call are stacked on those of the dependency.
+     * Nobody sets the ones of the dependency before this function is called:
+     * iterate over all of them, the outermost first. */
+    local_defs = (NULL != call->local_defs) ? call->local_defs : dep->local_defs;
     nbopen=0;
     for(ld = jdf_expr_lv_first(local_defs); ld != NULL; ld = jdf_expr_lv_next(local_defs, ld)) {
         assert(ld->alias != NULL);
         assert(-1 != ld->ldef_index);
-        if( !depdone ) {
-            if( ld == call->local_defs ) {
-                depdone=1;
-            } else {
-                coutput("%s  int %s = "JDF2C_NAMESPACE"_tmp_locals.ldef[%d].value;\n"
-                        "%s  (void)%s;\n",
-                        indent(nbopen), ld->alias, ld->ldef_index,
-                        indent(nbopen), ld->alias);
-                continue;
-            }
-        }
         if( ld->op == JDF_RANGE ) {
             coutput("%s  {\n"
                     "%s    int %s;\n"
@@ -7717,6 +7703,31 @@ static void jdf_check_relatives( jdf_function_entry_t *f, jdf_dep_flags_t flow_t
         string_arena_init((SA_DATATYPE));                               \
     }
 
+/**
+ * The local definitions of a dependency that are not nested in a range of that
+ * dependency are declared in the block of the flow, which all the dependencies
+ * of the flow that go in the direction flow_type share. Tell if a dependency
+ * that comes before dep in the flow has declared name there, in which case dep
+ * reuses the variable: a second declaration in the same block does not compile.
+ */
+static int
+jdf_ldef_declared_by_previous_dep(const jdf_dataflow_t *fl, const jdf_dep_t *dep,
+                                  jdf_dep_flags_t flow_type, const char *name)
+{
+    const jdf_dep_t *prev;
+    jdf_expr_t *ld;
+
+    for(prev = fl->deps; prev != dep; prev = prev->next) {
+        if( !(prev->dep_flags & flow_type) ) continue;
+        if( JDF_IS_DEP_WRITE_ONLY_INPUT_TYPE(prev) ) continue;
+        for(ld = jdf_expr_lv_first(prev->local_defs); ld != NULL; ld = jdf_expr_lv_next(prev->local_defs, ld)) {
+            if( 0 == strcmp(ld->alias, name) ) return 1;
+            if( JDF_RANGE == ld->op ) break;  /* the following ones are declared inside the loop on this one */
+        }
+    }
+    return 0;
+}
+
 static void
 jdf_generate_code_iterate_successors_or_predecessors(const jdf_t *jdf,
                                                      const jdf_function_entry_t *f,
@@ -7880,7 +7891,10 @@ jdf_generate_code_iterate_successors_or_predecessors(const jdf_t *jdf,
                 for(ld = jdf_expr_lv_first(dl->local_defs); ld != NULL; ld = jdf_expr_lv_next(dl->local_defs, ld)) {
                     assert(NULL != ld->alias);
                     assert(-1 != ld->ldef_index);
-                    string_arena_add_string(sa_coutput, "%s  int %s;\n", indent(nb_open_ldef), ld->alias);
+                    if( (nb_open_ldef > 0) ||
+                        !jdf_ldef_declared_by_previous_dep(fl, dl, flow_type, ld->alias) ) {
+                        string_arena_add_string(sa_coutput, "%s  int %s;\n", indent(nb_open_ldef), ld->alias);
+                    }
                     if(JDF_RANGE == ld->op) {
                         string_arena_add_string(sa_coutput,
                                                 "%s  for( %s = %s;",
