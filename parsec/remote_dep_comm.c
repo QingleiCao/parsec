@@ -663,16 +663,16 @@ void parsec_remote_dep_memcpy(parsec_execution_stream_t* es,
                               parsec_dep_data_description_t* data)
 {
     /* PTG assigns to an independent tile: only its own version advances. */
-    (void)parsec_remote_dep_memcpy_and_resume(es, tp, dst, src, data, NULL, 1);
+    (void)parsec_remote_dep_memcpy_and_resume(es, tp, dst, src, data, NULL, 1, NULL);
 }
 
 int parsec_remote_dep_memcpy_and_resume(parsec_execution_stream_t *es, parsec_taskpool_t *tp,
                                         parsec_data_copy_t *dst, parsec_data_copy_t *src,
                                         parsec_dep_data_description_t *data, parsec_task_t *task,
-                                        uint32_t minimum_version)
+                                        uint32_t minimum_version, struct parsec_dtd_tile_s *dtd_tile)
 {
     assert( dst );
-    const parsec_writeback_t writeback = { tp, src, dst, data->local, task, minimum_version, NULL };
+    const parsec_writeback_t writeback = { tp, src, dst, data->local, task, minimum_version, NULL, dtd_tile };
     if( parsec_ce.parsec_context->flags & PARSEC_CONTEXT_FLAG_COMM_MT )
         return parsec_reshape_writeback(es, &writeback);
     parsec_remote_dep_enqueue_writeback(&writeback);

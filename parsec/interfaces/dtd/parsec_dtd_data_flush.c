@@ -62,9 +62,14 @@ parsec_dtd_data_flush_sndrcv(parsec_execution_stream_t *es,
             /* Only a flush that must refresh application buffers needs to
              * defer prepare_output until the host write completes. */
             const bool needs_resume = tile->data_copy->original->has_user_device_copy;
+            /* The flush waited for the readers of the copy it was handed. The
+             * copy of the collection is another one, and may still be read: the
+             * owner of a tile sends the version it produced, or received in
+             * place, from there. The write-back waits for these readers. */
+            parsec_dtd_tile_retain(tile);
             int rc = parsec_remote_dep_memcpy_and_resume(es, this_task->taskpool,
                          tile->data_copy, data.data, &data, needs_resume ? this_task : NULL,
-                         minimum_version);
+                         minimum_version, tile);
             if( needs_resume ) return rc;
         }
     }
