@@ -204,4 +204,12 @@ if(PARSEC_HAVE_CUDA)
   target_link_libraries(dtd_gpu_remote_reader PRIVATE tests_common tests_runtime_common CUDA::cudart)
 endif(PARSEC_HAVE_CUDA)
 
+if(PARSEC_HAVE_CUDA OR PARSEC_HAVE_HIP)
+  include(ParsecCompilePTG)
+  # GPU bodies that decline the device: every task falls back to its CPU body
+  parsec_addtest_executable(C gpu_decline)
+  target_include_directories(gpu_decline PRIVATE $<$<NOT:${PARSEC_BUILD_INPLACE}>:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_ptg_sources(gpu_decline PRIVATE "gpu_decline.jdf")
+endif()
+
 parsec_addtest_executable(C zonemalloc SOURCES zonemalloc.c)
